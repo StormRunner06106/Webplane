@@ -1,4 +1,6 @@
 //! Local steering decisions for one enemy. Game physics limits the actual turn rate.
+#![cfg(any(target_arch = "wasm32", test))]
+
 use std::ops::{Add, Mul, Sub};
 
 #[derive(Clone, Copy, Debug)]
@@ -93,10 +95,13 @@ impl Pilot {
         let side = if o.slot % 2 == 0 { -1.0 } else { 1.0 };
         let delta = o.target - o.position;
         let range = delta.length();
+        let target_speed = o.target_velocity.length();
+        // Match a fast target on a long tail chase, with a small closing margin.
+        let top_speed = (target_speed + 21.0).clamp(108.0, 148.0);
         let clearance = o.position.1 - o.floor;
         let command = |direction: Vector, speed: f32, mode: Mode| Command {
             direction: direction.unit_or(forward),
-            speed: speed.clamp(52.0, 108.0),
+            speed: speed.max(52.0).min(top_speed),
             fire: mode == Mode::Attack,
             mode,
         };
@@ -128,10 +133,9 @@ impl Pilot {
         }
 
         let difficulty = o.wave.saturating_sub(1).min(5) as f32;
-        let target_speed = o.target_velocity.length();
         let heading = o.target_velocity.unit_or(forward);
         if range > 315.0 {
-            return command(delta + o.target_velocity * 1.7, 108.0, Mode::Regroup);
+            return command(delta + o.target_velocity * 1.7, top_speed, Mode::Regroup);
         }
 
         // A staggered crossing gives the player a short first shot. Steer to
@@ -159,7 +163,8 @@ impl Pilot {
         } else {
             UP * 0.0
         };
-        let speed = target_speed + (range - 98.0) * 0.24 + difficulty * 1.5;
+        let firing_distance = ((155.0 - target_speed) * 2.0).clamp(48.0, 98.0);
+        let speed = target_speed + (range - firing_distance) * 0.24 + difficulty * 1.5;
         let in_sights = facing > 0.94 && range < 215.0 && o.age > 2.0;
         command(
             aim + turn,
@@ -278,6 +283,17 @@ mod tests {
         let mut o = tail_chase();
         o.age += 1.5;
         assert!(pilot.decide(o).fire);
+    }
+
+    #[test]
+    fn a_boosted_target_can_be_caught_without_teleporting() {
+        let mut pilot = Pilot::default();
+        let mut o = tail_chase();
+        o.position.2 = 450.0;
+        o.target_velocity.2 = -130.0;
+        let command = pilot.decide(o);
+        assert_eq!(command.mode, Mode::Regroup);
+        assert!(command.speed > 130.0 && command.speed <= 148.0);
     }
 
     #[test]

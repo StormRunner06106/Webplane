@@ -7,6 +7,7 @@ const yAxis = new Vector3(0, 1, 0)
 const zAxis = new Vector3(0, 0, 1)
 const rotation = new Quaternion()
 const localPitch = new Quaternion()
+const horizontalRight = new Vector3()
 
 // The nose is local -Z. The flight frame is independent of decorative trim and
 // coordinated bank so a banked turn doesn't force the nose into the ground.
@@ -82,6 +83,15 @@ export class PlayerPlane extends Plane {
       .multiply(rotation.setFromAxisAngle(xAxis, this.pitch * 1.64 * agility * dt))
       .multiply(rotation.setFromAxisAngle(zAxis, -this.roll * 2.65 * dt))
       .normalize()
+    // Ease an unattended climb back toward the horizon above the valley.
+    // An active pull or push always keeps full authority for loops.
+    if (this.position.y > 530 && this.forward.y > 0 && !input.pitch) {
+      const heading = MathUtils.degToRad(this.heading)
+      horizontalRight.set(Math.cos(heading), 0, Math.sin(heading))
+      const level = MathUtils.smoothstep(this.position.y, 530, 660)
+      const correction = Math.min(1.25, this.forward.y * 3) * level * dt
+      this.attitude.premultiply(rotation.setFromAxisAngle(horizontalRight, -correction))
+    }
     this.advance(dt, 0.052 + 0.045 * this.pitch)
   }
 

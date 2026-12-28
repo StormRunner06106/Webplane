@@ -56,3 +56,13 @@ test('a half roll inverts the controls with the aircraft, without changing the h
   fly(plane, { pitch: 1 }, 0.35)
   assert.ok(plane.velocity.y < -15)
 })
+
+test('a long climb levels off but leaves room for an inverted pass', () => {
+  const plane = new PlayerPlane()
+  fly(plane, { pitch: 1 }, 0.85)
+  fly(plane, {}, 16)
+  assert.ok(plane.position.y > 530 && plane.position.y < 730)
+  assert.ok(Math.abs(plane.forward.y) < 0.01)
+  fly(plane, { pitch: 1 }, 2)
+  assert.ok(up.clone().applyQuaternion(plane.attitude).y < -0.99)
+})
