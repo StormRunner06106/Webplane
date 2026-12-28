@@ -6,20 +6,23 @@ Chase enemy fighters through an alpine river valley. Pull a loop, roll past inco
 
 ## How to play
 
-You're flying the yellow fighter. Find the red planes on your radar and line up a shot. When the crosshair turns yellow, the guns aim ahead of the target for you. Shoot down five fighters to clear the first wave.
+Choose Classic for a yellow propeller fighter or Modern for a jet. Shoot down five red fighters to clear the first wave. In Classic, a yellow crosshair means the guns lead the target. In Modern, use the radar to find enemies and wait for a yellow box to lock a missile onto a jet.
+
+Red screen edges warn you of an incoming missile. Turn behind a ridge or launch a guided interceptor. Watch the weapon timers before your next attack.
 
 You start with three lives. Each wave you clear earns 500 bonus points and restores one missing life. A dive gives you speed, but you'll need room to pull up. If an enemy slips past, look out over either wing before you bank into pursuit.
 
 ## Controls
 
-- **Arrow keys** pitch and turn. Hold Up or Down for a loop.
-- **W / S** increase or decrease throttle. Hold **Shift** for a temporary boost.
+- **Arrow keys** pitch and turn. Hold Up or Down for a loop, or Left or Right for a rolling turn.
+- **W / S** increase or decrease throttle. Slow down for tighter turns.
 - **Q / E** roll left or right.
 - **A / D** look out over the left or right wing while held.
-- **Space** fires the guns.
+- In Classic, **Space** fires the guns and **Shift** boosts speed.
+- In Modern, **Space** fires a missile, **Shift** fires the guns and **Ctrl** intercepts incoming missiles.
 - **P** pauses or resumes. **M** toggles sound.
 
-On a touchscreen, drag the stick to steer and hold **Fire** to shoot. Use **Boost** or **Brake** to change speed. Touch and hold either side of the scenery to look over that wing. Tap the pause button to restart.
+On a touchscreen, drag the stick to steer. Use **Fire** in Classic or **Missile**, **Gun** and **Defend** in Modern. Use **Boost** or **Brake** to change speed. Hold either side of the scenery to look over that wing. Tap the pause button to restart or switch versions.
 
 ## Submission files
 

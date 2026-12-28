@@ -2,7 +2,7 @@
 
 [**Play Skystrike in your browser**](https://stormrunner06106.github.io/Webplane/) on desktop, tablet or phone. No installation or account is required.
 
-Fly a yellow fighter through an alpine valley, dodge incoming fire, and take on squadrons of AI pilots. Skystrike is a single-player arcade flight game built with Three.js and Rust.
+Fly a propeller fighter or a twin-engine jet through an alpine valley, dodge incoming fire, and take on squadrons of AI pilots. Skystrike is a single-player arcade flight game built with Three.js and Rust.
 
 [![Play Skystrike. A yellow fighter chases three opponents along a winding river.](docs/skystrike.png)](https://stormrunner06106.github.io/Webplane/)
 
@@ -18,23 +18,29 @@ For tracking, install Rust and Cargo or place a [compiled server](backend/README
 
 ## Controls
 
-Your first flight or fire input starts the mission. The chase camera follows the plane through loops and rolls. Give yourself enough altitude for a downward loop.
+Choose **Classic** (1) or **Modern** (2) before takeoff. Your first flight or fire input starts the mission. Restart keeps the current aircraft. Switching versions from the pause menu starts a fresh mission.
 
-| Action | Keyboard |
-| --- | --- |
-| Pitch up or down, hold for a loop | Up / Down arrows |
-| Bank and turn continuously | Left / Right arrows |
-| Roll around the nose | Q / E |
-| Increase or decrease throttle | W / S |
-| Look out over the left or right wing | Hold A / D |
-| Fire | Hold Space |
-| Boost temporarily | Hold Shift |
-| Pause or resume | Esc or P |
-| Toggle sound | M |
+| Action | Classic | Modern |
+| --- | --- | --- |
+| Pitch up or down, hold for a loop | ↑ / ↓ | ↑ / ↓ |
+| Turn and roll continuously | ← / → | ← / → |
+| Roll around the nose | Q / E | Q / E |
+| Increase or decrease throttle | W / S | W / S |
+| Look out over the left or right wing | Hold A / D | Hold A / D |
+| Machine gun | Space | Shift |
+| Missile | — | Space |
+| Guided interceptor | — | Ctrl |
+| Temporary boost | Shift | — |
+| Pause or resume | Esc or P | Esc or P |
+| Toggle sound | M | M |
 
-Release A or D to return to the chase camera. The guns always point along the nose. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Clearing a wave earns 500 bonus points and restores one missing life.
+The plane carries momentum through control changes. Slow down to turn more tightly or pull out of a dive in less space. Climbing trades speed for height. Leave room for a downward loop. Hold a left or right arrow for repeated 360° rolls while turning. Release to level the wings. Q and E roll the whole flight frame, including the chase camera.
 
-On a touchscreen, drag the stick to fly, hold either side of the scenery to look over that wing, and use **Fire**, **Boost** and **Brake**. Restart from the pause menu.
+**Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 20 paired shots per magazine and a 2.4-second automatic reload.
+
+**Modern** has jets, a 520-meter radar and missiles. A yellow box shows the locked target and its distance. Missiles home on that target or fly straight when fired without a lock. Each launch takes 2.6 seconds to recharge. A red screen border warns of incoming missiles. Put terrain between you and the missile, break its lock with a hard turn, or press Ctrl to draw it away with a guided interceptor. The interceptor recharges in five seconds and fires only when a threat is present.
+
+On a touchscreen, drag the stick to fly, hold either side of the scenery to look over that wing, and use **Boost** and **Brake** for speed. Use **Fire** in Classic or **Missile**, **Gun** and **Defend** in Modern. Clearing a wave earns 500 bonus points and restores one missing life.
 
 ## What the backend does
 
