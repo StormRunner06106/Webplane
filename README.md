@@ -42,7 +42,7 @@ The chase camera is fixed to the aircraft. Hold **←** or **→** for continuou
 
 **Land** on the carrier or any airstrip. Line up from either end, fly low and level, then press **L** or tap **Land** within 1.7 km of the runway. Steering or changing throttle cancels assist. Enemy pilots hold fire on short final during an assisted landing, but incoming rounds and missiles remain dangerous. To land by hand, aim down the centerline with wings level, descend at 6 m/s or less and keep below 53 m/s in Classic or 73 m/s in Modern. The plane brakes after touchdown. Use the same takeoff controls to fly again.
 
-A hard landing or a collision with water, terrain, trees, the carrier tower or other scenery ends the flight immediately. Watch your wingtips around the ruined factories and picnic sites.
+A hard landing or a collision with water, terrain, trees, the carrier tower or other scenery ends the flight immediately. Watch your wingtips around the ruined factories and picnic sites. Bullet hits leave scorched panels and gray smoke on either side's aircraft. At one life, watch for heavy black smoke and sparks. Repairing the plane reduces these effects.
 
 **Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 20 paired shots per magazine and a 2.4-second automatic reload.
 

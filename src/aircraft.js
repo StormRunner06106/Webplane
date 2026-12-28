@@ -357,6 +357,45 @@ function jet(foe, paint) {
 }
 
 const bodies = new Map()
+const scars = new Map()
+
+// Layer torn metal, soot and shrapnel pits along the sloping wing skins.
+export function scarredPanels(modern, critical) {
+  const key = [modern, critical].join('/')
+  if (!scars.has(key)) {
+    const { poly, finish } = geometryKit()
+    function mark(x, z, size) {
+      function spot(u, v, layer) {
+        const dx = Math.abs(x + u)
+        const y = modern
+          ? 0.22 - dx * 0.021 - (z + v + 1.3) * 0.026
+          : -0.042 + dx * 0.077 - (z + v + 1.25) * 0.026
+        return [x + u, y + 0.054 + layer * 0.009, z + v]
+      }
+      const layers = [0x4d4038, 0x1b1a20, 0x919390, 0x100f16]
+      for (let layer = 0; layer < layers.length; layer++) {
+        const radius = size * [1, 0.72, 0.39, 0.28][layer]
+        const edge = (i) => {
+          const angle = (Math.PI * i) / 8
+          const r = radius * (0.83 + 0.14 * Math.sin(3 * angle) + 0.13 * Math.cos(7 * angle + x))
+          return spot(r * Math.cos(angle), r * Math.sin(angle) * 0.85, layer)
+        }
+        for (let i = 0; i < 16; i++) poly([spot(0, 0, layer), edge(i), edge(i + 1)], layers[layer])
+      }
+    }
+    mark(2.6, 0, 0.76)
+    mark(3.42, 0.27, 0.23)
+    mark(3.16, -0.35, 0.15)
+    if (critical) {
+      mark(-2.1, -0.06, 0.96)
+      mark(-3.05, 0.28, 0.32)
+      mark(-3.53, -0.12, 0.22)
+      mark(1.56, 0.4, 0.43)
+    }
+    scars.set(key, finish([]).body)
+  }
+  return new THREE.Mesh(scars.get(key), coated)
+}
 const blur = new THREE.MeshBasicMaterial({
   color: 0x182437,
   transparent: true,

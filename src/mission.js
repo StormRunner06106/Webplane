@@ -417,6 +417,8 @@ export class Mission {
       }
       this.weapons(input)
       this.combat.advance(step, this)
+      this.player.updateDamage(this.time)
+      for (const enemy of this.enemies) enemy.updateDamage(this.time)
     }
   }
 }

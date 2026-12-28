@@ -8,12 +8,9 @@ import {
   Vector2,
 } from 'three'
 
-// Leave exhaust in the world along the actual flight path. A circular
-// buffer holds a little over two seconds at the 90 Hz physics rate.
-const lifetime = 2.15
-const capacity = Math.ceil(lifetime * 90) + 1
+// Store world positions in a circular buffer at the 90 Hz physics rate.
 const viewport = new Vector2()
-const vertexShader = `
+const exhaustShader = `
   attribute float birth;
   uniform float time, lifetime, scale;
   uniform vec3 glow;
@@ -45,14 +42,14 @@ const fragmentShader = `
   }
 `
 
-export class MissileTrail extends Points {
-  constructor(kind) {
+class Trail extends Points {
+  constructor(vertexShader, lifetime, color) {
+    const capacity = Math.ceil(lifetime * 90) + 1
     const geometry = new BufferGeometry()
     const data = (n) => new BufferAttribute(new Float32Array(capacity * n), n).setUsage(DynamicDrawUsage)
     geometry.setAttribute('position', data(3))
     geometry.setAttribute('birth', data(1))
     geometry.setDrawRange(0, 0)
-    const color = kind === 'hostile' ? 0xff6832 : kind === 'interceptor' ? 0x6bffff : 0xffcb53
     super(
       geometry,
       new ShaderMaterial({
@@ -69,6 +66,7 @@ export class MissileTrail extends Points {
       })
     )
     this.frustumCulled = false
+    this.lifetime = lifetime
     this.cursor = 0
     this.end = 0
   }
@@ -79,17 +77,53 @@ export class MissileTrail extends Points {
 
   emit(position, time) {
     const { attributes, drawRange } = this.geometry
+    const capacity = attributes.birth.count
     attributes.position.setXYZ(this.cursor, position.x, position.y, position.z)
     attributes.birth.setX(this.cursor, time)
     attributes.birth.needsUpdate = attributes.position.needsUpdate = true
     drawRange.count = Math.min(capacity, drawRange.count + 1)
     this.cursor = (this.cursor + 1) % capacity
-    this.end = time + lifetime
+    this.end = time + this.lifetime
+    this.material.uniforms.time.value = time
   }
 
   dispose() {
     this.removeFromParent()
     this.geometry.dispose()
     this.material.dispose()
+  }
+}
+
+export class MissileTrail extends Trail {
+  constructor(kind) {
+    const color = kind === 'hostile' ? 0xff6832 : kind === 'interceptor' ? 0x6bffff : 0xffcb53
+    super(exhaustShader, 2.15, color)
+  }
+}
+
+const damageShader = `
+  attribute float birth;
+  uniform float time, lifetime, scale, critical;
+  uniform vec3 glow;
+  varying vec4 smoke;
+  void main() {
+    float t = clamp((time - birth) / lifetime, 0., 1.);
+    float noise = .6 * sin(birth * 44.) + .4 * cos(birth * 83.);
+    vec3 drift = vec3(noise * 1.9, 4. + noise, sin(birth * 23.)) * t;
+    vec4 p = modelViewMatrix * vec4(position + drift, 1.);
+    gl_Position = projectionMatrix * p;
+    float size = (.6 + sqrt(t) * (5. + 1.4 * noise)) * (1. + .75 * critical);
+    gl_PointSize = clamp(size * scale * projectionMatrix[1][1] / max(1., -p.z), 1.5, 144.);
+    float ember = critical * (1. - smoothstep(.0, .025, t));
+    vec3 tint = mix(glow * (1. + .4 * noise), vec3(1., .16 + .08 * noise, .005), ember);
+    float alpha = (.4 + .27 * critical) * (1. - t) * smoothstep(2., 9., -p.z);
+    smoke = vec4(tint, alpha * (1. - smoothstep(750., 1300., -p.z)));
+  }
+`
+
+export class DamageTrail extends Trail {
+  constructor(critical) {
+    super(damageShader, critical ? 1.65 : 0.85, critical ? 0x23222b : 0x868992)
+    this.material.uniforms.critical = { value: Number(critical) }
   }
 }

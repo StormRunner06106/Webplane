@@ -93,6 +93,37 @@ test('hits advance waves and restore one life', () => {
   assert.equal(mission.kills, 0)
   assert.equal(mission.player.health, 3)
 })
+
+test('both airframes show escalating damage and clean up smoke after repair, destruction or restart', () => {
+  const { mission: m } = setup()
+  for (const jet of [false, true]) {
+    m.reset(jet)
+    const p = m.player
+    const enemy = m.enemies[0]
+    m.damage()
+    m.hit(enemy)
+    m.update(0.1, input)
+    const light = p.damage
+    assert.ok(light.trail.geometry.drawRange.count > 0 && !light.critical)
+    assert.equal(light.scars.parent, p.mesh)
+    assert.equal(enemy.damage.scars.parent, enemy.mesh)
+    p.protection = 0
+    m.damage()
+    m.hit(enemy)
+    m.update(0.1, input)
+    assert.ok(!light.trail.parent && !light.scars.parent)
+    assert.ok(p.damage.critical && enemy.damage.critical && p.damage.scars.children.length > 0)
+    const smoke = enemy.damage.trail
+    m.hit(enemy)
+    assert.equal(smoke.parent, null)
+    p.health++
+    m.update(0.1, input)
+    assert.equal(p.damage.critical, false)
+    const repaired = p.damage
+    m.reset()
+    assert.ok(!p.damage && !repaired.trail.parent && !repaired.scars.parent)
+  }
+})
 test('an enemy can lead and hit the player from behind', () => {
   const { mission } = setup()
   const e = mission.enemies[0]

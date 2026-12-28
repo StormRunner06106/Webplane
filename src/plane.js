@@ -1,6 +1,7 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import { makePlane, undercarriage } from './aircraft.js'
 import { onStrip } from './sites.js'
+import { AirframeDamage } from './damage.js'
 
 const { clamp, damp } = MathUtils
 const xAxis = new Vector3(1, 0, 0)
@@ -132,7 +133,21 @@ export class Plane {
     this.position.addScaledVector(this.velocity, dt)
   }
 
+  updateDamage(time) {
+    const damaged = this.health > 0 && this.health < this.spec.health
+    const critical = this.health === 1
+    if (this.damage && (!damaged || this.damage.critical !== critical)) {
+      this.damage.dispose()
+      this.damage = null
+    }
+    if (damaged) {
+      this.damage ??= new AirframeDamage(this, critical)
+      this.damage.update(this, time)
+    }
+  }
+
   dispose() {
+    this.damage?.dispose()
     // All aircraft share model geometry and materials.
     this.mesh.removeFromParent()
   }
@@ -150,6 +165,7 @@ export class PlayerPlane extends Plane {
     this.speed = this.throttle = this.spec.speed
     this.pitch = this.turn = this.bank = this.bankRate = this.bankHold = 0
     this.health = this.spec.health
+    this.updateDamage(0)
     this.protection = 0
     this.grounded = this.climbing = this.gear.visible = this.shade.visible = false
     this.landed = false
