@@ -1,10 +1,12 @@
 # Skystrike
 
+[**Play Skystrike in your browser**](https://stormrunner06106.github.io/Webplane/) on desktop, tablet or phone. No installation or account is required.
+
 Fly a yellow fighter through an alpine valley, dodge incoming fire, and take on squadrons of AI pilots. Skystrike is a single-player arcade flight game built with Three.js and Rust.
 
-![A fighter chasing three opponents along a winding river with local tracking active](docs/skystrike.png)
+[![Play Skystrike. A yellow fighter chases three opponents along a winding river.](docs/skystrike.png)](https://stormrunner06106.github.io/Webplane/)
 
-## Play
+## Play locally
 
 **On Windows, double-click [run.bat](run.bat).** On macOS, Linux, or Git Bash, run `sh run.sh`. Use a browser with WebGL 2 support.
 
@@ -45,6 +47,8 @@ Open the address printed by the launcher with `/mission.json` appended to inspec
 To change the scenario, edit the two JSON files and restart the service. For example, set `player.position[1]` to `150` in `backend/mission.json` to spawn at 150 meters. Rebuild the HTML to include the change in offline flights.
 
 ## Development
+
+The [Pages workflow](.github/workflows/pages.yml) publishes the standalone `index.html` whenever that file changes on `main`. The public game runs entirely in the browser. Flight tracking is available through the local launcher.
 
 Use Node.js 22.12 or newer and npm. Run `npm ci` and `npm run dev` for the Vite development server, which uses the bundled mission. After editing `src/` or the mission data, run `npm run build` to regenerate the portable root `index.html`. The release embeds Three.js and the Barlow and Barlow Condensed fonts with their license notices.
 
