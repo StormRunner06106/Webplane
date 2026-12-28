@@ -58,7 +58,7 @@ for (const modern of [false, true]) {
     assert.ok(m.enemies.some((e) => e.patrol.lastSeen > 0))
     m.assistLanding()
     assert.equal(p.approach.strip.s, config.airfields.locations[0].s)
-    advance(m, 40, () => ({ ...neutral, intercept: true }))
+    advance(m, 48, () => ({ ...neutral, intercept: true }))
     assert.ok(p.health > 0, m.crash)
     assert.ok(p.landed && p.grounded && p.gear.visible)
     assert.equal(p.speed, 0)
@@ -83,7 +83,7 @@ for (const modern of [false, true]) {
       p.sync()
       m.assistLanding()
       assert.equal(p.approach.strip, config.carrier)
-      advance(m, 20)
+      advance(m, 27)
       assert.ok(p.health && p.grounded && p.landed)
       assert.equal(p.speed, 0)
       assert.equal(p.strip, config.carrier)
@@ -122,11 +122,45 @@ test('a slow, balanced approach settles on every strip from either end without l
         assert.equal(p.health, p.spec.health)
         assert.ok(Math.abs(p.position.x - x) < 0.01)
         assert.equal(p.position.y, strip.height + gearHeight)
-        m.update(3, neutral)
+        m.update(15, neutral)
         assert.equal(p.speed, 0)
         assert.equal(m.crash, '')
         assert.equal(m.landingGuide, null)
       }
+    }
+  }
+})
+
+test('a 15 m/s landing rolls forward smoothly, brakes faster on command and can accelerate again', () => {
+  for (const modern of [false, true]) {
+    const m = flight(modern)
+    for (const throttle of [0, -1, 1]) {
+      m.reset(modern, true)
+      const p = m.player
+      p.grounded = false
+      p.position.y += 6
+      p.throttle = p.speed = 15
+      p.sync()
+      for (let i = 0; i < 360 && !p.landed; i++) m.update(1 / 90, neutral)
+      assert.ok(p.landed && p.health)
+      assert.equal(p.speed, 15)
+      const z = p.position.z
+      m.update(1, { ...neutral, throttle })
+      if (throttle === 1) {
+        assert.ok(p.speed > 15 && !p.landed)
+        continue
+      }
+      assert.ok(p.speed > 7 && p.speed < 15)
+      let last = p.speed
+      for (let i = 0; i < 540 && p.speed; i++) {
+        m.update(1 / 90, { ...neutral, throttle })
+        assert.ok(p.speed < last && last - p.speed < 0.1)
+        last = p.speed
+      }
+      const distance = z - p.position.z
+      assert.ok(throttle ? distance > 12 && distance < 20 : distance > 34 && distance < 40)
+      assert.equal(p.speed, 0)
+      assert.ok(p.landed && p.grounded && p.health)
     }
   }
 })

@@ -50,12 +50,28 @@ export class Plane {
     this.yaw = fromNorth ? Math.PI : 0
     this.attitude.setFromAxisAngle(yAxis, this.yaw)
     this.position.set(strip.x, strip.height + gearHeight, -strip.s - offset)
+    if (speed > 0) {
+      // Where space permits, leave a takeoff run ahead of the parked plane.
+      const { thrust, rotationSpeed } = this.definition.flight
+      const available = strip.length / 2 - (fromNorth ? -offset : offset)
+      const takeoff = rotationSpeed ** 2 / (2 * thrust) + 15
+      this.stopMargin = Math.min(takeoff, Math.max(6, available - Math.max(48, speed ** 2 / 46)))
+    }
     this.sync()
   }
 
-  taxi(dt, target, pull) {
+  taxi(dt, target, pull, braking = false) {
     const { thrust, rotationSpeed } = this.definition.flight
-    this.speed += clamp(target - this.speed, -32 * dt, thrust * dt)
+    let deceleration = 32
+    if (this.landed) {
+      // Coast on the wheels with rolling resistance and aerodynamic drag.
+      // Reserve a few meters at the far end for a short deck recovery.
+      const distance = this.strip.length / 2 - (this.position.z + this.strip.s) * this.forward.z
+      const drag = 2.6 + 0.004 * this.speed ** 2
+      const shortField = this.speed ** 2 / (1.6 * Math.max(1, distance - this.stopMargin))
+      deceleration = Math.min(32, Math.max(drag, shortField) + (braking ? 4 : 0))
+    }
+    this.speed += clamp(target - this.speed, -deceleration * dt, thrust * dt)
     this.sync()
     this.position.addScaledVector(this.velocity, dt)
     if (!onStrip(this.strip, this.position.x, -this.position.z)) return
@@ -217,9 +233,17 @@ export class PlayerPlane extends Plane {
     const rules = this.definition.flight
     this.protection = Math.max(0, this.protection - dt)
     if (this.grounded) {
-      if (input.throttle > 0 || input.boost) this.landed = false
+      if (this.landed && (input.throttle > 0 || input.boost)) {
+        this.landed = false
+        this.throttle = this.speed
+      }
       this.throttle = clamp(this.throttle + input.throttle * rules.acceleration * dt, 0, rules.maxSpeed)
-      this.taxi(dt, input.boost ? this.topSpeed : this.throttle, input.pitch > 0.15)
+      this.taxi(
+        dt,
+        input.boost ? this.topSpeed : this.throttle,
+        !this.landed && input.pitch > 0.15,
+        input.throttle < 0
+      )
       const settling = this.touchdownRotation
       if (settling) {
         settling.slerp(this.mesh.quaternion, 1 - Math.exp(-7 * dt))

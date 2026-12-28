@@ -131,7 +131,7 @@ def keyboard(page):
     expect(page.locator('#land-text')).to_have_text('Assist')
     expect(page.locator('#launch-help')).to_contain_text('Hold level')
     expect(page.locator('#runway')).to_contain_text('Airstrip · Landed', timeout=150_000)
-    expect(page.locator('#speed')).to_have_text('0', timeout=20_000)
+    expect(page.locator('#speed')).to_have_text('0', timeout=45_000)
     page.keyboard.press('Escape')
     page.locator('#restart').click()
     page.keyboard.press('2')

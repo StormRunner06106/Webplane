@@ -49,7 +49,7 @@ Both views rotate with the aircraft. Hold **←** or **→** to roll while flyin
 
 **Land by hand** on the carrier or any airstrip. Approach from either end, aiming down the centerline. When the distance prompt appears, slow down with **S** or **Brake** and release it around 40 m/s in Classic or 60 m/s in Modern. Keep the wings level and center the controls. The gear lowers and the plane settles gently as you approach. Add power and pull up to try again if you miss the runway.
 
-Touch down below 53 m/s in Classic or 73 m/s in Modern, with less than 14° of bank and a descent rate of at most 6 m/s. Landing too fast, too steeply or sideways can wreck the aircraft. The plane brakes after touchdown. Use the original takeoff controls to fly again.
+Touch down below 53 m/s in Classic or 73 m/s in Modern, with less than 14° of bank and a descent rate of at most 6 m/s. Landing too fast, too steeply or sideways can wreck the aircraft. The wheels keep rolling after touchdown. Hold **S** or **Brake** to stop sooner, or add power to take off again. Short runs and the carrier deck require stronger braking.
 
 **Landing assist** is optional. Press **L** or tap **Assist** when lined up within 1.7 km. Steering or changing throttle cancels it. Enemy pilots hold fire on short final during a stable approach, but incoming rounds and missiles remain dangerous.
 

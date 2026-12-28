@@ -230,7 +230,9 @@ export function redraw(mission, camera, time) {
     label(
       'launch-help',
       player.landed && player.speed > 0
-        ? 'Braking'
+        ? touch
+          ? 'Rolling · Hold Brake to slow'
+          : 'Rolling · Hold S to brake'
         : player.climbing
           ? touch
             ? 'Center stick'
