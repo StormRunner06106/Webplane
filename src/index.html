@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#298cc9" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b2a43'/%3E%3Cpath fill='%23ffce38' d='M14 6q2-5 4 0l1 6 10 6v3l-10-3-1 6 3 3v1l-5-1-5 1v-1l3-3-1-6-10 3v-3l10-6z'/%3E%3C/svg%3E"
+    />
+    <title>Skystrike · Alpine Air Combat</title>
+  </head>
+  <body>
+    <main id="game" aria-label="Skystrike 3D flight game">
+      <canvas id="view" aria-label="A yellow fighter flying through an alpine valley"></canvas>
+      <div id="vignette"></div>
+      <div id="damage"></div>
+      <div id="targets"></div>
+      <div id="hud">
+        <header>
+          <div class="brand">
+            <svg viewBox="0 0 86 42" fill="currentColor" aria-hidden="true">
+              <path
+                d="M0 4h30l3 6H6zm9 10h21l-1 6H15zm10 10h11l4 6h-9zM86 4H56l-3 6h27zm-9 10H56l1 6h14zm-10 10H56l-4 6h9z"
+              />
+              <path d="m43 0 5.8 12.6L62 14l-9.8 9.2L55 37l-12-7-12 7 2.8-13.8L24 14l13.2-1.4Z" />
+            </svg>
+            SKY<span>STRIKE</span>
+          </div>
+          <div class="mission glass">
+            <span id="wave">Wave 01</span><b></b>
+            <svg class="enemy-icon" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M11 1h2l1 8 9 5v2l-9-2-.5 5 3.5 2v1.5l-5-1-5 1V21l3.5-2-.5-5-9 2v-2l9-5z" />
+            </svg>
+            <span id="count">0 / 5</span>
+          </div>
+        </header>
+        <div id="compass"><canvas id="strip" width="820" height="108"></canvas></div>
+        <nav>
+          <div class="score"><span>SCORE</span><strong id="score">000000</strong></div>
+          <button id="audio" class="glass" title="Toggle sound (M)" aria-label="Mute sound">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M3 9v6a1 1 0 0 0 1 1h3l5 4V4L7 8H4a1 1 0 0 0-1 1" />
+              <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path id="sound-on" d="M15 8.4a5 5 0 0 1 0 7.2M18 5a9 9 0 0 1 0 14" />
+                <path id="sound-off" d="m16 10 5 5m0-5-5 5" />
+              </g>
+            </svg>
+          </button>
+          <button id="pause" class="glass" title="Pause (Esc)" aria-label="Pause game">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <rect x="5" y="4" width="5" height="16" rx="1.4" />
+              <rect x="14" y="4" width="5" height="16" rx="1.4" />
+            </svg>
+          </button>
+        </nav>
+        <svg
+          id="aim"
+          viewBox="-32 -32 64 64"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <circle r="17.5" stroke-width="1.6" />
+          <circle r="2" fill="currentColor" stroke="none" />
+          <path d="M-29 0h17m24 0h17M0-26v12m0 28v12" />
+        </svg>
+        <div id="telemetry">
+          <div id="lives" aria-label="Three lives"></div>
+          <div class="glass instruments">
+            <div>
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M3.6 18a10 10 0 1 1 16.8 0H3.6ZM12 3v2M4.2 7l1.7 1.4M19.8 7l-1.7 1.4M12 14l4-5"
+                />
+                <circle cx="12" cy="14" r="1" />
+              </svg>
+              <strong id="speed">245</strong><span>km/h</span>
+            </div>
+            <div>
+              <svg viewBox="0 0 24 24">
+                <path d="m1.5 19 8-14 4.7 8 3.1-5 5.5 11zM6.5 11l3 1.3 2.8-1.5" />
+              </svg>
+              <strong id="alt">680</strong><span>m</span>
+            </div>
+          </div>
+        </div>
+        <canvas id="radar" width="360" height="360" aria-label="Enemy radar"></canvas>
+        <div id="hints" class="glass">
+          <div class="keys"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></div>
+          Fly <i></i><kbd>Space</kbd> Fire <i></i><kbd>Shift</kbd> Boost
+        </div>
+        <div id="message" role="status"></div>
+        <div id="touch">
+          <div id="stick" aria-label="Steer"><div></div></div>
+          <button id="fire" aria-label="Fire guns">Fire</button>
+          <button id="boost" aria-label="Boost speed">Boost</button>
+        </div>
+      </div>
+      <div id="overlay" hidden>
+        <section role="dialog" aria-modal="true" aria-labelledby="title">
+          <div class="eyebrow">Skystrike</div>
+          <h1 id="title">Flight paused</h1>
+          <p id="result"></p>
+          <div class="instructions">
+            <div><span>Steer &amp; climb</span><b>Arrows / WASD</b></div>
+            <div><span>Fire guns</span><b>Space</b></div>
+            <div><span>Boost speed</span><b>Shift</b></div>
+            <div><span>Pause / sound</span><b>Esc / M</b></div>
+          </div>
+          <p class="touch-help">Drag the stick to fly. Hold Fire to shoot or Boost to accelerate.</p>
+          <button id="resume">Resume flight</button>
+          <button id="restart">Restart</button>
+        </section>
+      </div>
+      <noscript>Enable JavaScript to fly Skystrike.</noscript>
+    </main>
+    <script type="module" src="./game.js"></script>
+  </body>
+</html>
