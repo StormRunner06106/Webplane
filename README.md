@@ -6,7 +6,9 @@ Fly a yellow fighter through a mountain valley, dodge incoming fire, and take do
 
 ## Play
 
-Download [index.html](https://github.com/StormRunner06106/Webplane/raw/refs/heads/main/index.html) and open the saved file in a browser with WebGL 2 support. The entire game runs offline from that file. Your first flight or fire input starts the action.
+**On Windows, double-click `run.bat`** in the project folder to open Skystrike in your default browser. On macOS, Linux, or Git Bash, run `sh run.sh` from the same folder. Keep the launchers beside `index.html`.
+
+You can also [download index.html](https://github.com/StormRunner06106/Webplane/raw/refs/heads/main/index.html) alone and open it in a browser with WebGL 2 support. The entire game runs offline. Your first flight or fire input starts the action.
 
 | Action | Keyboard |
 | --- | --- |
