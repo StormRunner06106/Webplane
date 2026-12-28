@@ -1,19 +1,13 @@
 import { Euler, MathUtils, Vector3 } from 'three'
 import { Plane } from './plane.js'
 
-const formation = [
-  [-41, -3, 85, 0.22],
-  [29, -8, 68, -0.29],
-  [4, 9, 147, 0.18],
-  [74, 4, 141, -0.2],
-  [-86, 10, 191, 0.22],
-]
 const { clamp, damp } = MathUtils
 const angles = new Euler(0, 0, 0, 'YXZ')
 
 export class Enemy extends Plane {
-  constructor(slot, pilot) {
-    super(true)
+  constructor(definition, id, slot, pilot) {
+    super(definition, definition.enemies[slot], true)
+    this.id = id
     this.pilot = pilot
     this.slot = slot
     this.age = 0
@@ -24,17 +18,17 @@ export class Enemy extends Plane {
   }
 
   form(player, aspect, ground, opening = false) {
-    const [x, y, depth, bank] = formation[this.slot]
+    const [x, y, z] = this.spec.offset
     this.position
-      .set(x * Math.min(1, aspect), y, -depth - (opening ? 0 : 85))
+      .set(x * Math.min(1, aspect), y, z - (opening ? 0 : this.definition.waves.reinforcementDepth))
       .applyQuaternion(player.attitude)
       .add(player.position)
     this.position.y = Math.max(this.position.y, ground(this.position.x, -this.position.z) + 32)
-    this.speed = player.speed
+    this.speed = this.spec.speed
     this.yaw = -MathUtils.degToRad(player.heading)
     this.pitch = Math.asin(clamp(player.forward.y, -1, 1))
     this.attitude.setFromEuler(angles.set(this.pitch, this.yaw, 0, 'YXZ'))
-    this.bank = bank
+    this.bank = this.spec.bank
     this.sync(0.14)
   }
 

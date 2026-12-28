@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import definition from '../backend/mission.json' with { type: 'json' }
 import { Vector3 } from 'three'
 import { PlayerPlane } from '../src/plane.js'
 import { FlightCamera } from '../src/camera.js'
 
 test('the chase camera keeps the player framed and rotates the horizon through a loop', () => {
-  const p = new PlayerPlane()
+  const p = new PlayerPlane(definition)
   const camera = new FlightCamera(p)
   camera.resize(16 / 9)
   for (let i = 1; i <= 360; i++) {
@@ -18,7 +19,7 @@ test('the chase camera keeps the player framed and rotates the horizon through a
 })
 
 test('side views follow the cockpit and never steer the plane', () => {
-  const p = new PlayerPlane()
+  const p = new PlayerPlane(definition)
   const camera = new FlightCamera(p)
   const before = p.attitude.clone()
   for (const side of [-1, 1, 0]) {

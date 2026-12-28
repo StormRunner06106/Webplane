@@ -1,7 +1,8 @@
 import './style.css'
 import * as THREE from 'three'
-import { makeWorld } from './world.js'
-import { elem, redraw } from './hud.js'
+import { Valley } from './world.js'
+import { MissionLink } from './link.js'
+import { elem, redraw, setupHud } from './hud.js'
 import { makeVapor } from './effects.js'
 import { engine, report, toggleAudio, unlockAudio } from './audio.js'
 import { Mission } from './mission.js'
@@ -22,16 +23,19 @@ function createRenderer() {
 class Game {
   renderer = createRenderer()
   scene = new THREE.Scene()
-  world = makeWorld(this.scene)
-  mission = new Mission(this.scene, (id) => new Pilot(id), report)
-  camera = new FlightCamera(this.mission.player)
-  controls = new Controls(this)
-  vapor = makeVapor(this.scene, this.mission.player)
-  propeller = this.mission.player.mesh.getObjectByName('propeller')
   mode = 'ready'
   time = 0
 
-  constructor() {
+  constructor(definition, link) {
+    this.link = link
+    this.world = new Valley(this.scene, definition.world)
+    this.mission = new Mission(this.scene, definition, (id) => new Pilot(id), this.world.terrain, report)
+    this.camera = new FlightCamera(this.mission.player)
+    this.controls = new Controls(this)
+    this.input = this.controls.sample()
+    this.vapor = makeVapor(this.scene, this.mission.player)
+    this.propeller = this.mission.player.mesh.getObjectByName('propeller')
+    setupHud(definition)
     elem('pause').onclick = () => this.pause()
     elem('audio').onclick = () => this.sound()
     elem('resume').onclick = () => this.resume()
@@ -69,12 +73,14 @@ class Game {
 
   reset() {
     this.controls.clear()
+    this.input = this.controls.sample()
     this.mission.reset()
     this.mode = 'ready'
     this.time = 0
     elem('overlay').hidden = true
     engine(0)
     this.draw()
+    this.link.track(this, true)
   }
 
   pause() {
@@ -86,7 +92,9 @@ class Game {
     this.beforePause = this.mode
     this.mode = dead ? 'lost' : 'paused'
     this.controls.clear()
+    this.input = this.controls.sample()
     engine(0)
+    this.link.track(this, true)
     elem('overlay').hidden = false
     elem('title').textContent = dead ? 'Flight over' : 'Flight paused'
     elem('result').textContent = 'Wave ' + this.mission.wave + '   ·   ' + this.mission.score + ' points'
@@ -113,14 +121,19 @@ class Game {
   frame(now) {
     const dt = THREE.MathUtils.clamp((now - this.last) / 1000, 0, 0.1)
     this.last = now
-    if (!this.active) return
+    if (!this.active) {
+      this.link.track(this)
+      return
+    }
     this.time += dt
     if (this.mode === 'flying') {
-      this.mission.update(dt, this.controls.sample())
+      this.input = this.controls.sample()
+      this.mission.update(dt, this.input)
       if (!this.mission.player.health) this.dialog(true)
       else engine(this.mission.player.speed)
     }
     this.draw()
+    this.link.track(this)
   }
 
   draw() {
@@ -133,10 +146,10 @@ class Game {
     this.propeller.rotation.z = this.time * 37
     this.camera.follow(this.controls.side, this.time, shake)
     this.vapor(this.time)
-    this.world(-p.z, p.x, p.y)
+    this.world.stream(-p.z, p.x, p.y)
     redraw(this.mission, this.camera, this.time)
     this.renderer.render(this.scene, this.camera)
   }
 }
 
-new Game()
+new MissionLink((definition, link) => new Game(definition, link))

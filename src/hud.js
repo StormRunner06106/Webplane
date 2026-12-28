@@ -5,10 +5,13 @@ const compass = elem('strip').getContext('2d')
 const full = 2 * Math.PI
 const projected = new Vector3()
 const symbols = []
-elem('lives').innerHTML =
-  '<svg viewBox="0 0 28 28" fill="currentColor"><path d="M12.2 4Q14-1 15.8 4l.64 6L27 16v3l-10.7-3-.6 6 3.7 2.7V27L14 25.8 8.6 27v-2.3l3.7-2.7-.6-6L1 19v-3l10.56-6Z"/></svg>'.repeat(
-    3
-  )
+export function setupHud(definition) {
+  elem('lives').innerHTML =
+    '<svg viewBox="0 0 28 28" fill="currentColor"><path d="M12.2 4Q14-1 15.8 4l.64 6L27 16v3l-10.7-3-.6 6 3.7 2.7V27L14 25.8 8.6 27v-2.3l3.7-2.7-.6-6L1 19v-3l10.56-6Z"/></svg>'.repeat(
+      definition.player.health
+    )
+  document.title = 'Skystrike · ' + definition.title
+}
 
 function drawCompass(deg) {
   compass.clearRect(0, 0, 820, 108)
@@ -85,7 +88,7 @@ function radar(enemies, player, t) {
       dz = e.position.z - player.position.z
     const a = dx * c + dz * s,
       b = dz * c - dx * s
-    const f = Math.min(1.05, 108 / Math.max(1, Math.hypot(a, b)))
+    const f = 108 / Math.max(player.definition.hud.radarRange, Math.hypot(a, b))
     circle(9, null, '#fa463d55', 0, a * f, b * f)
     circle(6.4, '#ffd5c3', '#ff423b', 1.25, a * f, b * f)
   }
@@ -150,8 +153,12 @@ export function redraw(mission, camera, time) {
   label('wave', 'Wave ' + String(mission.wave).padStart(2, '0'))
   label('count', mission.kills + ' / ' + mission.quota)
   label('message', mission.message)
-  elem('damage').style.opacity = Math.min(0.8, Math.max(0, (player.protection - 1.65) * 1.3))
-  for (let i = 0; i < 3; i++) elem('lives').children[i].classList.toggle('lost', player.health <= i)
+  elem('damage').style.opacity = Math.min(
+    0.8,
+    Math.max(0, (player.protection - mission.rules.protection + 0.65) * 1.3)
+  )
+  for (let i = 0; i < mission.definition.player.health; i++)
+    elem('lives').children[i].classList.toggle('lost', player.health <= i)
   elem('lives').setAttribute('aria-label', player.health + ' lives')
   elem('strip').setAttribute('aria-label', 'Heading ' + ((Math.round(player.heading) + 360) % 360) + '°')
   drawCompass(player.heading)
@@ -161,10 +168,16 @@ export function redraw(mission, camera, time) {
   const side = camera.side
   elem('look').hidden = !side
   elem('aim').style.display = side ? 'none' : 'block'
-  elem('hints').classList.toggle('fade', !!side || mission.time > 2 || Math.abs(player.turn) > 0.6)
+  elem('hints').classList.toggle(
+    'fade',
+    !!side || mission.time > mission.definition.hud.hintSeconds || Math.abs(player.turn) > 0.6
+  )
   if (side) label('look', side < 0 ? 'Left view' : 'Right view')
   else {
-    projected.copy(player.position).addScaledVector(player.forward, 75).project(camera)
+    projected
+      .copy(player.position)
+      .addScaledVector(player.forward, mission.definition.hud.reticleDistance)
+      .project(camera)
     elem('aim').style.left = 50 + 50 * projected.x + '%'
     elem('aim').style.top = 50 - 50 * projected.y + '%'
     elem('aim').classList.toggle('locked', mission.time > 0 && !!mission.target())

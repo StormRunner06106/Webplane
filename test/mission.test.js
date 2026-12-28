@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import definition from '../backend/mission.json' with { type: 'json' }
 import { Scene, Vector3 } from 'three'
 import { Mission } from '../src/mission.js'
 import { readFileSync } from 'node:fs'
@@ -9,15 +10,20 @@ const wasm = new WebAssembly.Module(readFileSync(new URL('../src/pilot.wasm', im
 const input = { turn: 0, pitch: 0, roll: 0, throttle: 0, fire: false }
 function setup() {
   const pilots = new Set()
-  const mission = new Mission(new Scene(), (id) => {
-    pilots.add(id)
-    return {
-      decide: controller(wasm),
-      dispose() {
-        pilots.delete(id)
-      },
-    }
-  })
+  const mission = new Mission(
+    new Scene(),
+    definition,
+    (id) => {
+      pilots.add(id)
+      return {
+        decide: controller(wasm),
+        dispose() {
+          pilots.delete(id)
+        },
+      }
+    },
+    () => 0
+  )
   return { mission, pilots }
 }
 test('live Rust steering, burst fire, and mission restart clean up pilots and rounds', () => {

@@ -39,7 +39,8 @@ function cockpit() {
 
 export class FlightCamera extends THREE.PerspectiveCamera {
   constructor(plane) {
-    super(54, 1, 0.05, 4000)
+    super(plane.definition.camera.chaseFov, 1, 0.05, 4000)
+    this.config = plane.definition.camera
     this.plane = plane
     this.glass = plane.mesh.getObjectByName('canopy')
     this.rails = cockpit()
@@ -51,7 +52,7 @@ export class FlightCamera extends THREE.PerspectiveCamera {
 
   resize(aspect) {
     this.aspect = aspect
-    this.back = Math.max(16.25, 14.4 / aspect)
+    this.back = Math.max(this.config.chaseDistance, 14.4 / aspect)
     this.updateProjectionMatrix()
   }
 
@@ -59,14 +60,14 @@ export class FlightCamera extends THREE.PerspectiveCamera {
     const plane = this.plane
     if (this.side !== side) {
       this.side = side
-      this.fov = side ? 69 : 54
+      this.fov = side ? this.config.cockpitFov : this.config.chaseFov
       this.updateProjectionMatrix()
       this.glass.visible = !side
       this.rails.visible = !!side
     }
     if (side) {
       // Look out over the actual wing. Only the exterior canopy is hidden.
-      this.position.set(0, 1.19, -0.33).applyQuaternion(plane.mesh.quaternion).add(plane.position)
+      this.position.fromArray(this.config.eye).applyQuaternion(plane.mesh.quaternion).add(plane.position)
       this.quaternion
         .copy(plane.mesh.quaternion)
         .multiply(rotation.setFromAxisAngle(yAxis, (-side * Math.PI) / 2))
@@ -74,9 +75,10 @@ export class FlightCamera extends THREE.PerspectiveCamera {
     } else {
       // Follow the rotating flight frame even through the top of a loop.
       // Let the nose lead a turn slightly and retain some visible wing bank.
-      const back = this.back + (plane.speed - 68) * 0.018
+      const back = this.back + (plane.speed - plane.spec.speed) * 0.018
       const jitter = shake * Math.sin(time * 87)
-      const lift = 0.398 - Math.max(0, plane.pitch) * 0.094 - 0.035 * Math.abs(plane.turn)
+      const lift =
+        this.config.heightRatio - Math.max(0, plane.pitch) * 0.094 - 0.035 * Math.abs(plane.turn)
       this.quaternion.copy(plane.attitude).multiply(rotation.setFromAxisAngle(zAxis, plane.bank * 0.45))
       this.position
         .set(
@@ -88,7 +90,7 @@ export class FlightCamera extends THREE.PerspectiveCamera {
         .add(plane.position)
       this.quaternion
         .multiply(rotation.setFromAxisAngle(yAxis, -plane.turn * 0.1))
-        .multiply(rotation.setFromAxisAngle(xAxis, -0.153))
+        .multiply(rotation.setFromAxisAngle(xAxis, this.config.chasePitch))
     }
     this.updateMatrixWorld()
   }

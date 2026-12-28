@@ -12,16 +12,18 @@ const horizontalRight = new Vector3()
 // The nose is local -Z. The flight frame is independent of decorative trim and
 // coordinated bank so a banked turn doesn't force the nose into the ground.
 export class Plane {
-  constructor(enemy = false) {
-    this.mesh = makePlane(enemy)
+  constructor(definition, spec, enemy) {
+    this.definition = definition
+    this.spec = spec
+    this.mesh = makePlane(enemy, enemy ? definition.enemyPaint : spec.paint)
     this.position = this.mesh.position
     this.velocity = new Vector3()
     this.forward = new Vector3()
     this.attitude = new Quaternion()
     this.bank = 0
-    this.speed = 68
+    this.speed = spec.speed
     this.heading = 0
-    this.health = 3
+    this.health = spec.health
     this.sync()
   }
 
@@ -49,46 +51,55 @@ export class Plane {
 }
 
 export class PlayerPlane extends Plane {
-  constructor() {
-    super()
+  constructor(definition) {
+    super(definition, definition.player, false)
     this.reset()
   }
 
   reset() {
-    this.position.set(0, 104, 0)
-    this.attitude.identity()
-    this.speed = this.throttle = 68
+    this.position.fromArray(this.spec.position)
+    this.attitude.fromArray(this.spec.rotation).normalize()
+    this.speed = this.throttle = this.spec.speed
     this.pitch = this.turn = this.roll = this.bank = 0
-    this.health = 3
+    this.health = this.spec.health
     this.protection = 0
     this.sync(0.052)
   }
 
   fly(dt, input) {
+    const rules = this.definition.flight
     this.protection = Math.max(0, this.protection - dt)
-    this.throttle = clamp(this.throttle + input.throttle * 32 * dt, 32, 117)
+    this.throttle = clamp(
+      this.throttle + input.throttle * rules.acceleration * dt,
+      rules.minSpeed,
+      rules.maxSpeed
+    )
     // Carry the throttle setting on release. Diving trades height for speed.
-    const target = input.boost ? 130 : this.throttle
-    this.speed = clamp(damp(this.speed, target, 2.8, dt) - 9.81 * this.forward.y * dt, 32, 130)
+    const target = input.boost ? rules.boostSpeed : this.throttle
+    this.speed = clamp(
+      damp(this.speed, target, 2.8, dt) - 9.81 * this.forward.y * dt,
+      rules.minSpeed,
+      rules.boostSpeed
+    )
     this.pitch = damp(this.pitch, input.pitch, 9, dt)
     this.turn = damp(this.turn, input.turn, 8, dt)
     this.roll = damp(this.roll, input.roll, 9, dt)
-    this.bank = damp(this.bank, -1.07 * this.turn, 6, dt)
+    this.bank = damp(this.bank, -rules.maxBank * this.turn, 6, dt)
 
     // Integrate about the aircraft's own axes. There is no Euler pitch limit,
     // horizon snap or world-up lookAt singularity when the nose goes vertical.
-    const agility = clamp(1 - (this.speed - 68) * 0.003, 0.8, 1.1)
+    const agility = clamp(1 - (this.speed - this.spec.speed) * 0.003, 0.8, 1.1)
     this.attitude
-      .multiply(rotation.setFromAxisAngle(yAxis, -this.turn * 1.24 * agility * dt))
-      .multiply(rotation.setFromAxisAngle(xAxis, this.pitch * 1.64 * agility * dt))
-      .multiply(rotation.setFromAxisAngle(zAxis, -this.roll * 2.65 * dt))
+      .multiply(rotation.setFromAxisAngle(yAxis, -this.turn * rules.turnRate * agility * dt))
+      .multiply(rotation.setFromAxisAngle(xAxis, this.pitch * rules.pitchRate * agility * dt))
+      .multiply(rotation.setFromAxisAngle(zAxis, -this.roll * rules.rollRate * dt))
       .normalize()
     // Ease an unattended climb back toward the horizon above the valley.
     // An active pull or push always keeps full authority for loops.
-    if (this.position.y > 530 && this.forward.y > 0 && !input.pitch) {
+    if (this.position.y > rules.levelAbove && this.forward.y > 0 && !input.pitch) {
       const heading = MathUtils.degToRad(this.heading)
       horizontalRight.set(Math.cos(heading), 0, Math.sin(heading))
-      const level = MathUtils.smoothstep(this.position.y, 530, 660)
+      const level = MathUtils.smoothstep(this.position.y, rules.levelAbove, rules.levelAbove + 130)
       const correction = Math.min(1.25, this.forward.y * 3) * level * dt
       this.attitude.premultiply(rotation.setFromAxisAngle(horizontalRight, -correction))
     }

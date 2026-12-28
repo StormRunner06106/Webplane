@@ -150,6 +150,26 @@ button,
 #wave {
   color: var(--gold);
 }
+#link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  padding-left: 11px;
+  border-left: 1px solid #ffffff4a;
+  color: #ffdc82;
+  font-size: 0.84em;
+}
+#link::before {
+  content: '';
+  background: currentColor;
+  height: 6px;
+  width: 6px;
+  border-radius: 50%;
+}
+#link.live {
+  color: #94f5d1;
+}
 .mission b,
 #hints i {
   height: 15px;

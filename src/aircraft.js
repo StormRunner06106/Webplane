@@ -14,11 +14,9 @@ const coated = new THREE.MeshPhongMaterial({
 })
 
 // Aircraft use local -Z as the nose. Bake the static pieces into one mesh.
-function airframe(foe) {
+function airframe(foe, paint) {
   const pieces = []
-  const gold = foe ? 0xf43525 : 0xffba12
-  const highlight = foe ? 0xff5333 : 0xffd134
-  const shadow = foe ? 0xb82021 : 0xd37409
+  const [gold, highlight, shadow] = paint
 
   function add(geo, color, x = 0, y = 0, z = 0, ry = 0, rx = 0) {
     const g = geo.index ? geo.toNonIndexed() : geo
@@ -250,9 +248,10 @@ const blur = new THREE.MeshBasicMaterial({
   side: THREE.DoubleSide,
   depthWrite: false,
 })
-export function makePlane(foe = false) {
-  if (!bodies.has(foe)) bodies.set(foe, airframe(foe))
-  const { body, canopy } = bodies.get(foe)
+export function makePlane(foe, paint) {
+  const key = [foe, ...paint].join(':')
+  if (!bodies.has(key)) bodies.set(key, airframe(foe, paint))
+  const { body, canopy } = bodies.get(key)
   const plane = new THREE.Mesh(body, coated)
   if (!foe) {
     const prop = new THREE.Group()

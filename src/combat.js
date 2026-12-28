@@ -17,19 +17,22 @@ export function lead(origin, target, speed, out) {
   relative.subVectors(target.position, origin)
   const a = speed * speed - v.lengthSq()
   const b = relative.dot(v)
+  if (a <= 0) return out.copy(target.position)
   const t = (b + Math.sqrt(b * b + a * relative.lengthSq())) / a
   return out.copy(target.position).addScaledVector(v, t)
 }
 
 export class Combat {
+  nextId = 0
   rounds = []
   particles = []
-  constructor(scene) {
+  constructor(scene, rules) {
+    this.rules = rules
     this.scene = scene
   }
 
   fire(plane, target, hostile = false) {
-    const speed = hostile ? 155 : 355
+    const speed = hostile ? this.rules.enemyProjectileSpeed : this.rules.projectileSpeed
     if (target) lead(plane.position, target, speed, impact)
     else impact.copy(plane.position).addScaledVector(plane.forward, 100)
     for (const side of hostile ? [0] : [-1, 1]) {
@@ -49,7 +52,7 @@ export class Combat {
       }
       this.scene.add(mesh)
       const velocity = impact.clone().sub(muzzle).normalize().multiplyScalar(speed)
-      this.rounds.push({ mesh, hostile, velocity, ttl: hostile ? 2.8 : 1.35 })
+      this.rounds.push({ id: this.nextId++, mesh, hostile, velocity, ttl: hostile ? 2.8 : 1.35 })
     }
   }
 
@@ -79,13 +82,13 @@ export class Combat {
       // Physics steps are at most 1/90 s. Even at closing speed a round
       // crosses less than the collision diameter in one step.
       if (shot.hostile) {
-        if (point.distanceToSquared(mission.player.position) < 3.4 ** 2) {
+        if (point.distanceToSquared(mission.player.position) < this.rules.playerRadius ** 2) {
           mission.damage(false)
           shot.ttl = 0
         }
       } else {
         for (const enemy of mission.enemies) {
-          if (point.distanceToSquared(enemy.position) < 4.6 ** 2) {
+          if (point.distanceToSquared(enemy.position) < this.rules.enemyRadius ** 2) {
             mission.hit(enemy)
             shot.ttl = 0
             break

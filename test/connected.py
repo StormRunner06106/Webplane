@@ -1,0 +1,160 @@
+"""Check mission startup and live single-player tracking against the release server."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from queue import Queue
+from threading import Thread
+from urllib.request import ProxyHandler, build_opener
+
+from playwright.sync_api import expect, sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGET = Path(os.getenv('CARGO_TARGET_DIR', ROOT / 'backend' / 'target'))
+BINARY = TARGET / 'release' / ('skystrike-socket.exe' if os.name == 'nt' else 'skystrike-socket')
+LOCAL = build_opener(ProxyHandler({}))
+
+
+def get(url):
+    with LOCAL.open(url, timeout=3) as response:
+        return json.load(response)
+
+
+@contextmanager
+def server():
+    # Change only a private copy. The embedded fallback in index.html still
+    # contains the normal defaults and would fail these assertions.
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        backend = root / 'backend'
+        backend.mkdir()
+        executable = backend / BINARY.name
+        shutil.copy2(BINARY, executable)
+        shutil.copy2(ROOT / 'index.html', root)
+        shutil.copy2(ROOT / 'backend' / 'world.json', backend)
+        mission = json.loads((ROOT / 'backend' / 'mission.json').read_text(encoding='utf-8'))
+        mission['player'].update(position=[7, 132, -8], speed=72)
+        mission['waves']['initialCount'] = 2
+        mission['enemies'][0].update(offset=[0, 0, -85], health=1)
+        (backend / 'mission.json').write_text(json.dumps(mission), encoding='utf-8')
+
+        with subprocess.Popen([str(executable), '0'], cwd=root, stdout=subprocess.PIPE, text=True) as child:
+            try:
+                banner = Queue()
+                Thread(target=lambda: banner.put(child.stdout.readline()), daemon=True).start()
+                line = banner.get(timeout=10)
+                address = re.search(r'http://127\.0\.0\.1:\d+/', line)
+                assert address, f'Expected the bound loopback URL, got {line!r}'
+                url = address.group()
+                config = get(url + 'mission.json')
+                assert config['player']['position'] == [7, 132, -8]
+                assert config['player']['speed'] == 72 and config['waves']['initialCount'] == 2
+                assert not get(url + 'state')['connected']
+                yield url, config
+            finally:
+                if child.poll() is None:
+                    child.terminate()
+                    try:
+                        child.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        child.kill()
+
+
+def wait_for(url, description, predicate):
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        result = get(url + 'state')
+        if predicate(result):
+            return result['state']
+        time.sleep(0.05)
+    raise AssertionError(f'Timed out waiting for {description}. Last update: {str(result)[:750]}')
+
+
+def exercise(page, url, mission):
+    def tracked(description, predicate):
+        return wait_for(url, description, lambda r: r['connected'] and r['state'] and predicate(r['state']))
+
+    def check_spawn(state):
+        player, waves = mission['player'], mission['waves']
+        assert 'players' not in state
+        assert state['time'] == 0 and state['score'] == waves['initialScore']
+        assert state['wave'] == waves['start'] and state['kills'] == 0
+        for key in ('position', 'speed', 'health'):
+            assert state['player'][key] == player[key]
+        count = waves['initialCount']
+        assert len(state['enemies']) == len({enemy['id'] for enemy in state['enemies']}) == count
+        for enemy, template in zip(state['enemies'], mission['enemies']):
+            assert enemy['health'] == template['health']
+            assert enemy['position'] == [a + b for a, b in zip(player['position'], template['offset'])]
+        expect(page.locator('#alt')).to_have_text(str(player['position'][1]))
+        expect(page.locator('#speed')).to_have_text(str(round(player['speed'] * 3.6)))
+        expect(page.locator('.marker')).to_have_count(count)
+
+    page.goto(url)
+    initial = tracked('mission ready', lambda s: s['status'] == 'ready')
+    expect(page.locator('#link')).to_have_text('Tracking')
+    check_spawn(initial)
+
+    page.keyboard.down('Space')
+    fired = tracked('gunfire', lambda s: s['status'] == 'flying' and s['rounds'])
+    hit = tracked('enemy destroyed', lambda s: s['kills'] > 0)
+    page.keyboard.up('Space')
+    assert initial['seq'] < fired['seq'] <= hit['seq']
+    assert hit['score'] > initial['score']
+    assert hit['player']['position'][2] < initial['player']['position'][2]
+    assert hit['enemies'][0]['position'] != initial['enemies'][1]['position']
+    expect(page.locator('#score')).to_have_text(str(hit['score']).zfill(6))
+
+    for key, side, label in [('a', -1, 'Left view'), ('d', 1, 'Right view')]:
+        page.keyboard.down(key)
+        tracked(label, lambda s: s['camera']['side'] == side)
+        expect(page.locator('#look')).to_have_text(label)
+        page.keyboard.up(key)
+        tracked('chase view', lambda s: s['camera']['side'] == 0)
+
+    page.keyboard.down('w')
+    faster = tracked('acceleration', lambda s: s['player']['speed'] > 79)
+    page.keyboard.up('w')
+    assert faster['player']['throttle'] > initial['player']['throttle']
+    page.keyboard.down('ArrowUp')
+    climb = tracked('climb', lambda s: s['player']['position'][1] > 140)
+    page.keyboard.up('ArrowUp')
+    assert climb['player']['velocity'][1] > 0
+    assert climb['player']['rotation'] != initial['player']['rotation']
+
+    page.keyboard.press('Escape')
+    paused = tracked('pause', lambda s: s['status'] == 'paused')
+    expect(page.locator('#overlay')).to_be_visible()
+    assert get(url + 'state')['state']['time'] == paused['time']
+    page.keyboard.press('Escape')
+    tracked('resume', lambda s: s['status'] == 'flying' and s['time'] > paused['time'])
+    page.keyboard.press('Escape')
+    page.locator('#restart').press('Enter')
+    reset = tracked('restart', lambda s: s['status'] == 'ready' and s['seq'] > paused['seq'])
+    check_spawn(reset)
+
+
+if __name__ == '__main__':
+    with server() as (url, config), sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            executable_path=os.environ.get('CHROMIUM_PATH'), args=['--enable-unsafe-swiftshader']
+        )
+        page = browser.new_page(viewport={'width': 1100, 'height': 680})
+        errors, sockets = [], []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.on('websocket', lambda ws: sockets.append(ws.url))
+        try:
+            exercise(page, url, config)
+            assert sockets == [url.replace('http://', 'ws://') + 'mission'], sockets
+            assert not errors, errors
+        finally:
+            browser.close()
+        wait_for(url, 'browser disconnect', lambda result: not result['connected'])
+        print('Custom mission, single-player telemetry, restart and disconnect passed.')

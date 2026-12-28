@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Raycaster, Scene, Vector3 } from 'three'
-import { makeWorld, river, terrain } from '../src/world.js'
+import config from '../backend/world.json' with { type: 'json' }
+import { Valley } from '../src/world.js'
 
 test('the water stays level and adjacent valleys join at the crest', () => {
+  const { terrain, river } = new Valley(new Scene(), config)
   assert.equal(terrain(0, 0), 0)
   for (let s = -1500; s < 1500; s += 13.75) {
     assert.equal(terrain(river(s), s), 0)
@@ -17,11 +19,11 @@ test('the water stays level and adjacent valleys join at the crest', () => {
 
 test('terrain matches the triangles under the plane through turns and reversals', () => {
   const scene = new Scene()
-  const stream = makeWorld(scene)
+  const world = new Valley(scene, config)
   const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
   const ground = () => scene.children.filter((obj) => obj.isMesh && obj.material.fog)
   function check(x, s) {
-    const height = terrain(x, s)
+    const height = world.terrain(x, s)
     ray.ray.origin.set(x, 500, -s)
     // There can also be a boulder or a sun fleck in front of the terrain.
     const hits = ray.intersectObjects(ground(), false)
@@ -30,7 +32,7 @@ test('terrain matches the triangles under the plane through turns and reversals'
       `ground at ${x}, ${s}`
     )
   }
-  stream(0, 0, 104)
+  world.stream(0, 0, 104)
   const initial = ground()
   let disposed = 0
   for (const mesh of initial) mesh.geometry.addEventListener('dispose', () => disposed++)
@@ -40,7 +42,7 @@ test('terrain matches the triangles under the plane through turns and reversals'
     [-2450, 2177],
     [0, 0],
   ]) {
-    stream(s, x, 330)
+    world.stream(s, x, 330)
     scene.updateMatrixWorld()
     assert.ok(ground().length <= 48)
     check(x, s)
@@ -52,4 +54,31 @@ test('terrain matches the triangles under the plane through turns and reversals'
     }
   }
   assert.equal(disposed, initial.length)
+})
+
+test('valleys isolate mission seeds, elevations, rivers and scene settings', () => {
+  const original = new Valley(new Scene(), config)
+  const start = original.terrain(173, 25)
+  const scaled = structuredClone(config)
+  scaled.terrain.heightScale = 1.5
+  const higher = new Valley(new Scene(), scaled)
+  assert.ok(Math.abs(higher.terrain(173, 25) - start * 1.5) < 1e-6)
+
+  const custom = structuredClone(config)
+  custom.seed++
+  custom.valleySpacing = 800
+  custom.river.offsetX += 80
+  custom.forest.density = 0
+  custom.sky.fogDensity = 0.002
+  custom.colors.haze = '#fedcba'
+  const scene = new Scene()
+  const world = new Valley(scene, custom)
+  assert.notEqual(world.terrain(173, 25), start)
+  assert.ok(Math.abs(world.river(70) - original.river(70) - 80) < 1e-6)
+  assert.equal(world.terrain(world.river(70), 70), 0)
+  assert.equal(scene.fog.density, 0.002)
+  assert.equal(scene.fog.color.getHex(), 0xfedcba)
+  assert.equal(original.terrain(173, 25), start)
+  world.stream(0, 0, 104)
+  assert.ok(scene.children.filter((m) => m.isMesh && m.material.fog).every((m) => !m.children.length))
 })

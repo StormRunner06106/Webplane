@@ -2,7 +2,6 @@ import { Vector3 } from 'three'
 import { Combat, lead } from './combat.js'
 import { Enemy } from './enemy.js'
 import { PlayerPlane } from './plane.js'
-import { terrain } from './world.js'
 
 const delta = new Vector3()
 const step = 1 / 90
@@ -10,15 +9,18 @@ const step = 1 / 90
 // The mission owns the aircraft and their lifetimes. Simulation runs without
 // a display or socket. Inject the pilot factory to replay scenarios in tests.
 export class Mission {
-  player = new PlayerPlane()
   enemies = []
   aspect = 1
-  constructor(scene, createPilot, sound = () => {}, ground = terrain) {
+  constructor(scene, definition, createPilot, ground, sound = () => {}) {
+    this.definition = definition
+    this.player = new PlayerPlane(definition)
+    this.waves = definition.waves
+    this.rules = definition.combat
     this.scene = scene
     this.createPilot = createPilot
     this.sound = sound
     this.ground = ground
-    this.combat = new Combat(scene)
+    this.combat = new Combat(scene, this.rules)
     scene.add(this.player.mesh)
     this.reset()
   }
@@ -28,23 +30,26 @@ export class Mission {
     this.enemies.length = 0
     this.combat.clear()
     this.player.reset()
-    this.wave = 1
-    this.quota = 5
-    this.kills = this.score = 0
+    this.wave = this.waves.start
+    this.quota = this.waves.initialQuota
+    this.kills = 0
+    this.score = this.waves.initialScore
     this.time = this.remainder = 0
     this.nextWave = this.nextSpawn = this.nextShot = this.serial = 0
-    this.nextAttack = 5
+    this.nextAttack = this.rules.enemyFireDelay
     this.shake = 0
     this.message = ''
     this.noticeUntil = 0
     this.trigger = false
-    for (let i = 0; i < 3; i++) this.spawn(true)
+    const count = Math.min(this.waves.initialCount, this.definition.enemies.length, this.quota)
+    for (let i = 0; i < count; i++) this.spawn(true)
   }
 
   spawn(opening = false) {
     let slot = 0
     while (this.enemies.some((e) => e.slot === slot)) slot++
-    const enemy = new Enemy(slot, this.createPilot(this.serial++))
+    const id = this.serial++
+    const enemy = new Enemy(this.definition, id, slot, this.createPilot(id))
     enemy.form(this.player, this.aspect, this.ground, opening)
     this.enemies.push(enemy)
     this.scene.add(enemy.mesh)
@@ -59,7 +64,7 @@ export class Mission {
     const player = this.player
     if (player.protection > 0 || player.health === 0) return
     player.health--
-    player.protection = 2.3
+    player.protection = this.rules.protection
     this.shake = 0.42
     this.sound('boom')
     this.announce(ground ? 'Terrain hit' : 'Taking fire', 0.92)
@@ -73,13 +78,13 @@ export class Mission {
     enemy.dispose()
     this.enemies.splice(this.enemies.indexOf(enemy), 1)
     this.kills++
-    this.score += 100 * this.wave
-    this.announce('+' + 100 * this.wave, 0.64)
+    this.score += this.waves.killPoints * this.wave
+    this.announce('+' + this.waves.killPoints * this.wave, 0.64)
     if (this.kills === this.quota) {
-      this.score += 500
-      this.nextWave = this.time + 2.7
-      this.announce('Wave clear   +500', 2.1)
-    } else this.nextSpawn = this.time + 1.3
+      this.score += this.waves.clearBonus
+      this.nextWave = this.time + this.waves.waveDelay
+      this.announce('Wave clear   +' + this.waves.clearBonus, 2.1)
+    } else this.nextSpawn = this.time + this.waves.respawnDelay
   }
 
   reinforcements() {
@@ -87,24 +92,28 @@ export class Mission {
       this.nextWave = 0
       this.wave++
       this.kills = 0
-      this.quota = Math.min(10, 4 + this.wave)
-      this.player.health = Math.min(3, this.player.health + 1)
+      this.quota = Math.min(this.waves.maxQuota, this.quota + 1)
+      this.player.health = Math.min(this.definition.player.health, this.player.health + 1)
       this.announce('Wave ' + String(this.wave).padStart(2, '0'), 1.4)
       this.nextAttack = this.time + 4
       this.nextSpawn = 0
     }
-    const limit = Math.min(5, 3 + Math.floor(this.wave / 3), this.quota - this.kills)
+    const limit = Math.min(
+      this.definition.enemies.length,
+      this.waves.initialCount + Math.floor((this.wave - this.waves.start + 1) / 3),
+      this.quota - this.kills
+    )
     if (this.time >= this.nextSpawn) while (this.enemies.length < limit) this.spawn()
   }
 
   // The reticle and the guns both follow the nose, including in side views.
   target() {
     let nearest = null,
-      best = 0.084
+      best = this.rules.lockAngle
     for (const enemy of this.enemies) {
       delta.subVectors(enemy.position, this.player.position)
       const range = delta.length()
-      if (range > 300 || range < 1) continue
+      if (range > this.rules.lockRange || range < 1) continue
       const angle = delta.angleTo(this.player.forward)
       const error = angle / Math.max(1, 66 / range)
       if (error < best && angle < 0.24) {
@@ -116,10 +125,15 @@ export class Mission {
   }
 
   attack(enemy) {
-    if (!enemy.command.fire || this.time < this.nextAttack || this.time - enemy.lastAttack < 3.2) return
+    if (
+      !enemy.command.fire ||
+      this.time < this.nextAttack ||
+      this.time - enemy.lastAttack < this.rules.enemyCooldown
+    )
+      return
     const p = enemy.position
-    if (p.distanceToSquared(this.player.position) > 215 ** 2) return
-    const direction = lead(p, this.player, 155, delta).sub(p).normalize()
+    if (p.distanceToSquared(this.player.position) > this.rules.attackRange ** 2) return
+    const direction = lead(p, this.player, this.rules.enemyProjectileSpeed, delta).sub(p).normalize()
     if (direction.dot(enemy.forward) < 0.93) return
     this.combat.fire(enemy, this.player, true)
     enemy.lastAttack = this.time
@@ -137,7 +151,7 @@ export class Mission {
       this.player.fly(step, input)
       const p = this.player.position
       const ground = this.ground(p.x, -p.z)
-      if (p.y < ground + 5) {
+      if (p.y < ground + this.definition.flight.clearance) {
         this.damage(true)
         if (!this.player.health) break
         this.player.recover(ground)
@@ -154,7 +168,7 @@ export class Mission {
         this.combat.fire(this.player, lock)
         this.trigger = false
         this.shake = Math.max(this.shake, 0.035)
-        this.nextShot = this.time + 0.104
+        this.nextShot = this.time + this.rules.fireInterval
         this.sound('shoot')
       }
     }

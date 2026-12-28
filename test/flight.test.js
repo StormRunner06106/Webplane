@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import definition from '../backend/mission.json' with { type: 'json' }
 import { Vector3 } from 'three'
 import { PlayerPlane } from '../src/plane.js'
 
@@ -14,7 +15,7 @@ function fly(plane, controls, seconds) {
 
 for (const direction of [-1, 1]) {
   test('vertical loop through inversion, pitch ' + direction, () => {
-    const plane = new PlayerPlane()
+    const plane = new PlayerPlane(definition)
     fly(plane, { pitch: direction }, 2)
     assert.ok(plane.forward.z > 0.99)
     assert.ok(up.clone().applyQuaternion(plane.attitude).y < -0.99)
@@ -25,7 +26,7 @@ for (const direction of [-1, 1]) {
   })
 
   test('continuous banked turns, direction ' + direction, () => {
-    const plane = new PlayerPlane()
+    const plane = new PlayerPlane(definition)
     fly(plane, { turn: direction }, 2.65)
     assert.ok(plane.position.x * direction > 95)
     assert.ok(plane.forward.z > 0.99)
@@ -35,7 +36,7 @@ for (const direction of [-1, 1]) {
 }
 
 test('throttle persists, brakes and boost stay bounded', () => {
-  const plane = new PlayerPlane()
+  const plane = new PlayerPlane(definition)
   fly(plane, { throttle: 1 }, 1)
   fly(plane, {}, 2)
   assert.ok(Math.abs(plane.speed - 100) < 0.1)
@@ -48,7 +49,7 @@ test('throttle persists, brakes and boost stay bounded', () => {
 })
 
 test('a half roll inverts the controls with the aircraft, without changing the heading', () => {
-  const plane = new PlayerPlane()
+  const plane = new PlayerPlane(definition)
   fly(plane, { roll: 1 }, 1.19)
   fly(plane, {}, 1)
   assert.ok(up.clone().applyQuaternion(plane.attitude).y < -0.99)
@@ -58,7 +59,7 @@ test('a half roll inverts the controls with the aircraft, without changing the h
 })
 
 test('a long climb levels off but leaves room for an inverted pass', () => {
-  const plane = new PlayerPlane()
+  const plane = new PlayerPlane(definition)
   fly(plane, { pitch: 1 }, 0.85)
   fly(plane, {}, 16)
   assert.ok(plane.position.y > 530 && plane.position.y < 730)
