@@ -16,6 +16,10 @@ For tracking, install Rust and Cargo or place a [compiled server](backend/README
 
 **To play offline**, open [index.html](https://github.com/StormRunner06106/Webplane/raw/refs/heads/main/index.html) from disk or pass `--offline` to the launcher. The HTML file includes the mission, scenery, models, fonts and AI. It runs without a server or flight tracking.
 
+## Test flight
+
+[Fly with no enemies](https://stormrunner06106.github.io/Webplane/?mode=test) or toggle **Test flight** with **T** on the aircraft selection screen before choosing Classic or Modern. Practice takeoffs, turns, shooting and landings without waves or a score. In a Modern test flight, **Space** and **Ctrl** launch straight ahead without a lock. All weapon timers and flight rules still apply. Restart and switch Test flight off to return to combat.
+
 ## Controls
 
 Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You start parked on Carrier 03. Enemies take off from airstrips over 3 km away. Each pilot searches a different route, needs time to spot you and breaks away after a pass. A ridge can hide you while the enemy searches near your last sighting. **Restart** and **Fly again** return to aircraft selection.

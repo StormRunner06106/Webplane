@@ -29,6 +29,7 @@ export function snapshot(game, seq) {
     missionId: mission.definition.id,
     status: game.mode,
     aircraft: mission.modern ? 'modern' : 'classic',
+    testFlight: mission.testFlight,
     time: mission.time,
     wave: mission.wave,
     kills: mission.kills,

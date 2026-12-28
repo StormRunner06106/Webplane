@@ -26,6 +26,36 @@ function setup() {
   )
   return { mission, pilots }
 }
+test('test flight never starts pilots or waves, even after switching modes', () => {
+  let pilots = 0
+  const m = new Mission(new Scene(), definition, () => {
+    pilots++
+    return { decide: controller(wasm), dispose() { pilots-- } }
+  }, () => 0, undefined, false, null, true)
+  for (const modern of [false, true]) {
+    m.reset(modern)
+    m.update(60, input)
+    assert.equal(pilots, 0)
+    assert.equal(m.enemies.length, 0)
+    assert.equal(m.wave, 0)
+    assert.equal(m.score, 0)
+    m.update(0.02, { ...input, fire: true, intercept: true, gun: true })
+    assert.equal(m.gunRounds, 99)
+    const missiles = m.combat.rounds.filter((r) => r.kind !== 'gun')
+    assert.deepEqual(missiles.map((r) => r.kind), modern ? ['missile', 'interceptor'] : [])
+    for (const shot of missiles) {
+      assert.equal(shot.target, null)
+      assert.ok(shot.velocity.angleTo(m.player.forward) < 1e-6)
+    }
+  }
+  m.reset(true, false)
+  assert.equal(pilots, 3)
+  assert.equal(m.wave, 1)
+  assert.equal(m.combat.rounds.length, 0)
+  m.reset(true, true)
+  assert.equal(pilots, 0)
+})
+
 test('live Rust steering, burst fire, and mission restart clean up pilots and rounds', () => {
   const { mission, pilots } = setup()
   assert.equal(pilots.size, 3)

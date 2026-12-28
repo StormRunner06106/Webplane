@@ -46,7 +46,7 @@ export function jetMission(base) {
 export class Mission {
   enemies = []
   aspect = 1
-  constructor(scene, definition, createPilot, ground, sound = () => {}, modern = false, world = null) {
+  constructor(scene, definition, createPilot, ground, sound = () => {}, modern = false, world = null, testFlight = false) {
     this.world = world
     this.base = definition
     this.waves = definition.waves
@@ -56,7 +56,7 @@ export class Mission {
     this.sound = sound
     this.ground = ground
     this.combat = new Combat(scene, this.rules)
-    this.reset(modern)
+    this.reset(modern, testFlight)
   }
 
   clear() {
@@ -65,8 +65,9 @@ export class Mission {
     this.combat.clear()
   }
 
-  reset(modern = this.modern) {
+  reset(modern = this.modern, testFlight = this.testFlight) {
     this.clear()
+    this.testFlight = testFlight
     if (this.modern !== modern) {
       this.player?.dispose()
       this.modern = modern
@@ -74,8 +75,8 @@ export class Mission {
       this.player = new PlayerPlane(this.definition)
       this.scene.add(this.player.mesh)
     } else this.player.reset()
-    this.wave = this.waves.start
-    this.quota = this.waves.initialQuota
+    this.wave = testFlight ? 0 : this.waves.start
+    this.quota = testFlight ? 0 : this.waves.initialQuota
     this.kills = 0
     this.score = this.waves.initialScore
     this.time = this.remainder = 0
@@ -415,8 +416,8 @@ export class Mission {
     }
     if (this.modern && primary && !this.reload.missile) {
       const lock = this.target()
-      if (lock) {
-        lock.threatUntil = this.time + 1
+      if (lock || this.testFlight) {
+        if (lock) lock.threatUntil = this.time + 1
         this.combat.launch(this.player, lock, 'missile')
         this.reload.missile = jet.missileReload
         this.sound('launch')
@@ -424,7 +425,7 @@ export class Mission {
     }
     if (this.modern && (input.intercept || this.pending.intercept) && !this.reload.interceptor) {
       const threat = this.combat.nearestThreat(this.player)
-      if (threat) {
+      if (threat || this.testFlight) {
         this.combat.launch(this.player, threat, 'interceptor')
         this.reload.interceptor = jet.interceptorReload
         this.sound('launch')
@@ -456,7 +457,7 @@ export class Mission {
         this.wreck(crash || 'Terrain')
         break
       }
-      this.reinforcements()
+      if (!this.testFlight) this.reinforcements()
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         const enemy = this.enemies[i]
         enemy.fly(step, this)

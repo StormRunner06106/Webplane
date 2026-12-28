@@ -79,6 +79,8 @@ class Game {
     elem('audio').onclick = () => this.sound()
     elem('resume').onclick = () => this.resume()
     elem('restart').onclick = () => this.select()
+    this.chooseTest(new URLSearchParams(location.search).get('mode') === 'test')
+    elem('test-flight').onclick = () => this.chooseTest(!this.testFlight)
     elem('classic').onclick = () => this.start(false)
     elem('modern').onclick = () => this.start(true)
     elem('land').onclick = () => {
@@ -142,6 +144,11 @@ class Game {
     this.resize()
   }
 
+  chooseTest(enabled) {
+    this.testFlight = enabled
+    elem('test-flight').setAttribute('aria-checked', String(enabled))
+  }
+
   start(modern) {
     if (this.mode !== 'select') return
     if (!this.mission) {
@@ -152,16 +159,17 @@ class Game {
         this.world.floor,
         report,
         modern,
-        this.world
+        this.world,
+        this.testFlight
       )
       this.camera = new FlightCamera(this.mission.player)
     } else {
-      this.mission.reset(modern)
+      this.mission.reset(modern, this.testFlight)
       this.camera.attachPlane(this.mission.player)
     }
     this.input = this.controls.sample()
     this.aircraft.visible = true
-    setupHud(this.mission.definition)
+    setupHud(this.mission.definition, this.testFlight)
     this.mode = 'ready'
     this.time = 0
     elem('versions').hidden = true
@@ -192,8 +200,9 @@ class Game {
     elem('overlay').hidden = false
     elem('title').textContent = dead ? 'Flight over' : 'Flight paused'
     const cause = this.mission.crash ? this.mission.crashDescription + ' · ' : ''
-    elem('result').textContent =
-      cause + 'Wave ' + this.mission.wave + '   ·   ' + this.mission.score + ' points'
+    elem('result').textContent = cause + (this.testFlight
+      ? 'Test flight'
+      : 'Wave ' + this.mission.wave + '   ·   ' + this.mission.score + ' points')
     elem('resume').textContent = dead ? 'Fly again' : 'Resume flight'
     elem('restart').hidden = dead
     elem('resume').focus({ preventScroll: true })

@@ -78,7 +78,7 @@ export class Combat {
     mesh.add(plume)
     mesh.position.copy(plane.position)
     direction.copy(plane.forward)
-    if (interceptor) direction.subVectors(target.position, plane.position).normalize()
+    if (interceptor && target) direction.subVectors(target.position, plane.position).normalize()
     mesh.position.addScaledVector(direction, 3)
     mesh.quaternion.setFromUnitVectors(nose, direction)
     this.scene.add(mesh)
@@ -101,7 +101,7 @@ export class Combat {
       lostTime: 0,
     }
     // The interceptor draws the seeker away, including on a rear approach.
-    if (interceptor) target.target = shot
+    if (interceptor && target) target.target = shot
     this.rounds.push(shot)
   }
 

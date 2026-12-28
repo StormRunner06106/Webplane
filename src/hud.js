@@ -11,9 +11,10 @@ const compass = elem('strip').getContext('2d')
 const full = 2 * Math.PI
 const projected = new Vector3()
 const symbols = []
-export function setupHud(definition) {
+export function setupHud(definition, testFlight) {
   const modern = !!definition.modern
   elem('game').classList.toggle('modern', modern)
+  elem('game').classList.toggle('test-flight', testFlight)
   elem('view').setAttribute(
     'aria-label',
     modern ? 'Jet fighter in an alpine valley' : 'Propeller fighter in an alpine valley'
@@ -257,7 +258,7 @@ export function redraw(mission, camera, time) {
   elem('speed').classList.toggle('slow', !ground && player.speed < player.definition.flight.lowSpeed)
   label('alt', String(Math.round(player.position.y)))
   label('score', String(mission.score).padStart(6, '0'))
-  label('wave', 'Wave ' + String(mission.wave).padStart(2, '0'))
+  label('wave', mission.testFlight ? 'Test flight' : 'Wave ' + String(mission.wave).padStart(2, '0'))
   label('count', mission.kills + ' / ' + mission.quota)
   label('message', ground ? '' : mission.message)
   if (mission.modern) {
