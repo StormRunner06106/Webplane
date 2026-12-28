@@ -9,12 +9,12 @@ test('the chase camera keeps the player framed and rotates the horizon through a
   const p = new PlayerPlane(definition)
   const camera = new FlightCamera(p)
   camera.resize(16 / 9)
-  for (let i = 1; i <= 360; i++) {
+  for (let i = 1; i <= 720; i++) {
     p.fly(1 / 90, { pitch: 1, turn: 0, roll: 0, throttle: 0 })
     camera.follow(0, i / 90, 0)
     const ndc = p.position.clone().project(camera)
     assert.ok(Math.abs(ndc.x) < 0.01 && ndc.y < -0.15 && ndc.y > -0.55)
-    if (i === 180) assert.ok(new Vector3(0, 1, 0).applyQuaternion(camera.quaternion).y < -0.95)
+    if (i === 350) assert.ok(new Vector3(0, 1, 0).applyQuaternion(camera.quaternion).y < -0.95)
   }
 })
 

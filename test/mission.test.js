@@ -87,3 +87,19 @@ test('an enemy can lead and hit the player from behind', () => {
   }
   assert.equal(mission.player.health, 2)
 })
+
+test('a pilot reversing its command must first unwind its current turn', () => {
+  const { mission } = setup()
+  const enemy = mission.enemies[0]
+  const command = { direction: [1, 0, 0], speed: 105 }
+  enemy.pilot.decide = () => command
+  mission.update(0.8, input)
+  assert.ok(enemy.yawRate < -0.4)
+  assert.ok(enemy.speed < enemy.spec.speed)
+  command.direction = [-1, 0, 0]
+  const heading = enemy.heading
+  mission.update(0.15, input)
+  assert.ok(enemy.heading > heading)
+  mission.update(1, input)
+  assert.ok(enemy.heading < heading)
+})

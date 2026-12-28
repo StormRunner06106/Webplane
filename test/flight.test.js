@@ -16,33 +16,45 @@ function fly(plane, controls, seconds) {
 for (const direction of [-1, 1]) {
   test('vertical loop through inversion, pitch ' + direction, () => {
     const plane = new PlayerPlane(definition)
-    fly(plane, { pitch: direction }, 2)
+    plane.position.y = 400
+    fly(plane, { pitch: direction }, 3)
+    for (let i = 0; i < 180 && plane.forward.z < 0.999; i++)
+      fly(plane, { pitch: direction }, 1 / 90)
     assert.ok(plane.forward.z > 0.99)
     assert.ok(up.clone().applyQuaternion(plane.attitude).y < -0.99)
     assert.ok(plane.position.y > 8)
-    fly(plane, { pitch: direction }, 1.94)
+    fly(plane, { pitch: direction }, 3)
+    for (let i = 0; i < 180 && plane.forward.z > -0.999; i++)
+      fly(plane, { pitch: direction }, 1 / 90)
     assert.ok(plane.forward.z < -0.99)
     assert.ok(up.clone().applyQuaternion(plane.attitude).y > 0.99)
   })
 
   test('continuous banked turns, direction ' + direction, () => {
     const plane = new PlayerPlane(definition)
-    fly(plane, { turn: direction }, 2.65)
+    fly(plane, { turn: direction }, 2.25)
+    assert.ok(up.clone().applyQuaternion(plane.mesh.quaternion).y < -0.98)
+    fly(plane, { turn: direction }, 2.02)
+    assert.ok(up.clone().applyQuaternion(plane.mesh.quaternion).y > 0.98)
     assert.ok(plane.position.x * direction > 95)
     assert.ok(plane.forward.z > 0.99)
-    fly(plane, { turn: direction }, 2.53)
+    fly(plane, { turn: direction }, 4.02)
     assert.ok(plane.forward.z < -0.99)
+    assert.ok(-direction * plane.bank > 12)
+    fly(plane, {}, 2)
+    assert.ok(Math.cos(plane.bank) > 0.999)
   })
 }
 
 test('throttle persists, brakes and boost stay bounded', () => {
   const plane = new PlayerPlane(definition)
   fly(plane, { throttle: 1 }, 1)
-  fly(plane, {}, 2)
+  assert.ok(plane.speed > 70 && plane.speed < plane.throttle)
+  fly(plane, {}, 7)
   assert.ok(Math.abs(plane.speed - 100) < 0.1)
-  fly(plane, { throttle: -1 }, 5)
+  fly(plane, { throttle: -1 }, 8)
   assert.ok(plane.speed >= 32 && plane.speed < 33)
-  fly(plane, { boost: true }, 3)
+  fly(plane, { boost: true }, 8)
   assert.ok(plane.speed > 129 && plane.speed <= 130)
   plane.reset()
   assert.equal(plane.speed, 68)
@@ -50,20 +62,40 @@ test('throttle persists, brakes and boost stay bounded', () => {
 
 test('a half roll inverts the controls with the aircraft, without changing the heading', () => {
   const plane = new PlayerPlane(definition)
-  fly(plane, { roll: 1 }, 1.19)
+  fly(plane, { roll: 1 }, Math.PI / definition.flight.rollRate)
   fly(plane, {}, 1)
   assert.ok(up.clone().applyQuaternion(plane.attitude).y < -0.99)
   assert.ok(plane.forward.z < -0.99)
-  fly(plane, { pitch: 1 }, 0.35)
+  fly(plane, { pitch: 1 }, 0.9)
   assert.ok(plane.velocity.y < -15)
 })
 
 test('a long climb levels off but leaves room for an inverted pass', () => {
   const plane = new PlayerPlane(definition)
-  fly(plane, { pitch: 1 }, 0.85)
+  fly(plane, { pitch: 1 }, 1.45)
   fly(plane, {}, 16)
   assert.ok(plane.position.y > 530 && plane.position.y < 730)
   assert.ok(Math.abs(plane.forward.y) < 0.01)
-  fly(plane, { pitch: 1 }, 2)
+  fly(plane, { pitch: 1 }, 3.9)
   assert.ok(up.clone().applyQuaternion(plane.attitude).y < -0.99)
+})
+
+test('reversing the stick preserves turn momentum and the flight path lags the nose', () => {
+  const plane = new PlayerPlane(definition)
+  fly(plane, { turn: 1 }, 1)
+  const heading = plane.heading
+  assert.ok(plane.velocity.x / plane.speed < plane.forward.x - 0.05)
+  fly(plane, { turn: -1 }, 0.15)
+  assert.ok(plane.heading > heading)
+  fly(plane, { turn: -1 }, 0.8)
+  assert.ok(plane.heading < heading)
+})
+
+test('climbing spends airspeed and diving gains it', () => {
+  for (const pitch of [-1, 1]) {
+    const plane = new PlayerPlane(definition)
+    fly(plane, { pitch }, 2)
+    assert.ok((plane.throttle - plane.speed) * pitch > 3)
+    assert.ok(Math.abs(plane.velocity.length() - plane.speed) < 1e-6)
+  }
 })

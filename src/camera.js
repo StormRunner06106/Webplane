@@ -79,7 +79,7 @@ export class FlightCamera extends THREE.PerspectiveCamera {
       const jitter = shake * Math.sin(time * 87)
       const lift =
         this.config.heightRatio - Math.max(0, plane.pitch) * 0.094 - 0.035 * Math.abs(plane.turn)
-      this.quaternion.copy(plane.attitude).multiply(rotation.setFromAxisAngle(zAxis, plane.bank * 0.45))
+      this.quaternion.copy(plane.attitude).multiply(rotation.setFromAxisAngle(zAxis, -plane.turn * 0.22))
       this.position
         .set(
           -plane.turn * back * 0.12 + jitter,
