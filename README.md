@@ -43,7 +43,11 @@ Both views rotate with the aircraft. Hold **←** or **→** to roll while flyin
 
 **Speed** is shown in meters per second and tops out at 150. Hold **S** or **Brake**, then release near 10 m/s for a tight turn. An orange reading warns of lost lift. Make sure you have altitude to spare and accelerate before reaching zero. Zero airspeed ends the flight unless the wheels are on the ground.
 
-**Land** on the carrier or any airstrip. Line up from either end, fly low and level, then press **L** or tap **Land** within 1.7 km of the runway. Steering or changing throttle cancels assist. Enemy pilots hold fire on short final during an assisted landing, but incoming rounds and missiles remain dangerous. To land by hand, aim down the centerline with wings level, descend at 6 m/s or less and keep below 53 m/s in Classic or 73 m/s in Modern. The plane brakes after touchdown. Use the same takeoff controls to fly again.
+**Land by hand** on the carrier or any airstrip. Approach from either end, aiming down the centerline. When the distance prompt appears, slow down with **S** or **Brake** and release it around 40 m/s in Classic or 60 m/s in Modern. Keep the wings level and center the controls. The gear lowers and the plane settles gently as you approach. Add power and pull up to try again if you miss the runway.
+
+Touch down below 53 m/s in Classic or 73 m/s in Modern, with less than 14° of bank and a descent rate of at most 6 m/s. Landing too fast, too steeply or sideways can wreck the aircraft. The plane brakes after touchdown. Use the original takeoff controls to fly again.
+
+**Landing assist** is optional. Press **L** or tap **Assist** when lined up within 1.7 km. Steering or changing throttle cancels it. Enemy pilots hold fire on short final during a stable approach, but incoming rounds and missiles remain dangerous.
 
 A hard landing or a collision with water, terrain, trees, the carrier tower or other scenery ends the flight immediately. Watch your wingtips around the ruined factories and picnic sites.
 

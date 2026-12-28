@@ -473,6 +473,9 @@ nav svg {
   color: var(--gold);
   margin-bottom: 5px;
 }
+#launch.stable span {
+  color: #77f6b6;
+}
 #launch div {
   height: 4px;
   background: #ffffff35;

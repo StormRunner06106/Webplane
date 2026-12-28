@@ -61,21 +61,6 @@ def takeoff(page):
     expect(page.locator('#land')).to_be_visible()
 
 
-def start_approach(page, touch=False):
-    # The runway is over 3 km away. Keep flying straight until in approach range.
-    for _ in range(20):
-        if touch:
-            page.locator('#land').tap()
-        else:
-            page.keyboard.press('l')
-        if page.locator('#land-text').text_content() == 'Cancel landing':
-            return
-        page.wait_for_timeout(1200)
-        if page.locator('#land-text').text_content() == 'Cancel landing':
-            return
-    raise AssertionError('Did not intercept the runway approach')
-
-
 def keyboard(page):
     takeoff(page)
     expect(page.locator('#aim.locked')).to_be_visible(timeout=90_000)
@@ -139,8 +124,12 @@ def keyboard(page):
     expect(page.locator('#warning')).to_be_hidden()
     expect(page.locator('#message')).to_have_text('Missile intercepted')
     expect(page.locator('#health-value')).to_have_text('100%')
-    start_approach(page)
-    expect(page.locator('#land-text')).to_have_text('Cancel landing')
+    # Fly the approach by hand. The plane should settle without pressing L.
+    expect(page.locator('#launch-help')).to_have_text('Slow to 73 m/s', timeout=60_000)
+    with hold(page, 's'):
+        page.wait_for_function("Number(document.querySelector('#speed').textContent) <= 60")
+    expect(page.locator('#land-text')).to_have_text('Assist')
+    expect(page.locator('#launch-help')).to_contain_text('Hold level')
     expect(page.locator('#runway')).to_contain_text('Airstrip · Landed', timeout=150_000)
     expect(page.locator('#speed')).to_have_text('0', timeout=20_000)
     page.keyboard.press('Escape')
@@ -221,10 +210,11 @@ def touch(page):
     page.locator('#intercept').tap()
     expect(page.locator('#intercept-status')).not_to_have_text('Ready')
     expect(page.locator('#warning')).to_be_hidden()
-    start_approach(page, touch=True)
-    expect(page.locator('#land-text')).to_have_text('Cancel landing')
+    expect(page.locator('#launch-help')).to_have_text('Slow to 73 m/s', timeout=60_000)
     page.locator('#land').tap()
-    expect(page.locator('#land-text')).to_have_text('Land')
+    expect(page.locator('#land-text')).to_have_text('Cancel')
+    page.locator('#land').tap()
+    expect(page.locator('#land-text')).to_have_text('Assist')
     page.locator('#pause').tap()
     page.locator('#restart').tap()
     page.locator('#classic').tap()

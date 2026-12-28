@@ -15,14 +15,14 @@ Every fighter starts at 100% health. Guns carry 100 paired shots between reloads
 ## Controls
 
 - **Down** pulls up and **Up** dives. Hold either for a loop. **Left** and **Right** roll the wings while you fly straight. Bank and pull down to turn.
-- **L** toggles landing assist when lined up with the carrier or a runway. Hard landings and scenery collisions end the flight.
+- Line up with the carrier or runway, slow to about 40 m/s in Classic or 60 m/s in Modern, then center the controls and hold the wings level. The wheels drop and the plane settles. Press **L** for optional landing assist. Hard landings and scenery collisions end the flight.
 - **W / S** increase or decrease speed up to 150 m/s. Slow down for tighter turns. When the speed turns orange, you lose altitude. Reaching zero in flight ends the run.
 - Press **C** or tap the camera icon to switch between cockpit and chase views. Hold **A / D** to look out over the left or right wing.
 - In Classic, **Space** fires the guns and **Shift** boosts speed.
 - In Modern, **Space** fires a missile, **Shift** fires the guns and **Ctrl** intercepts incoming missiles.
 - **P** pauses or resumes. **M** toggles sound.
 
-On a touchscreen, hold **Boost** and pull the stick down for takeoff. Drag the stick to steer. Use **Fire** in Classic or **Missile**, **Gun** and **Defend** in Modern. Use **Boost** or **Brake** to change speed. Tap **Land** for landing assist. Hold either side of the scenery to look over that wing. Tap the pause button to restart or switch versions.
+On a touchscreen, hold **Boost** and pull the stick down for takeoff. Drag the stick to steer. Use **Fire** in Classic or **Missile**, **Gun** and **Defend** in Modern. Use **Boost** or **Brake** to change speed. Tap **Assist** for landing help. Hold either side of the scenery to look over that wing. Tap the pause button to restart or switch versions.
 
 ## Submission files
 

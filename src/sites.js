@@ -50,6 +50,23 @@ export function bay(config, s, lane) {
 }
 
 export function flatten(config, x, s, height) {
+  // Cut high ground along each runway's extended centerline. The nearest
+  // field can change before the end of the approach in a winding valley.
+  const { interval, locations, length } = config.airfields
+  const laneX = Math.round(x / config.valleySpacing) * config.valleySpacing
+  for (const site of locations) {
+    const lateral = Math.abs(x - laneX - site.x)
+    if (lateral > 165) continue
+    const delta = s - site.s
+    const distance = Math.abs(delta - Math.round(delta / interval) * interval) - length / 2
+    if (distance < 0 || distance > 1850) continue
+    const ceiling = site.height + Math.max(0, distance - 150) * 0.032
+    const blend = Math.max(
+      MathUtils.smoothstep(lateral, 85, 165),
+      MathUtils.smoothstep(distance, 1450, 1850)
+    )
+    height = MathUtils.lerp(Math.min(ceiling, height), height, blend)
+  }
   const field = nearestField(config, x, s)
   const clearance = Math.max(Math.abs(x - field.x) - 102, Math.abs(s - field.s) - field.length / 2 - 170)
   return MathUtils.lerp(field.height - 0.65, height, MathUtils.smoothstep(clearance, 0, 60))

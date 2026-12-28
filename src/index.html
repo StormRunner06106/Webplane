@@ -141,7 +141,7 @@
           <strong id="launch-help"></strong>
           <div><i id="takeoff-speed"></i></div>
         </div>
-        <button id="land" class="glass" hidden><kbd>L</kbd><span id="land-text">Land</span></button>
+        <button id="land" class="glass" title="Toggle landing assist (L)" hidden><kbd>L</kbd><span id="land-text">Assist</span></button>
         <div id="touch">
           <div id="stick" aria-label="Steer"><div></div></div>
           <button id="fire" aria-label="Fire guns">
@@ -163,7 +163,8 @@
           <h1 id="title">Flight paused</h1>
           <p id="result"></p>
           <div class="instructions">
-            <div><span>Take off / landing assist</span><b>W + ↓ / L</b></div>
+            <div><span>Take off</span><b>W + ↓</b></div>
+            <div><span>Land slow and level</span><b>L for assist</b></div>
             <div><span>Pull up / dive</span><b>↓ / ↑</b></div>
             <div><span>Roll / bank, then pull to turn</span><b>← / →</b></div>
             <div><span>Speed up / slow down</span><b>W / S</b></div>
@@ -176,8 +177,8 @@
             <div><span>Pause / sound</span><b>Esc / M</b></div>
           </div>
           <p class="touch-help">
-            Hold Boost and pull the stick down to take off. Roll sideways, then pull to turn. Push up to dive. Tap Land when lined up with
-            a runway or the carrier. Use Boost and Brake to change speed. Tap the camera for cockpit view.
+            Hold Boost and pull the stick down to take off. Roll sideways, then pull to turn. Push up to dive.
+            To land, line up, slow down with Brake and hold level. Assist is optional. Tap the camera for cockpit view.
             <span class="classic-only">Hold Fire for the machine gun.</span>
             <span class="modern-only"
               >Use Missile or Gun to attack. Tap Defend to intercept an incoming missile.</span

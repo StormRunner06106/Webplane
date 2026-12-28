@@ -207,8 +207,11 @@ export function redraw(mission, camera, time) {
   elem('camera').setAttribute('aria-pressed', String(camera.inside))
   const ground = player.grounded
   const launching = ground || player.climbing
-  elem('launch').hidden = !launching || !!camera.side
+  const guide = !player.approach && !mission.combat.incoming && !mission.message && mission.landingGuide
+  elem('launch').hidden = (!launching && !guide) || !!camera.side
   elem('land').hidden = launching || !!camera.side || !mission.world
+  elem('launch').classList.toggle('stable', !!guide && !guide.issue)
+  elem('takeoff-speed').parentElement.hidden = !launching
   if (launching) {
     const rotation = player.definition.flight.rotationSpeed
     const touch = matchMedia('(pointer: coarse)').matches
@@ -225,21 +228,30 @@ export function redraw(mission, camera, time) {
     )
     label(
       'launch-help',
-      player.climbing
-        ? touch
-          ? 'Center stick'
-          : 'Release controls'
-        : player.speed >= rotation
+      player.landed && player.speed > 0
+        ? 'Braking'
+        : player.climbing
           ? touch
-            ? 'Pull stick down'
-            : 'Pull up ↓'
-          : touch
-            ? 'Hold Boost + pull stick down'
-            : 'Hold W + ↓ to take off'
+            ? 'Center stick'
+            : 'Release controls'
+          : player.speed >= rotation
+            ? touch
+              ? 'Pull stick down'
+              : 'Pull up ↓'
+            : touch
+              ? 'Hold Boost + pull stick down'
+              : 'Hold W + ↓ to take off'
     )
     elem('takeoff-speed').style.width = Math.min(100, (100 * player.speed) / rotation) + '%'
   } else {
-    label('land-text', player.approach ? (innerWidth < 390 ? 'Cancel' : 'Cancel landing') : 'Land')
+    label('land-text', player.approach ? 'Cancel' : 'Assist')
+    if (guide) {
+      const name = guide.strip === mission.world.config.carrier ? 'Carrier 03' : 'Airstrip'
+      const distance = guide.range > 0 ? Math.ceil(guide.range) + ' m' : 'Over runway'
+      label('runway', name + ' · ' + distance)
+      const sink = Math.max(0, -player.velocity.y).toFixed(1)
+      label('launch-help', guide.issue || ('Hold level · ↓ ' + sink + ' m/s'))
+    }
   }
   label('speed', String(player.speed > 0 ? Math.max(1, Math.round(player.speed)) : 0))
   elem('speed').classList.toggle('slow', !ground && player.speed < player.definition.flight.lowSpeed)

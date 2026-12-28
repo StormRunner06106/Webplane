@@ -316,6 +316,8 @@ function makeBank(world, index, valley, detailed) {
             .addScaledVector(c, g)
           const h = short + rng() * (tall - short)
           const field = nearestField(world.config, pos.x, -pos.z)
+          if (abs(pos.x - field.x) < field.width && abs(pos.z + field.s) < field.length / 2 + 160)
+            continue
           if (onStrip(field, pos.x, -pos.z, -60) || (site && onStrip(site, pos.x, -pos.z))) continue
           if (detailed)
             solids.push({

@@ -119,7 +119,7 @@ export class Plane {
     return Math.atan2(-2 * (x * y + z * w), 1 - 2 * (x * x + z * z))
   }
 
-  advance(dt, trim, targetSpeed, load) {
+  advance(dt, trim, targetSpeed, load, glideSink = 0) {
     const rules = this.definition.flight
     // Remove last frame's loss of lift before integrating the next flight
     // direction, so a slow descent doesn't pitch the nose straight down.
@@ -134,7 +134,8 @@ export class Plane {
     if (targetSpeed === this.topSpeed && this.speed > this.topSpeed - 0.1) this.speed = this.topSpeed
     this.sync(trim, dt)
     const lift = MathUtils.smoothstep(this.speed, 0, rules.lowSpeed)
-    this.sink = damp(this.sink, (1 - lift) * gravity, 1.6, dt)
+    const sink = Math.max((1 - lift) * gravity, glideSink)
+    this.sink = damp(this.sink, sink, glideSink ? 3 : 1.6, dt)
     this.velocity.y -= this.sink
     this.position.addScaledVector(this.velocity, dt)
   }
@@ -183,6 +184,7 @@ export class PlayerPlane extends Plane {
     this.protection = 0
     this.grounded = this.climbing = this.gear.visible = this.shade.visible = false
     this.landed = false
+    this.touchdownRotation = null
     this.approach = null
     if (this.definition.world && this.spec.start === 'carrier') {
       const ship = this.definition.world.carrier
@@ -211,13 +213,19 @@ export class PlayerPlane extends Plane {
     if (remaining < -50) this.approach = null
   }
 
-  fly(dt, input) {
+  fly(dt, input, glideSink = 0) {
     const rules = this.definition.flight
     this.protection = Math.max(0, this.protection - dt)
     if (this.grounded) {
       if (input.throttle > 0 || input.boost) this.landed = false
       this.throttle = clamp(this.throttle + input.throttle * rules.acceleration * dt, 0, rules.maxSpeed)
       this.taxi(dt, input.boost ? this.topSpeed : this.throttle, input.pitch > 0.15)
+      const settling = this.touchdownRotation
+      if (settling) {
+        settling.slerp(this.mesh.quaternion, 1 - Math.exp(-7 * dt))
+        if (settling.angleTo(this.mesh.quaternion) < 0.001) this.touchdownRotation = null
+        else this.mesh.quaternion.copy(settling)
+      }
       if (!this.grounded) this.throttle = Math.max(this.throttle, this.spec.speed)
       return
     }
@@ -245,7 +253,7 @@ export class PlayerPlane extends Plane {
     // Let the pilot set a bank, then pull through the turn. Level only
     // after returning the stick to neutral, never during a pull or push.
     this.bankHold = input.turn || input.pitch ? 0.55 : Math.max(0, this.bankHold - dt)
-    const level = Math.atan2(-Math.sin(this.bank), Math.cos(this.bank))
+    const level = Math.abs(this.forward.y) < 0.97 ? this.roll : 0
     const desiredRate = this.bankHold ? -input.turn * rules.bankRate : clamp(level * 2.6, -2, 2)
     this.bankRate = damp(this.bankRate, desiredRate, !input.turn && this.bankHold ? 12 : 4.5, dt)
     this.bank += this.bankRate * dt
@@ -265,6 +273,6 @@ export class PlayerPlane extends Plane {
       const correction = Math.min(1.25, this.forward.y * 3) * level * dt
       this.attitude.premultiply(rotation.setFromAxisAngle(horizontalRight, -correction))
     }
-    this.advance(dt, 0.052 + 0.045 * this.pitch, target, pitch / limit)
+    this.advance(dt, 0.052 + 0.045 * this.pitch, target, pitch / limit, glideSink)
   }
 }

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { Scene, Vector3 } from 'three'
+import { Euler, Scene, Vector3 } from 'three'
 import base from '../backend/mission.json' with { type: 'json' }
 import config from '../backend/world.json' with { type: 'json' }
 import { Mission } from '../src/mission.js'
 import { gearHeight } from '../src/plane.js'
 import { controller } from '../src/pilot-worker.js'
-import { stripAt } from '../src/sites.js'
+import { airfield, stripAt } from '../src/sites.js'
 import { Valley } from '../src/world.js'
 
 const wasm = new WebAssembly.Module(readFileSync(new URL('../src/pilot.wasm', import.meta.url)))
@@ -92,15 +92,76 @@ for (const modern of [false, true]) {
   })
 }
 
-test('manual landing accepts a gentle approach and rejects high speed, sink rate or bank', () => {
+test('a slow, balanced approach settles on every strip from either end without landing assist', () => {
   const m = flight()
-  for (const condition of ['gentle', 'fast', 'steep', 'banked']) {
+  const sites = [config.carrier, ...config.airfields.locations.map((_, i) => airfield(config, 0, 0, i))]
+  for (const strip of sites) {
+    m.world.stream(strip.s, strip.x, 60)
+    for (const modern of [false, true]) {
+      for (const direction of [-1, 1]) {
+        m.reset(modern)
+        m.clear()
+        m.nextSpawn = Infinity
+        const p = m.player
+        const x = strip.x + 4
+        p.grounded = false
+        p.position.set(x, strip.height + 45, -strip.s + direction * (strip.length / 2 + 700))
+        p.attitude.setFromAxisAngle(new Vector3(0, 1, 0), direction === 1 ? 0 : Math.PI)
+        p.throttle = p.speed = m.definition.flight.landingSpeed
+        p.sync()
+        m.update(0.1, neutral)
+        assert.equal(m.landingGuide.issue, '')
+        let sink = 0
+        for (let i = 0; i < 900 && !p.grounded && p.health; i++) {
+          sink = Math.min(sink, p.velocity.y)
+          m.update(1 / 30, neutral)
+          assert.equal(p.approach, null)
+        }
+        assert.ok(p.landed && p.grounded && p.speed > 0, strip.s + ' ' + m.crash)
+        assert.ok(sink < -2 && sink > -m.definition.flight.maxSink)
+        assert.equal(p.health, p.spec.health)
+        assert.ok(Math.abs(p.position.x - x) < 0.01)
+        assert.equal(p.position.y, strip.height + gearHeight)
+        m.update(3, neutral)
+        assert.equal(p.speed, 0)
+        assert.equal(m.crash, '')
+        assert.equal(m.landingGuide, null)
+      }
+    }
+  }
+})
+
+test('approach cues leave heading and throttle with the pilot, including a go-around', () => {
+  const m = flight()
+  const p = m.player
+  p.grounded = false
+  p.position.set(0, 39, 120)
+  p.throttle = p.speed = 64
+  p.sync()
+  m.update(0.4, neutral)
+  assert.equal(m.landingGuide.issue, 'Slow to 53 m/s')
+  assert.equal(p.position.y, 39)
+  m.update(1.1, { ...neutral, throttle: -1 })
+  assert.equal(m.landingGuide.issue, '')
+  assert.ok(p.velocity.y < -1)
+  m.update(0.5, { ...neutral, turn: 1 })
+  assert.equal(m.landingGuide.issue, 'Level wings')
+  assert.equal(p.heading, 0)
+  m.update(0.65, takeoff)
+  assert.ok(p.velocity.y > 0 && !p.grounded && !p.approach)
+})
+
+test('manual landing accepts a gentle approach and rejects high speed, sink rate, misalignment or bank', () => {
+  const m = flight()
+  for (const condition of ['gentle', 'fast', 'steep', 'banked', 'crosswise', 'inverted']) {
     m.reset()
     const p = m.player
     p.grounded = false
     p.speed = p.throttle = condition === 'fast' ? 65 : 40
     p.bank = condition === 'banked' ? 0.45 : 0
     p.attitude.setFromAxisAngle(new Vector3(1, 0, 0), condition === 'steep' ? -0.22 : -0.055)
+    if (condition === 'crosswise') p.attitude.setFromEuler(new Euler(-0.055, 1.3, 0, 'YXZ'))
+    if (condition === 'inverted') p.bank = Math.PI
     p.sync()
     p.position.y += 0.1
     m.update(0.1, neutral)

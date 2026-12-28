@@ -8,7 +8,6 @@ import { nearestField, onStrip, stripAt } from './sites.js'
 const delta = new Vector3()
 const predicted = new Vector3()
 const contact = new Vector3()
-const up = new Vector3()
 const airframePoints = [
   [0, 0, 0],
   [-2.9, 0, 0],
@@ -19,6 +18,17 @@ const airframePoints = [
   [0, 0, 4],
 ]
 const step = 1 / 90
+
+function landingIssue(plane, strip) {
+  const rules = plane.definition.flight
+  if (plane.speed > rules.landingSpeed) return 'Slow to ' + rules.landingSpeed + ' m/s'
+  if (Math.abs(plane.roll) > 0.24) return 'Level wings'
+  if (Math.abs(plane.position.x - strip.x) > strip.width / 2 - 4 || Math.abs(plane.forward.x) > 0.22)
+    return 'Line up'
+  if (plane.velocity.y < -rules.maxSink || plane.forward.y < -0.2) return 'Ease descent'
+  if (plane.velocity.y > 0.2 || plane.forward.y > 0.15) return 'Lower nose'
+  return ''
+}
 
 export function jetMission(base) {
   const { jet } = base
@@ -72,6 +82,7 @@ export class Mission {
     this.nextWave = this.nextSpawn = this.nextShot = this.serial = 0
     this.nextAttack = this.nextMissile = this.rules.enemyFireDelay
     this.crash = ''
+    this.landingGuide = null
     this.message = ''
     this.noticeUntil = 0
     this.gunRounds = this.rules.gunCapacity
@@ -138,6 +149,52 @@ export class Mission {
     return this.crash + ' impact'
   }
 
+  landingSites() {
+    const config = this.world.config
+    const p = this.player
+    const direction = p.forward.z < 0 ? 1 : -1
+    return [
+      config.carrier,
+      ...config.airfields.locations.map((_, i) =>
+        nearestField(config, p.position.x, -p.position.z + 900 * direction, i)
+      ),
+    ]
+  }
+
+  manualLanding(input) {
+    this.landingGuide = null
+    const p = this.player
+    if (!this.world || p.grounded || p.climbing || p.approach || p.position.y > 120) return 0
+    const direction = p.forward.z < 0 ? 1 : -1
+    for (const strip of this.landingSites()) {
+      const range = (strip.s + p.position.z) * direction - strip.length / 2
+      const height = p.position.y - strip.height - gearHeight
+      if (
+        range > 1050 ||
+        range < -strip.length ||
+        height < 0 ||
+        height > Math.min(75, (range + strip.length) * 0.14) ||
+        Math.abs(p.forward.x) > 0.4 ||
+        Math.abs(p.position.x - strip.x) > strip.width / 2 + 24
+      ) continue
+      if (!this.landingGuide || range < this.landingGuide.range)
+        this.landingGuide = { strip, range, height, issue: landingIssue(p, strip) }
+    }
+    const guide = this.landingGuide
+    if (!guide || guide.issue || input.pitch || input.boost || input.throttle > 0) return 0
+    // Low power lets the plane settle on a shallow glide. Leave clearance
+    // over the threshold and soften the last few meters. The pilot retains
+    // full control of heading, bank, pitch and throttle.
+    const clearance = (guide.range + 115) * 0.078
+    const descent = Math.min(
+      p.definition.flight.maxSink * 0.88,
+      p.speed * 0.09,
+      1.2 + guide.height * 0.8,
+      Math.max(0, (guide.height - clearance) * 1.5)
+    )
+    return Math.max(0, descent + Math.min(0, p.forward.y * p.speed))
+  }
+
   assistLanding() {
     const p = this.player
     if (p.grounded || !this.world) return
@@ -154,12 +211,8 @@ export class Mission {
     const direction = p.forward.z < 0 ? 1 : -1
     const x = p.position.x,
       s = -p.position.z
-    const sites = [
-      config.carrier,
-      ...config.airfields.locations.map((_, i) => nearestField(config, x, s + 900 * direction, i)),
-    ]
     let best = Infinity
-    for (const strip of sites) {
+    for (const strip of this.landingSites()) {
       const range = (strip.s - s) * direction - strip.length / 2
       const height = p.position.y - strip.height
       const braking =
@@ -201,24 +254,22 @@ export class Mission {
     if (!plane.climbing)
       plane.gear.visible = !!strip || !!plane.approach || plane.speed <= rules.landingSpeed
     if (!strip || p.y > strip.height + gearHeight || plane.climbing) return
-    const upright = up.set(0, 1, 0).applyQuaternion(plane.airframe).y
     if (
-      !onStrip(strip, p.x, -p.z, 5) ||
+      !onStrip(strip, p.x, -p.z, 1) ||
       p.y < strip.height + gearHeight - 0.3 ||
-      plane.speed > rules.landingSpeed ||
-      plane.velocity.y < -rules.maxSink ||
-      plane.velocity.y > 0.2 ||
-      Math.abs(plane.forward.x) > 0.22 ||
-      upright < 0.95
+      landingIssue(plane, strip)
     ) {
       this.wreck('Hard landing')
       return
     }
     const x = p.x
+    plane.touchdownRotation = plane.mesh.quaternion.clone()
     plane.park(strip, plane.forward.z > 0, -p.z - strip.s, plane.speed)
+    plane.mesh.quaternion.copy(plane.touchdownRotation)
     p.x = x
     plane.landed = true
     plane.approach = null
+    this.landingGuide = null
     this.announce('Touchdown', 1.5)
   }
 
@@ -302,7 +353,7 @@ export class Mission {
     if (['patrol', 'extend', 'evade', 'climb'].includes(enemy.command?.mode)) return
     // Keep new attacks out of the short final approach. Existing rounds
     // and missiles remain live and the pilot can still defend against them.
-    const approach = this.player.approach
+    const approach = this.player.approach || (!this.landingGuide?.issue && this.landingGuide)
     if (approach && Math.abs(this.player.position.z + approach.strip.s) < 700) return
     const p = enemy.position
     const jet = this.definition.jet
@@ -391,7 +442,7 @@ export class Mission {
       this.remainder -= step
       this.time += step
       if (this.time >= this.noticeUntil) this.message = ''
-      this.player.fly(step, input)
+      this.player.fly(step, input, this.manualLanding(input))
       if (!this.player.grounded && this.player.speed <= 0) {
         this.wreck('Stall')
         break
