@@ -1,34 +1,51 @@
-use std::error::Error;
-use std::net::{Ipv4Addr, TcpListener, TcpStream};
+mod service;
+#[cfg(test)]
+mod tests;
+mod tracking;
+
+use service::Service;
+use std::env;
+use std::net::{Ipv4Addr, TcpListener};
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::thread;
 use std::time::Duration;
 
-use tungstenite::{accept_with_config, protocol::WebSocketConfig, Message};
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+const MAX_CLIENTS: usize = 8;
 
-const DEFAULT_PORT: u16 = 8766;
-const MAX_CLIENTS: usize = 4;
-const MAX_MESSAGE: usize = 64 * 1024;
+fn main() -> Result<()> {
+    let mut port = None;
+    let mut play = false;
+    for arg in env::args().skip(1) {
+        if arg == "--play" {
+            play = true;
+        } else if port.is_none() {
+            port = Some(arg.parse::<u16>()?);
+        } else {
+            return Err("Usage: skystrike-socket [port] [--play]".into());
+        }
+    }
 
-fn main() -> Result<(), Box<dyn Error>> {
-    let port = match std::env::args().nth(1) {
-        Some(value) => value.parse::<u16>()?,
-        None => DEFAULT_PORT,
-    };
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
-    println!(
-        "Skystrike socket listening on ws://{}",
-        listener.local_addr()?
-    );
+    let service = Service::load(&backend_dir()?)?;
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port.unwrap_or(8766)))?;
+    let url = format!("http://{}/", listener.local_addr()?);
+    println!("Skystrike listening on {url}");
+    if play {
+        if let Err(error) = open_browser(&url) {
+            eprintln!("Could not launch a browser ({error}). Open {url} manually.");
+        }
+    }
 
-    // Fixed workers keep slow or stalled clients from creating unbounded threads.
+    // Bound the number of simultaneous requests, including long-lived WebSockets.
     thread::scope(|workers| {
         for _ in 0..MAX_CLIENTS {
             workers.spawn(|| {
                 for incoming in listener.incoming() {
                     match incoming {
                         Ok(stream) => {
-                            if let Err(err) = serve(stream) {
-                                eprintln!("Socket closed: {err}");
+                            if let Err(err) = service.serve(stream) {
+                                eprintln!("Connection closed: {err}");
                             }
                         }
                         Err(err) => {
@@ -43,74 +60,30 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn serve(stream: TcpStream) -> Result<(), Box<dyn Error>> {
-    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
-    stream.set_write_timeout(Some(Duration::from_secs(5)))?;
-    let config = WebSocketConfig::default()
-        .read_buffer_size(4096)
-        .write_buffer_size(0)
-        .max_message_size(Some(MAX_MESSAGE))
-        .max_frame_size(Some(MAX_MESSAGE));
-    let mut socket = accept_with_config(stream, Some(config))?;
-    socket
-        .get_ref()
-        .set_read_timeout(Some(Duration::from_secs(60)))?;
-
-    loop {
-        match socket.read()? {
-            message @ (Message::Text(_) | Message::Binary(_)) => socket.send(message)?,
-            // Tungstenite queues the corresponding pong and close replies.
-            Message::Ping(_) => socket.flush()?,
-            Message::Close(_) => match socket.flush() {
-                Ok(()) | Err(tungstenite::Error::ConnectionClosed) => return Ok(()),
-                Err(error) => return Err(error.into()),
-            },
-            Message::Pong(_) | Message::Frame(_) => {}
-        }
+fn backend_dir() -> Result<PathBuf> {
+    let exe = env::current_exe()?;
+    let portable = exe.parent().ok_or("Missing executable directory")?;
+    if portable.join("mission.json").is_file() {
+        return Ok(portable.to_owned());
     }
+    Ok(Path::new(env!("CARGO_MANIFEST_DIR")).to_owned())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use tungstenite::{client, WebSocket};
+fn open_browser(url: &str) -> std::io::Result<()> {
+    #[cfg(windows)]
+    let mut command = {
+        let mut cmd = Command::new("rundll32.exe");
+        cmd.arg("url.dll,FileProtocolHandler");
+        cmd
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = Command::new("open");
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let mut command = Command::new("xdg-open");
 
-    // A real ephemeral TCP port keeps these tests independent of the running service.
-    fn open() -> (WebSocket<TcpStream>, thread::JoinHandle<bool>) {
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-        let addr = listener.local_addr().unwrap();
-        let server = thread::spawn(move || serve(listener.accept().unwrap().0).is_ok());
-        let stream = TcpStream::connect(addr).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(3)))
-            .unwrap();
-        let (client, response) = client(format!("ws://{addr}"), stream).unwrap();
-        assert_eq!(response.status(), 101);
-        (client, server)
-    }
-
-    #[test]
-    fn echoes_text_and_binary_then_replies_to_ping_and_close() {
-        let (mut socket, server) = open();
-        for message in [Message::text("skystrike"), Message::binary(vec![0, 1, 255])] {
-            socket.send(message.clone()).unwrap();
-            assert_eq!(socket.read().unwrap(), message);
-        }
-        let payload = tungstenite::Bytes::from_static(&[7, 8]);
-        socket.send(Message::Ping(payload.clone())).unwrap();
-        assert_eq!(socket.read().unwrap(), Message::Pong(payload));
-        socket.close(None).unwrap();
-        assert_eq!(socket.read().unwrap(), Message::Close(None));
-        assert!(server.join().unwrap());
-    }
-
-    #[test]
-    fn rejects_oversized_messages() {
-        let (mut socket, server) = open();
-        socket
-            .send(Message::binary(vec![0; MAX_MESSAGE + 1]))
-            .unwrap();
-        assert!(socket.read().is_err());
-        assert!(!server.join().unwrap());
-    }
+    let mut child = command.arg(url).spawn()?;
+    thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
 }
