@@ -267,7 +267,8 @@ export class Mission {
           const remaining = delta.length() / shot.speed
           if (
             remaining > shot.ttl ||
-            delta.angleTo(shot.velocity) > Math.min(1.4, remaining * shot.turnRate * 0.65)
+            delta.angleTo(shot.velocity) >
+              Math.min(shot.seeker.viewAngle, remaining * shot.turnRate * 0.65)
           )
             continue
         }

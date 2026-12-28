@@ -58,7 +58,14 @@
     "interceptorReload": 5,
     "hostileSpeed": 224,
     "hostileReload": 6.5,
-    "missileLife": 14
+    "missileLife": 14,
+    "seeker": {
+      "turnRate": 0.55,
+      "viewAngle": 0.78,
+      "courseMemory": 1.2,
+      "breakAngle": 0.42,
+      "grace": 0.26
+    }
   },
   "waves": {
     "start": 1,

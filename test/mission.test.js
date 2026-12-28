@@ -187,6 +187,78 @@ test('a missile predicts crossings and can acquire a better reachable target aft
   assert.equal(m.reload.missile, 0)
 })
 
+test('Space missiles hit steady jets but lose a sustained horizontal or vertical break', () => {
+  const dt = 1 / 90
+  for (const axis of ['x', 'y']) {
+    for (const rate of [0, 0.2, 0.7]) {
+      const { mission: m } = setup()
+      m.reset(true)
+      const [target, ...others] = m.enemies
+      for (const e of others) e.position.z = 800
+      target.position.set(0, 104, -730)
+      target.velocity.set(0, 0, 98)
+      m.weapons({ fire: true })
+      const [shot] = m.combat.rounds
+      assert.equal(shot.target, target)
+      let elapsed = 0
+      while (shot.mesh.parent && elapsed < 3) {
+        elapsed += dt
+        const angle = rate * elapsed
+        target.velocity.set(0, 0, 98 * Math.cos(angle))
+        target.velocity[axis] = 98 * Math.sin(angle)
+        target.position.addScaledVector(target.velocity, dt)
+        m.player.position.addScaledVector(m.player.velocity, dt)
+        const previous = shot.velocity.clone()
+        m.combat.advance(dt, m)
+        assert.ok(previous.angleTo(shot.velocity) <= dt * definition.jet.seeker.turnRate + 1e-8)
+      }
+      assert.ok(!shot.mesh.parent)
+      if (rate === 0.7) {
+        assert.ok(elapsed > 0.5 && elapsed < 1.6)
+        assert.equal(m.message, 'Missile lost lock')
+        assert.equal(target.health, target.spec.health)
+        assert.equal(m.kills, 0)
+      } else assert.equal(m.kills, 1)
+    }
+  }
+})
+
+test('a brief tracking error recovers, but a target outside the view cone breaks lock', () => {
+  const m = incoming()
+  const [shot] = m.combat.rounds
+  const advance = (frames) => {
+    for (let i = 0; i < frames; i++) m.combat.advance(1 / 90, m)
+  }
+  m.player.velocity.set(98, 0, 0)
+  advance(12)
+  assert.ok(shot.lostTime > 0 && m.combat.incoming)
+  m.player.velocity.set(0, 0, -98)
+  advance(8)
+  assert.equal(shot.lostTime, 0)
+  m.player.position.x = 480
+  advance(15)
+  assert.ok(m.combat.incoming)
+  advance(12)
+  assert.ok(!m.combat.incoming)
+  assert.equal(m.message, 'Missile evaded')
+  assert.equal(m.player.health, 3)
+})
+
+test('a hard turn or pull-up evades an incoming missile without an interceptor', () => {
+  for (const axis of ['turn', 'pitch']) {
+    const m = incoming()
+    const [shot] = m.combat.rounds
+    m.update(0.75, { ...input, [axis]: 1 })
+    assert.ok(m.combat.incoming)
+    assert.ok(shot.velocity[axis === 'turn' ? 'x' : 'y'] > 0)
+    m.update(1, { ...input, [axis]: 1 })
+    assert.ok(!m.combat.incoming && !shot.mesh.parent)
+    assert.equal(m.message, 'Missile evaded')
+    assert.equal(m.player.health, 3)
+    assert.equal(m.reload.interceptor, 0)
+  }
+})
+
 test('the approaching jet fires from beyond the old radar limit', () => {
   const { mission: m } = setup()
   m.reset(true)

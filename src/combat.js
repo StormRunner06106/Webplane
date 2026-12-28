@@ -21,6 +21,7 @@ const nose = new Vector3(0, 0, 1)
 const steering = new Quaternion()
 const direction = new Vector3()
 const course = new Vector3()
+const targetCourse = new Vector3()
 const relative = new Vector3(),
   impact = new Vector3(),
   muzzle = new Vector3()
@@ -35,6 +36,21 @@ export function lead(origin, target, speed, out) {
   if (a <= 0) return out.copy(target.position)
   const t = (b + Math.sqrt(b * b + a * relative.lengthSq())) / a
   return out.copy(target.position).addScaledVector(v, t)
+}
+
+// Track the target's recent direction of travel. A roll in place or a
+// throttle change alone cannot shake a missile. A sustained hard turn can.
+function lostTrack(shot, alignment, dt) {
+  const { seeker, track, target } = shot
+  targetCourse.copy(target.velocity).normalize()
+  const turning =
+    track.lengthSq() > 0 &&
+    targetCourse.lengthSq() > 0 &&
+    track.dot(targetCourse) < Math.cos(seeker.breakAngle)
+  track.lerp(targetCourse, 1 - Math.exp(-dt / seeker.courseMemory)).normalize()
+  const outside = alignment < Math.cos(seeker.viewAngle)
+  shot.lostTime = outside || turning ? shot.lostTime + dt : 0
+  return shot.lostTime >= seeker.grace
 }
 
 export class Combat {
@@ -89,7 +105,10 @@ export class Combat {
       ttl: jet.missileLife,
       velocity: direction.clone().multiplyScalar(speed),
       speed,
-      turnRate: hostile ? 0.92 : interceptor ? 5 : 2.3,
+      turnRate: interceptor ? 5 : jet.seeker.turnRate,
+      seeker: jet.seeker,
+      track: target.velocity.clone().normalize(),
+      lostTime: 0,
     }
     // The interceptor draws the seeker away, including on a rear approach.
     if (interceptor) target.target = shot
@@ -99,7 +118,11 @@ export class Combat {
   guide(shot, dt, mission) {
     if (shot.kind === 'missile') {
       const lock = mission.target(true, shot)
-      if (lock) shot.target = lock
+      if (lock && lock !== shot.target) {
+        shot.target = lock
+        shot.track.copy(lock.velocity).normalize()
+        shot.lostTime = 0
+      }
     }
     const { target, mesh, position, kind } = shot
     if (!target) return
@@ -108,17 +131,17 @@ export class Combat {
       return
     }
     direction.subVectors(target.position, position).normalize()
-    // A hard break can defeat the seeker's limited field of view.
-    if (direction.dot(shot.velocity) < -0.15 * shot.speed) {
-      shot.ttl = 0
-      return
-    }
+    course.copy(shot.velocity).normalize()
     if (kind === 'missile' || (kind === 'hostile' && !target.kind)) {
+      if (lostTrack(shot, direction.dot(course), dt)) {
+        shot.ttl = 0
+        if (!mission.message) mission.announce(shot.hostile ? 'Missile evaded' : 'Missile lost lock', 1)
+        return
+      }
       lead(position, target, shot.speed, direction).sub(position).normalize()
     }
     // Rotate about the shortest arc from the *current* course. A seeker
     // can face aft without a discontinuity at the model's negative Z axis.
-    course.copy(shot.velocity).normalize()
     steering.setFromUnitVectors(course, direction).multiply(mesh.quaternion)
     mesh.quaternion.rotateTowards(steering, shot.turnRate * dt)
     shot.velocity.copy(nose).applyQuaternion(mesh.quaternion).multiplyScalar(shot.speed)
