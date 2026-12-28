@@ -105,7 +105,7 @@ export class MissionLink {
       if (message.type === 'mission') {
         clearTimeout(timeout)
         // A reconnection must never reset an in-progress local flight.
-        if (this.game && this.game.mission.definition.id !== message.mission.id) {
+        if (this.game && this.game.definition.id !== message.mission.id) {
           this.stop('Reload mission')
           return
         }
@@ -143,6 +143,7 @@ export class MissionLink {
   }
 
   track(game, force = false) {
+    if (game.mode === 'select') return
     if (!this.accepted || this.stopped || this.socket.readyState !== WebSocket.OPEN) return
     const now = performance.now()
     const changed = game.mode !== this.mode || game.camera.side !== this.side

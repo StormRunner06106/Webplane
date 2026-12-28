@@ -21,7 +21,8 @@ def hold(page, key):
 
 def ready(page):
     expect(page.locator('#overlay')).to_be_hidden()
-    expect(page.locator('#classic')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('#versions')).to_be_hidden()
+    expect(page.locator('#hud')).to_be_visible()
     expect(page.locator('#radar')).to_be_hidden()
     expect(page.locator('#speed')).to_have_text('245')
     expect(page.locator('#alt')).to_have_text('104')
@@ -33,11 +34,12 @@ def ready(page):
 def restart(page):
     page.locator('#pause').click()
     page.locator('#restart').click()
+    page.locator('#classic').click()
     ready(page)
 
 
 def jet_ready(page):
-    expect(page.locator('#modern')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('#versions')).to_be_hidden()
     expect(page.locator('#radar')).to_be_visible()
     expect(page.locator('#speed')).to_have_text('353')
     expect(page.locator('.marker.tracking')).to_have_count(1)
@@ -86,8 +88,9 @@ def keyboard(page):
     restart(page)
     with hold(page, 'ArrowDown'):
         page.wait_for_function("Number(document.querySelector('#alt').textContent) < 95")
-    restart(page)
-
+    page.keyboard.press('Escape')
+    page.locator('#restart').click()
+    expect(page.locator('#versions')).to_be_visible()
     page.keyboard.press('2')
     jet_ready(page)
     page.keyboard.press('Space')
@@ -95,6 +98,7 @@ def keyboard(page):
     expect(page.locator('#score')).not_to_have_text('000000', timeout=10_000)
     page.keyboard.press('Escape')
     page.locator('#restart').click()
+    page.locator('#modern').click()
     jet_ready(page)
     page.keyboard.press('Shift')
     expect(page.locator('#gun-status')).not_to_have_text('20')
@@ -106,7 +110,8 @@ def keyboard(page):
     expect(page.locator('#message')).to_have_text('Missile intercepted')
     expect(page.locator('#lives .lost')).to_have_count(0)
     page.keyboard.press('Escape')
-    page.locator('#switch').click()
+    page.locator('#restart').click()
+    page.keyboard.press('1')
     ready(page)
 
 
@@ -134,7 +139,7 @@ def touch(page):
     page.locator('#pause').tap()
     expect(page.locator('#overlay')).to_be_visible()
     page.locator('#restart').tap()
-    ready(page)
+    expect(page.locator('#versions')).to_be_visible()
     page.locator('#modern').tap()
     jet_ready(page)
     press('#fire', "Number(document.querySelector('#score').textContent) > 0")
@@ -144,6 +149,7 @@ def touch(page):
     page.locator('#pause').tap()
     page.locator('#restart').tap()
     page.set_viewport_size({'width': 390, 'height': 844})
+    page.locator('#modern').tap()
     jet_ready(page)
     page.locator('#gun').tap()
     expect(page.locator('#warning')).to_be_visible(timeout=60_000)
@@ -151,7 +157,8 @@ def touch(page):
     expect(page.locator('#intercept-status')).not_to_have_text('Ready')
     expect(page.locator('#warning')).to_be_hidden()
     page.locator('#pause').tap()
-    page.locator('#switch').tap()
+    page.locator('#restart').tap()
+    page.locator('#classic').tap()
     ready(page)
 
 
@@ -166,6 +173,16 @@ def check(browser, exercise, width, height):
     page.on('pageerror', lambda error: errors.append(str(error)))
     try:
         page.goto(GAME)
+        expect(page.locator('#versions')).to_be_visible()
+        page.keyboard.press('Space')
+        page.keyboard.press('ArrowUp')
+        expect(page.locator('#hud')).to_be_hidden()
+        expect(page.locator('.marker')).to_have_count(0)
+        assert not page.workers, 'Pilots must wait for aircraft selection'
+        if exercise is touch:
+            page.locator('#classic').tap()
+        else:
+            page.keyboard.press('1')
         ready(page)
         exercise(page)
     finally:

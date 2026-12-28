@@ -22,7 +22,7 @@ export function jetMission(base) {
 export class Mission {
   enemies = []
   aspect = 1
-  constructor(scene, definition, createPilot, ground, sound = () => {}) {
+  constructor(scene, definition, createPilot, ground, sound = () => {}, modern = false) {
     this.base = definition
     this.waves = definition.waves
     this.rules = definition.combat
@@ -31,13 +31,17 @@ export class Mission {
     this.sound = sound
     this.ground = ground
     this.combat = new Combat(scene, this.rules)
-    this.reset(false)
+    this.reset(modern)
   }
 
-  reset(modern = this.modern) {
+  clear() {
     for (const e of this.enemies) e.dispose()
     this.enemies.length = 0
     this.combat.clear()
+  }
+
+  reset(modern = this.modern) {
+    this.clear()
     if (this.modern !== modern) {
       this.player?.dispose()
       this.modern = modern

@@ -18,8 +18,28 @@
       <div id="warning" role="alert" hidden>
         <strong>Missile inbound <span>Ctrl</span></strong>
       </div>
-      <div id="targets"></div>
-      <div id="hud">
+      <div id="versions" hidden>
+        <div class="brand">SKY<span>STRIKE</span></div>
+        <h1>Choose your aircraft</h1>
+        <div class="choices">
+          <button id="classic" aria-keyshortcuts="1">
+            <canvas id="prop-preview" width="780" height="420" aria-hidden="true"></canvas>
+            <span class="type">Propeller fighter</span>
+            <strong>Classic</strong>
+            <span class="loadout">Machine guns</span>
+            <span class="choose"><kbd>1</kbd>Fly Classic <span>→</span></span>
+          </button>
+          <button id="modern" aria-keyshortcuts="2">
+            <canvas id="jet-preview" width="780" height="420" aria-hidden="true"></canvas>
+            <span class="type">Jet fighter</span>
+            <strong>Modern</strong>
+            <span class="loadout">Missiles · Guns · Radar · Interceptors</span>
+            <span class="choose"><kbd>2</kbd>Fly Modern <span>→</span></span>
+          </button>
+        </div>
+      </div>
+      <div id="targets" hidden></div>
+      <div id="hud" hidden>
         <header>
           <div class="brand">
             <svg viewBox="0 0 86 42" fill="currentColor" aria-hidden="true">
@@ -40,21 +60,6 @@
           </div>
         </header>
         <div id="compass"><canvas id="strip" width="820" height="108"></canvas></div>
-        <div id="versions" class="glass" role="group" aria-label="Choose aircraft">
-          <button id="classic" title="Classic propeller fighter (1)">
-            <svg viewBox="0 0 32 28" aria-hidden="true">
-              <path d="M14 5q2-5 4 0l1 4 11 1v4l-11 1-1 7 4 1v3l-6-1-6 1v-3l4-1-1-7-11-1v-4l11-1Z" />
-              <path d="M8 2h16v1H8z" />
-            </svg>
-            Classic
-          </button>
-          <button id="modern" title="Modern jet fighter (2)">
-            <svg viewBox="0 0 32 28" aria-hidden="true">
-              <path d="m16 1 3 7 2 2 10 8v2l-11-2v3l4 4v2l-8-2-8 2v-2l4-4v-3L1 20v-2l10-8 2-2Z" />
-            </svg>
-            Modern
-          </button>
-        </div>
         <div id="look" class="glass" hidden></div>
         <nav>
           <div class="score"><span>SCORE</span><strong id="score">000000</strong></div>
@@ -163,8 +168,7 @@
             >
           </p>
           <button id="resume">Resume flight</button>
-          <button id="restart">Restart</button>
-          <button id="switch">Switch to Modern</button>
+          <button id="restart">Restart · Choose aircraft</button>
         </section>
       </div>
       <noscript>Enable JavaScript to fly Skystrike.</noscript>

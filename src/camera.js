@@ -48,6 +48,7 @@ export class FlightCamera extends THREE.PerspectiveCamera {
     this.config = plane.definition.camera
     this.plane = plane
     this.glass = plane.mesh.getObjectByName('canopy')
+    this.glass.visible = true
     plane.mesh.add(this.rails)
     this.rails.visible = false
     this.side = 0

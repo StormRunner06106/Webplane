@@ -4,7 +4,7 @@
 
 Fly a propeller fighter or a twin-engine jet through an alpine valley, dodge incoming fire, and take on squadrons of AI pilots. Skystrike is a single-player arcade flight game built with Three.js and Rust.
 
-[![Play Skystrike. A yellow fighter chases three opponents along a winding river.](docs/skystrike.png)](https://stormrunner06106.github.io/Webplane/)
+[![Choose the Classic propeller fighter or the Modern jet in Skystrike.](docs/skystrike.png)](https://stormrunner06106.github.io/Webplane/)
 
 ## Play locally
 
@@ -18,7 +18,7 @@ For tracking, install Rust and Cargo or place a [compiled server](backend/README
 
 ## Controls
 
-Choose **Classic** (1) or **Modern** (2) before takeoff. Your first flight or fire input starts the mission. Restart keeps the current aircraft. Switching versions from the pause menu starts a fresh mission.
+Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. The game waits for your selection before loading the squadron. Your first flight or fire input starts the mission. **Restart** and **Fly again** return to aircraft selection.
 
 | Action | Classic | Modern |
 | --- | --- | --- |

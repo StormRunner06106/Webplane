@@ -29,12 +29,14 @@ export class Controls {
     window.addEventListener('keydown', (event) => {
       if (event.altKey || event.metaKey) return
       const code = event.code
-      if (event.ctrlKey && (!game.mission.modern || !controls.has(code))) return
-      if (code.startsWith('Control') && !game.mission.modern) return
-      if (game.mode === 'ready' && (code === 'Digit1' || code === 'Digit2')) {
-        if (!event.repeat) game.reset(code === 'Digit2')
+      if (game.mode === 'select') {
+        if (!event.ctrlKey && !event.repeat && (code === 'Digit1' || code === 'Digit2')) {
+          game.start(code === 'Digit2')
+        }
         return
       }
+      if (event.ctrlKey && (!game.mission.modern || !controls.has(code))) return
+      if (code.startsWith('Control') && !game.mission.modern) return
       if (code === 'Escape' || code === 'KeyP') {
         event.preventDefault()
         if (!event.repeat) game.pause()
@@ -62,6 +64,7 @@ export class Controls {
   }
 
   press(code) {
+    if (!this.game.active) return
     this.keys.add(code)
     this.tapped.add(code)
     if (code !== 'KeyA' && code !== 'KeyD') this.game.begin()

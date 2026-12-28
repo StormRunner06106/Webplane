@@ -98,6 +98,9 @@ def exercise(page, url, mission):
         expect(page.locator('.marker')).to_have_count(count)
 
     page.goto(url)
+    expect(page.locator('#versions')).to_be_visible()
+    assert get(url + 'state')['state'] is None
+    page.locator('#classic').click()
     initial = tracked('mission ready', lambda s: s['status'] == 'ready')
     expect(page.locator('#link')).to_have_text('Tracking')
     check_spawn(initial)
@@ -137,9 +140,12 @@ def exercise(page, url, mission):
     tracked('resume', lambda s: s['status'] == 'flying' and s['time'] > paused['time'])
     page.keyboard.press('Escape')
     page.locator('#restart').press('Enter')
+    page.locator('#classic').click()
     reset = tracked('restart', lambda s: s['status'] == 'ready' and s['seq'] > paused['seq'])
     check_spawn(reset)
     assert reset['aircraft'] == 'classic'
+    page.locator('#pause').click()
+    page.locator('#restart').click()
     page.locator('#modern').click()
     jet = tracked('jet selection', lambda s: s['aircraft'] == 'modern')
     assert jet['player']['speed'] == mission['jet']['speed']

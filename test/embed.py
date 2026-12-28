@@ -39,6 +39,8 @@ def check(browser, touch):
     try:
         page.goto(STORE)
         game = page.frame_locator('iframe')
+        expect(game.locator('#versions')).to_be_visible()
+        game.locator('#classic').click()
         expect(game.locator('.marker')).to_have_count(3)
         expect(game.locator('#link')).to_be_hidden()
         expect(game.locator('#view')).to_have_css('height', f'{height - 32}px')
@@ -70,6 +72,7 @@ def check(browser, touch):
             expect(game.locator('#overlay')).to_be_hidden()
             page.keyboard.press('p')
             game.locator('#restart').click()
+            game.locator('#classic').click()
         expect(game.locator('#overlay')).to_be_hidden()
         expect(game.locator('#score')).to_have_text('000000')
     finally:

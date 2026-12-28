@@ -836,47 +836,6 @@ section button:hover {
 #game:not(.modern) .modern-only {
   display: none;
 }
-#versions {
-  position: absolute;
-  left: 50%;
-  top: calc(var(--top) + var(--safe-top) + clamp(52px, 5.2vw, 64px));
-  transform: translateX(-50%);
-  display: flex;
-  padding: 4px;
-  border-radius: 10px;
-  gap: 3px;
-}
-#versions button {
-  gap: 7px;
-  background: transparent;
-  border-radius: 6px;
-  text-transform: uppercase;
-  font:
-    700 16px/1 Condensed,
-    sans-serif;
-  letter-spacing: 0.04em;
-  padding: 8px 14px;
-}
-#versions svg {
-  width: 23px;
-  fill: currentColor;
-}
-#versions button:hover {
-  background: #ffffff29;
-}
-#versions button[aria-pressed='true'] {
-  background: var(--gold);
-  color: #0a253b;
-}
-#switch {
-  background: transparent;
-  color: var(--gold);
-  margin-top: 6px;
-  font-size: 14px;
-}
-#switch:hover {
-  background: #ffffff10;
-}
 .marker span,
 .marker.tracking svg {
   display: none;
@@ -935,13 +894,6 @@ section button:hover {
   border-radius: 4px;
 }
 @media (max-width: 860px), (max-height: 610px) {
-  #versions button {
-    font-size: 14px;
-    padding: 7px 10px;
-  }
-  #versions svg {
-    width: 18px;
-  }
   #weapons {
     top: calc(var(--top) + 50px);
     transform: scale(0.86);
@@ -949,22 +901,6 @@ section button:hover {
   }
 }
 @media (max-width: 670px) {
-  #versions {
-    top: calc(var(--top) + var(--safe-top) + 38px);
-    left: auto;
-    right: var(--edge);
-    transform: none;
-    border-radius: 8px;
-    padding: 2px;
-  }
-  #versions button {
-    font-size: 13px;
-    padding: 7px 6px;
-    gap: 4px;
-  }
-  #versions svg {
-    width: 15px;
-  }
   #weapons {
     top: calc(var(--top) + 80px);
   }
@@ -1017,14 +953,6 @@ section button:hover {
     padding-left: 6px;
     gap: 0;
     margin-left: 0;
-  }
-}
-@media (max-height: 460px) and (min-width: 671px) {
-  #hud:has(#versions:not([hidden])) #compass {
-    visibility: hidden;
-  }
-  #versions {
-    top: calc(var(--top) + var(--safe-top));
   }
 }
 @media (pointer: coarse) and (min-width: 501px) {

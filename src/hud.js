@@ -14,8 +14,6 @@ const symbols = []
 export function setupHud(definition) {
   const modern = !!definition.modern
   elem('game').classList.toggle('modern', modern)
-  elem('classic').setAttribute('aria-pressed', !modern)
-  elem('modern').setAttribute('aria-pressed', modern)
   elem('view').setAttribute(
     'aria-label',
     modern ? 'Jet fighter in an alpine valley' : 'Propeller fighter in an alpine valley'
@@ -26,7 +24,6 @@ export function setupHud(definition) {
   label('primary-hint', modern ? 'Missile' : 'Fire')
   label('gun-help', modern ? 'Shift' : 'Space')
   label('gun-key', modern ? 'Shift' : 'Space')
-  label('switch', modern ? 'Switch to Classic' : 'Switch to Modern')
   elem('lives').innerHTML =
     '<svg viewBox="0 0 28 28" fill="currentColor"><path d="M12.2 4Q14-1 15.8 4l.64 6L27 16v3l-10.7-3-.6 6 3.7 2.7V27L14 25.8 8.6 27v-2.3l3.7-2.7-.6-6L1 19v-3l10.56-6Z"/></svg>'.repeat(
       definition.player.health
@@ -225,7 +222,6 @@ export function redraw(mission, camera, time) {
   enemies.forEach((enemy, i) => marker(i, enemy, camera, mission.modern && enemy === lock))
   while (symbols.length > enemies.length) symbols.pop().remove()
   const side = camera.side
-  elem('versions').style.visibility = side ? 'hidden' : ''
   elem('look').hidden = !side
   elem('aim').style.display = side ? 'none' : 'block'
   elem('hints').classList.toggle(

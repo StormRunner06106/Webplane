@@ -1,4 +1,5 @@
 import './style.css'
+import './selection.css'
 import * as THREE from 'three'
 import { Valley } from './world.js'
 import { MissionLink } from './link.js'
@@ -9,10 +10,11 @@ import { Mission } from './mission.js'
 import { FlightCamera } from './camera.js'
 import { Controls } from './controls.js'
 import { Pilot } from './pilot.js'
+import { makePlane } from './aircraft.js'
 
 function createRenderer() {
   try {
-    return new THREE.WebGLRenderer({ canvas: elem('view'), antialias: true, alpha: false })
+    return new THREE.WebGLRenderer({ canvas: elem('view'), antialias: true, alpha: true })
   } catch (error) {
     elem('game').innerHTML =
       '<div id="overlay"><section><h1>Skystrike</h1>Open this game in a browser with WebGL 2 and hardware acceleration enabled.</section></div>'
@@ -20,30 +22,66 @@ function createRenderer() {
   }
 }
 
+// Draw the actual aircraft into the two selection buttons once, sharing
+// the game's WebGL context. No mission, pilots or flight clock run here.
+function previewAircraft(renderer, definition) {
+  const scene = new THREE.Scene()
+  const sun = new THREE.DirectionalLight(0xfff5e1, 2.65)
+  sun.position.set(-3, 6, -4)
+  scene.add(sun, new THREE.HemisphereLight(0xeaf7ff, 0xb5c7de, 1.75))
+  const camera = new THREE.OrthographicCamera(-7.8, 7.8, 4.2, -4.2, 0.1, 60)
+  camera.position.set(-14, 10, -10)
+  camera.lookAt(0, 0, 0)
+  for (const modern of [false, true]) {
+    const canvas = elem(modern ? 'jet-preview' : 'prop-preview')
+    const model = makePlane(false, modern ? definition.jet.paint : definition.player.paint, modern)
+    model.rotation.z = 0.14
+    if (modern) {
+      model.position.y = -0.65
+      model.scale.setScalar(0.96)
+    } else {
+      // The propeller is stationary on the selection screen.
+      const prop = model.getObjectByName('propeller')
+      prop.clear()
+      const blade = new THREE.BoxGeometry(0.23, 1.42, 0.08).translate(0, 1.02, 0)
+      const paint = new THREE.MeshPhongMaterial({ color: 0x192330 })
+      for (let i = 0; i < 3; i++) {
+        const mesh = new THREE.Mesh(blade, paint)
+        mesh.rotation.z = (i * Math.PI * 2) / 3 + 0.22
+        prop.add(mesh)
+      }
+    }
+    scene.add(model)
+    renderer.setSize(canvas.width, canvas.height, false)
+    renderer.render(scene, camera)
+    canvas.getContext('2d').drawImage(renderer.domElement, 0, 0)
+    model.removeFromParent()
+  }
+}
+
 class Game {
   renderer = createRenderer()
   scene = new THREE.Scene()
-  mode = 'ready'
+  mode = 'select'
+  aircraft = new THREE.Group()
   time = 0
 
   constructor(definition, link) {
     this.link = link
+    this.definition = definition
+    previewAircraft(this.renderer, definition)
     this.world = new Valley(this.scene, definition.world)
-    this.mission = new Mission(this.scene, definition, (id) => new Pilot(id), this.world.terrain, report)
-    this.camera = new FlightCamera(this.mission.player)
+    this.scene.add(this.aircraft)
     this.controls = new Controls(this)
-    this.input = this.controls.sample()
-    this.vapor = makeVapor(this.scene)
-    setupHud(definition)
+    this.vapor = makeVapor(this.aircraft)
     elem('pause').onclick = () => this.pause()
     elem('audio').onclick = () => this.sound()
     elem('resume').onclick = () => this.resume()
-    elem('restart').onclick = () => this.reset()
-    elem('classic').onclick = () => this.reset(false)
-    elem('modern').onclick = () => this.reset(true)
-    elem('switch').onclick = () => this.reset(!this.mission.modern)
+    elem('restart').onclick = () => this.select()
+    elem('classic').onclick = () => this.start(false)
+    elem('modern').onclick = () => this.start(true)
     window.addEventListener('resize', () => this.resize())
-    this.resize()
+    this.select()
     this.last = performance.now()
     this.renderer.setAnimationLoop((now) => this.frame(now))
   }
@@ -57,6 +95,14 @@ class Game {
       Math.min(1.6, devicePixelRatio, Math.sqrt(2400000 / innerWidth / innerHeight))
     )
     this.renderer.setSize(innerWidth, innerHeight, false)
+    if (this.mode === 'select') {
+      const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.05, 4000)
+      camera.position.set(0, 118, 0)
+      camera.rotation.x = -0.15
+      this.world.stream(0, 0, camera.position.y)
+      this.renderer.render(this.scene, camera)
+      return
+    }
     this.camera.resize(innerWidth / innerHeight)
     this.mission.aspect = this.camera.aspect
     if (this.mode === 'ready') {
@@ -69,25 +115,45 @@ class Game {
   begin() {
     if (this.mode === 'ready') {
       this.mode = 'flying'
-      elem('versions').hidden = true
       unlockAudio()
     }
   }
 
-  reset(modern = this.mission.modern) {
+  select() {
+    this.mode = 'select'
     this.controls.clear()
-    this.input = this.controls.sample()
-    this.mission.reset(modern)
-    if (this.camera.plane !== this.mission.player) {
+    this.mission?.clear()
+    this.aircraft.visible = false
+    elem('hud').hidden = elem('targets').hidden = elem('overlay').hidden = elem('warning').hidden = true
+    elem('damage').style.opacity = 0
+    elem('versions').hidden = false
+    this.resize()
+  }
+
+  start(modern) {
+    if (this.mode !== 'select') return
+    if (!this.mission) {
+      this.mission = new Mission(
+        this.aircraft,
+        this.definition,
+        (id) => new Pilot(id),
+        this.world.terrain,
+        report,
+        modern
+      )
+      this.camera = new FlightCamera(this.mission.player)
+    } else {
+      this.mission.reset(modern)
       this.camera.attachPlane(this.mission.player)
-      setupHud(this.mission.definition)
     }
+    this.input = this.controls.sample()
+    this.aircraft.visible = true
+    setupHud(this.mission.definition)
     this.mode = 'ready'
     this.time = 0
-    elem('overlay').hidden = true
-    elem('versions').hidden = false
-    engine(0)
-    this.draw()
+    elem('versions').hidden = true
+    elem('hud').hidden = elem('targets').hidden = false
+    this.resize()
     this.link.track(this, true)
   }
 
@@ -112,7 +178,7 @@ class Game {
   }
 
   resume() {
-    if (this.mode === 'lost') this.reset()
+    if (this.mode === 'lost') this.select()
     else if (this.mode === 'paused') {
       elem('overlay').hidden = true
       this.mode = this.beforePause
