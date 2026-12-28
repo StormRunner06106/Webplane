@@ -67,13 +67,14 @@ export class Controls {
     const axis = (positive, negative) =>
       Number(this.keys.has(positive)) - Number(this.keys.has(negative))
     const fire = this.tapped || this.keys.has('Space')
+    const touchBoost = this.keys.has('TouchBoost')
     this.tapped = false
     return {
       pitch: MathUtils.clamp(axis('ArrowUp', 'ArrowDown') + this.stick.y, -1, 1),
       turn: MathUtils.clamp(axis('ArrowRight', 'ArrowLeft') + this.stick.x, -1, 1),
       roll: axis('KeyE', 'KeyQ'),
-      throttle: axis('KeyW', 'KeyS'),
-      boost: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
+      throttle: Number(touchBoost || this.keys.has('KeyW')) - Number(this.keys.has('KeyS')),
+      boost: touchBoost || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
       fire,
     }
   }
@@ -92,20 +93,25 @@ export class Controls {
   bindTouch() {
     for (const [id, action] of [
       ['fire', 'Space'],
-      ['boost', 'ShiftLeft'],
+      ['boost', 'TouchBoost'],
       ['brake', 'KeyS'],
       ['view', null],
     ]) {
       const button = elem(id)
-      let code
+      let code, pointer
       button.onpointerdown = (e) => {
-        if (!action && e.pointerType !== 'touch') return
+        if (pointer !== undefined || (!action && e.pointerType !== 'touch')) return
         e.preventDefault()
+        pointer = e.pointerId
         code = action ?? (e.clientX < innerWidth / 2 ? 'KeyA' : 'KeyD')
         button.setPointerCapture(e.pointerId)
         this.press(code)
       }
-      button.onlostpointercapture = () => this.keys.delete(code)
+      button.onlostpointercapture = (e) => {
+        if (e.pointerId !== pointer) return
+        pointer = undefined
+        this.keys.delete(code)
+      }
     }
     const pad = elem('stick')
     const move = (e) => {

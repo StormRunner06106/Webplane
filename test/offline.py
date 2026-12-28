@@ -87,9 +87,12 @@ def touch(page):
         finally:
             session.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
 
+    press('#view', "document.querySelector('#look').textContent === 'Right view' && !document.querySelector('#look').hidden")
+    expect(page.locator('#look')).to_be_hidden()
     press('#fire', "Number(document.querySelector('#score').textContent) > 0")
     press('#stick', "Number(document.querySelector('#alt').textContent) > 108", vertical=0.23)
     press('#boost', "Number(document.querySelector('#speed').textContent) > 310")
+    press('#brake', "Number(document.querySelector('#speed').textContent) < 230")
     page.set_viewport_size({'width': 844, 'height': 390})
     page.locator('#pause').tap()
     expect(page.locator('#overlay')).to_be_visible()
