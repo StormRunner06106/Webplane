@@ -7,9 +7,23 @@ if [ ! -f index.html ]; then
     exit 1
 fi
 
-case "$(uname -s)" in
+platform=$(uname -s)
+case "$platform" in
+    MINGW*|MSYS*|CYGWIN*) exec ./run.bat "$@" ;;
+esac
+
+if [ "${1:-}" != "--offline" ]; then
+    if [ -x ./backend/skystrike-socket ]; then
+        exec ./backend/skystrike-socket 0 --play
+    fi
+    if [ -f backend/Cargo.toml ] && command -v cargo >/dev/null 2>&1; then
+        exec cargo run --locked --release --manifest-path backend/Cargo.toml -- 0 --play
+    fi
+fi
+
+echo "Starting Skystrike offline without flight tracking."
+case "$platform" in
     Darwin) exec open "$PWD/index.html" ;;
     Linux) exec xdg-open "$PWD/index.html" ;;
-    MINGW*|MSYS*|CYGWIN*) exec ./run.bat ;;
     *) echo "Open $PWD/index.html in your browser to play Skystrike." >&2; exit 1 ;;
 esac
