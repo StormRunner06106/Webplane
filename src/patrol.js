@@ -65,7 +65,8 @@ export class Patrol {
       this.confidence = 0
       return
     }
-    const duration = acquireTime * (0.48 + distance / this.range)
+    const recent = time - this.lastSeen < 8
+    const duration = acquireTime * (0.48 + distance / this.range) * (recent ? 0.5 : 1)
     this.confidence += scanInterval / duration
     if (this.confidence < 1) return
     this.contact = true
@@ -80,11 +81,12 @@ export class Patrol {
     if (elapsed < this.rules.searchTime) {
       // Sweep alternating sides of the last observed path, even if the
       // player has since slipped away in a different direction.
-      const sector = Math.floor(elapsed / 6) * 1.9 + this.phase
-      const radius = elapsed < 6 ? 240 : 570
+      const leg = Math.floor(elapsed / 4)
+      const sector = leg * 1.9 + this.phase
+      const radius = leg < 2 ? 165 : 460
       return this.waypoint
         .copy(this.position)
-        .addScaledVector(this.velocity, 2.5)
+        .addScaledVector(this.velocity, Math.min(10, 3 + 4 * leg))
         .setY(Math.max(145, this.position.y + 55))
         .addScaledVector(ray.set(Math.cos(sector), 0, Math.sin(sector)), radius)
     }

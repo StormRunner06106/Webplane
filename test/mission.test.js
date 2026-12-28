@@ -174,6 +174,38 @@ test('an enemy can lead and hit the player from behind', () => {
   assert.equal(mission.player.health, 90)
 })
 
+test('enemy bursts track the player, stop at cover and respect the cooldown', () => {
+  const { mission: m } = setup()
+  const e = m.enemies[0]
+  e.position.copy(m.player.position)
+  e.position.z += 380
+  e.command = { fire: true, mode: 'attack' }
+  e.patrol.contact = true
+  m.time = 10
+  m.attack(e)
+  const first = m.combat.rounds[0]
+  assert.ok(first.hostile && first.velocity.length() > 200)
+  m.player.position.x += 20
+  m.time += 0.12
+  m.attack(e)
+  assert.ok(m.combat.rounds[1].velocity.x > first.velocity.x)
+  m.ground = () => 200
+  m.time += 0.12
+  m.attack(e)
+  assert.equal(e.burstLeft, 0)
+  m.ground = () => 0
+  m.time += 0.6
+  m.attack(e)
+  assert.equal(m.combat.rounds.length, 2)
+  m.time += m.rules.enemyCooldown
+  for (let i = 0; i < 60; i++) {
+    m.attack(e)
+    m.time += 1 / 90
+  }
+  assert.equal(m.combat.rounds.length, 2 + m.rules.enemyBurst)
+  assert.equal(e.burstLeft, 0)
+})
+
 test('a pilot reversing its command must first unwind its current turn', () => {
   const { mission } = setup()
   const enemy = mission.enemies[0]
@@ -471,12 +503,15 @@ test('a ridge stops a pursuing missile and the alert lasts until the final threa
   const [first] = m.combat.rounds
   m.enemies[0].position.z += 120
   m.combat.launch(m.enemies[0], m.player, 'hostile')
+  assert.equal(m.combat.incomingCount, 2)
   m.ground = (x, s) => s < -98 && s > -112 ? 180 : 0
   for (let i = 0; i < 55; i++) m.combat.advance(1 / 90, m)
   assert.ok(!first.mesh.parent)
+  assert.equal(m.combat.incomingCount, 1)
   assert.ok(m.combat.incoming)
   for (let i = 0; i < 60; i++) m.combat.advance(1 / 90, m)
   assert.ok(!m.combat.incoming)
+  assert.equal(m.combat.incomingCount, 0)
   assert.equal(m.player.health, 100)
 })
 

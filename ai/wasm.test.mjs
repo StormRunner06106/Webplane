@@ -25,6 +25,25 @@ test('the bundled module gives each pilot independent memory', () => {
   assert.equal(first({ ...chase, age: 10 }).mode, 'attack')
 })
 
+test('a pilot attacks on the inbound pass and breaks off before crossing the player', () => {
+  for (const modern of [false, true]) {
+    const think = controller(module)
+    const inbound = { ...chase, modern, velocity: [0, 0, -103], targetVelocity: [0, 0, 91] }
+    assert.equal(think({ ...inbound, position: [0, 104, 405] }).mode, 'attack')
+    assert.equal(think({ ...inbound, position: [0, 104, 280], age: 8.7 }).mode, 'extend')
+    assert.equal(think({ ...inbound, searching: true, age: 12 }).mode, 'patrol')
+  }
+})
+
+test('an unseen attacker prompts an evasive break without revealing its position', () => {
+  const unseen = { ...chase, searching: true, threat: true, targetVelocity: [0, 0, 0] }
+  const one = controller(module)(unseen)
+  const two = controller(module)({ ...unseen, target: [730, 90, -300] })
+  assert.equal(one.mode, 'evade')
+  assert.equal(one.fire, false)
+  assert.deepEqual(one.direction, two.direction)
+})
+
 test('steering stays finite when reversing, climbing vertically, and crossing paths', () => {
   const think = controller(module)
   for (const velocity of [[0, 70, 0], [0, 0, 0], [0, 0, 80]]) {

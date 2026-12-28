@@ -367,14 +367,25 @@ export class Mission {
   }
 
   attack(enemy) {
-    if (enemy.grounded || enemy.climbing || this.player.grounded || !enemy.patrol.contact) return
-    if (['patrol', 'extend', 'evade', 'climb'].includes(enemy.command?.mode)) return
     // Keep new attacks out of the short final approach. Existing rounds
     // and missiles remain live and the pilot can still defend against them.
-    if (this.onFinal) return
+    if (
+      enemy.grounded ||
+      enemy.climbing ||
+      this.player.grounded ||
+      !enemy.patrol.contact ||
+      this.onFinal ||
+      ['patrol', 'extend', 'evade', 'climb'].includes(enemy.command?.mode)
+    ) {
+      enemy.burstLeft = 0
+      return
+    }
+    if (enemy.burstLeft) {
+      if (this.time < enemy.nextRound) return
+    } else if (this.time - enemy.lastAttack < this.rules.enemyCooldown) return
     const p = enemy.position
     const jet = this.definition.jet
-    if (this.modern && this.time >= this.nextMissile && enemy.age > 2) {
+    if (this.modern && !enemy.burstLeft && this.time >= this.nextMissile && enemy.age > 2) {
       const range = p.distanceTo(this.player.position)
       const bearing = lead(p, this.player, jet.hostileSpeed, delta).sub(p)
       const travel = bearing.length() / jet.hostileSpeed
@@ -389,25 +400,35 @@ export class Mission {
       ) {
         this.combat.launch(enemy, this.player, 'hostile')
         this.nextMissile = this.time + jet.hostileReload
-        this.nextAttack = this.time + 4
+        this.nextAttack = this.time + 1.2
         enemy.lastAttack = this.time
         return
       }
     }
+    if (!enemy.burstLeft && this.time < this.nextAttack) return
+    // Recheck the firing solution on every round so a break or a ridge
+    // can cut a burst short. Wingmen can cover a missile pass with guns.
     if (
       !enemy.command?.fire ||
-      this.combat.incoming ||
-      this.time < this.nextAttack ||
-      this.time - enemy.lastAttack < this.rules.enemyCooldown
-    )
+      p.distanceToSquared(this.player.position) > this.rules.attackRange ** 2
+    ) {
+      enemy.burstLeft = 0
       return
-    if (p.distanceToSquared(this.player.position) > this.rules.attackRange ** 2) return
+    }
     const direction = lead(p, this.player, this.rules.enemyProjectileSpeed, delta).sub(p).normalize()
-    if (direction.dot(enemy.forward) < 0.93) return
-    if (!clearView(p, this.player.position, this.ground)) return
+    if (direction.dot(enemy.forward) < 0.93 || !clearView(p, this.player.position, this.ground)) {
+      enemy.burstLeft = 0
+      return
+    }
+    if (!enemy.burstLeft) {
+      enemy.burstLeft = this.rules.enemyBurst
+      enemy.lastAttack = this.time
+      this.nextAttack = this.time + Math.max(0.85, 1.55 - this.wave * 0.12)
+    }
     this.combat.fire(enemy, this.player, true)
-    enemy.lastAttack = this.time
-    this.nextAttack = this.time + Math.max(1.15, 2.9 - this.wave * 0.23)
+    this.sound('shoot', 0.35)
+    enemy.burstLeft--
+    enemy.nextRound = this.time + this.rules.fireInterval
   }
 
   get onFinal() {

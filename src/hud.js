@@ -306,8 +306,10 @@ export function redraw(mission, camera, time) {
     weaponStatus(mission, 'interceptor', 'intercept')
   } else weaponStatus(mission, 'gun', 'fire')
   const warning = elem('warning')
-  warning.hidden = !mission.combat.incoming
-  if (!warning.hidden) {
+  const missiles = mission.combat.incomingCount
+  warning.hidden = !missiles
+  if (missiles) {
+    label('threat-title', missiles === 1 ? 'Missile' : missiles + ' missiles')
     const threat = mission.combat.nearestThreat(player)
     const range = threat ? Math.round(threat.position.distanceTo(player.position)) + ' m' : 'diverted'
     label('threat-range', range)

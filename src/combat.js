@@ -93,8 +93,14 @@ export class Combat {
     this.scene = scene
   }
 
+  get incomingCount() {
+    let count = 0
+    for (const r of this.rounds) if (r.kind === 'hostile' && r.ttl > 0) count++
+    return count
+  }
+
   get incoming() {
-    return this.rounds.some((r) => r.kind === 'hostile' && r.ttl > 0)
+    return this.incomingCount > 0
   }
 
   nearestThreat(player) {

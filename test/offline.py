@@ -138,12 +138,19 @@ def keyboard(page):
     takeoff(page)
     expect(page.locator('#warning')).to_be_visible(timeout=60_000)
     # Wait for the missile to close, then break upward above the valley walls.
-    page.wait_for_function("parseInt(document.querySelector('#threat-range').textContent, 10) <= 530")
+    page.wait_for_function("parseInt(document.querySelector('#threat-range').textContent, 10) <= 475")
     with hold(page, 'ArrowDown'):
         expect(page.locator('#message')).to_have_text('Missile evaded', timeout=20_000)
-    expect(page.locator('#warning')).to_be_hidden()
     expect(page.locator('#health-value')).to_have_text('100%')
     expect(page.locator('#interceptor-status')).to_have_text('Ready')
+    # Another pilot can launch before the first missile has lost its lock.
+    # Confirm it is a new distant threat and intercept it before expecting all clear.
+    if page.locator('#warning').is_visible():
+        expect(page.locator('#threat-title')).to_have_text('Missile')
+        assert int(page.locator('#threat-range').text_content().split()[0]) > 600
+        page.keyboard.press('Control')
+        expect(page.locator('#interceptor-status')).not_to_have_text('Ready')
+    expect(page.locator('#warning')).to_be_hidden(timeout=20_000)
     page.keyboard.press('Escape')
     page.locator('#restart').click()
     page.keyboard.press('1')
@@ -233,9 +240,9 @@ def practice(page):
     expect(page.locator('#wave')).to_have_text('Test flight')
     expect(page.locator('.score')).to_be_hidden()
     takeoff(page, enemies=0)
-    for key in ('q', 'e'):
+    for key, side in [('q', '< 47'), ('e', '> 53')]:
         with hold(page, key):
-            page.wait_for_timeout(350)
+            page.wait_for_function("parseFloat(document.querySelector('#bomb-aim').style.left) " + side)
             expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
             expect(page.locator('#strip')).to_have_attribute('aria-description', 'Bank 0°')
     page.keyboard.press('b')

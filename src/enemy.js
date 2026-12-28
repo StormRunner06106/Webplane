@@ -15,6 +15,8 @@ export class Enemy extends Plane {
     this.slot = slot
     this.age = 0
     this.lastAttack = -Infinity
+    this.burstLeft = 0
+    this.nextRound = 0
     this.threatUntil = 0
     this.nextScan = 0
     this.desired = new Vector3()
@@ -90,7 +92,7 @@ export class Enemy extends Plane {
         targetVelocity: this.patrol.contact ? this.patrol.velocity.toArray() : [0, 0, 0],
         searching: !this.patrol.contact,
         modern: this.definition.modern,
-        fired: time - this.lastAttack < 0.85,
+        fired: !this.burstLeft && time - this.lastAttack < 0.85,
         threat: this.threatUntil > time,
         floor,
       })
@@ -110,7 +112,7 @@ export class Enemy extends Plane {
     const headingError = Math.atan2(-desired.x, -desired.z) - this.yaw
     const turn = Math.atan2(Math.sin(headingError), Math.cos(headingError))
     const pitch = Math.asin(clamp(desired.y, -1, 1))
-    const limit = Math.min(this.rateLimit, 0.68 + Math.min(wave, 6) * 0.035)
+    const limit = Math.min(this.rateLimit, 0.87 + Math.min(wave, 6) * 0.035)
     // Pilots request directions. The airframe takes time to build up a
     // turn and to unwind it, even for abrupt changes of pilot intent.
     this.yawRate = damp(this.yawRate, clamp(turn * 1.7, -limit, limit), 2.6, dt)

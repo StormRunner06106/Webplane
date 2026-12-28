@@ -59,6 +59,8 @@ A hard landing or a collision with water, terrain, trees, the carrier tower or o
 
 **Hull health** starts at 100%. Your gauge and the bars on damaged or missile-locked enemies show remaining health. Hits leave scorched panels and gray smoke. At 35% or lower, watch for heavy black smoke and sparks. Enemy bullets deal 10 damage and enemy missiles deal 40.
 
+**Enemy fighters** can open fire from 420 m away in five-round bursts. They make staggered passes, break away under fire and turn back for another run. Slide with **Q / E** or the arrows above the stick to fine-tune your aim. A ridge can cut a burst short. In Modern, watch for gunfire while evading a missile.
+
 **Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 100 paired shots per magazine and a 2.4-second automatic reload. Each bullet deals 5 damage. A full-strength fighter takes 10 direct pairs or two 55-damage missiles to destroy.
 
 **Modern** has jets, a 2,300-meter radar and guided missiles. The yellow box marks the enemy predicted to be closest to your aim at interception. Space launches a guided missile with a lock within 1,750 meters. The missile updates its aim as aircraft move and can switch to a better target if it still has room to turn. Each launch takes 2.6 seconds to recharge.
@@ -69,7 +71,7 @@ A hard landing or a collision with water, terrain, trees, the carrier tower or o
 
 **Airfield guns** guard enemy runways in combat. Watch for a red AA diamond. The guns fire bursts within 480 m and their rounds cannot reach 150 m above the runway. The altimeter shows height above sea level, so allow for runway elevation. Line up until the diamond turns gold and says **Drop bomb**. A bomb within 44 m destroys the gun for 150 points. You can also hit it with gunfire or a missile. Test flights have no airfield guns.
 
-Both sides fire 170 m/s missiles, just above the jet's 150 m/s top speed. White exhaust trails show the path they have flown. The red warning shows the distance to the nearest incoming missile. A missile can follow a turn if it stays lined up. A sharp change across its path can make it overshoot, but a last-second turn may still leave you in its path. Use terrain for cover or press Ctrl to draw it away with a guided interceptor. The interceptor recharges in five seconds and fires only when a threat is present.
+Both sides fire 170 m/s missiles, just above the jet's 150 m/s top speed. White exhaust trails show the path they have flown. Enemy jets can launch every 6.4 seconds. The red warning counts incoming missiles and shows the distance to the nearest one. It stays on until the last threat is gone. A missile can follow a turn if it stays lined up. A sharp change across its path can make it overshoot, but a last-second turn may still leave you in its path. Use terrain for cover or press Ctrl to draw it away with a guided interceptor. The interceptor recharges in five seconds and fires only when a threat is present.
 
 On a touchscreen, drag the stick to fly, hold either side of the scenery to look over that wing, and use **Boost** and **Brake** for speed. Use **Fire** in Classic or **Missile**, **Gun** and **Defend** in Modern. Clearing a wave earns 500 bonus points and repairs up to 25 points of hull damage.
 

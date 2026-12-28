@@ -104,7 +104,7 @@ impl Pilot {
         let range = delta.length();
         let target_speed = o.target_velocity.length();
         // Match a fast target on a long tail chase, with a small closing margin.
-        let top_speed = (target_speed + 21.0).clamp(if o.modern { 125.0 } else { 108.0 }, 148.0);
+        let top_speed = (target_speed + 32.0).clamp(if o.modern { 140.0 } else { 108.0 }, 148.0);
         let clearance = o.position.1 - o.floor;
         let command = |direction: Vector, speed: f32, mode: Mode| Command {
             direction: direction.unit_or(forward),
@@ -124,30 +124,11 @@ impl Pilot {
         if o.age < self.extend_until {
             return command(self.outbound, top_speed, Mode::Extend);
         }
-        if o.searching {
-            let cruise = if o.modern { 104.0 } else { 72.0 };
-            return command(delta, cruise + 5.0 * (o.slot % 3) as f32, Mode::Patrol);
-        }
-
-        let closing = (o.velocity - o.target_velocity).dot(delta.unit_or(forward));
-        let spacing = if o.modern { 235.0 } else { 100.0 };
-        let buffer = spacing + closing.max(0.0) * if o.modern { 1.65 } else { 1.4 };
-        if o.fired && range >= buffer {
-            self.extend_until = o.age + if o.modern { 2.8 } else { 4.2 };
-            self.outbound = forward + forward.right() * side + UP * 0.25;
-            return command(self.outbound, top_speed, Mode::Extend);
-        }
-        if range < buffer && o.age > 3.0 {
-            self.extend_until =
-                o.age + if o.modern { 5.0 } else { 3.2 } + (o.slot % 3) as f32 * 0.6;
-            self.outbound = forward * 0.4 + forward.right() * side + UP * 0.32;
-            return command(self.outbound, top_speed, Mode::Extend);
-        }
-
-        // Commit to a break long enough to dodge a burst.
-        let threatened = o.threat && o.age > 1.5 && o.age > self.evade_until + 1.45;
+        // A hit or lock can trigger a defensive break even when the attacker
+        // is unseen. This maneuver needs only the pilot's own heading.
+        let threatened = o.threat && o.age > 1.5 && o.age > self.evade_until + 1.1;
         if o.age >= self.evade_until && threatened {
-            self.evade_until = o.age + 1.15;
+            self.evade_until = o.age + 1.35;
             self.break_direction = if self.break_direction == 0.0 {
                 side
             } else {
@@ -155,25 +136,54 @@ impl Pilot {
             };
         }
         if o.age < self.evade_until {
-            let vertical = if clearance < 65.0 { 0.42 } else { -0.26 };
+            let vertical = if clearance < 95.0 || self.break_direction > 0.0 {
+                0.6
+            } else {
+                -0.48
+            };
             return command(
-                forward * 0.6 + forward.right() * self.break_direction + UP * vertical,
-                96.0,
+                forward * 0.38 + forward.right() * self.break_direction + UP * vertical,
+                if o.modern { 114.0 } else { 94.0 },
                 Mode::Evade,
             );
+        }
+        if o.searching {
+            let cruise = if o.modern { 119.0 } else { 87.0 };
+            return command(delta, cruise + 6.0 * (o.slot % 3) as f32, Mode::Patrol);
+        }
+
+        // Keep room to pass at high closing speeds, then turn back in
+        // sooner. Stagger the reversals so the next pilot can attack.
+        let closing = (o.velocity - o.target_velocity).dot(delta.unit_or(forward));
+        let spacing = if o.modern { 160.0 } else { 100.0 };
+        let buffer = spacing + closing.max(0.0) * if o.modern { 0.93 } else { 1.1 };
+        if o.fired || (range < buffer && o.age > 3.0) {
+            let close = range < buffer;
+            let duration = if close { 2.65 } else { 2.05 };
+            self.extend_until = o.age + duration + (o.slot % 3) as f32 * 0.32;
+            let climb = if clearance > 130.0 && side > 0.0 {
+                -0.24
+            } else {
+                0.37
+            };
+            self.outbound =
+                forward * if close { 0.35 } else { 0.85 } + forward.right() * side + UP * climb;
+            return command(self.outbound, top_speed, Mode::Extend);
         }
 
         let difficulty = o.wave.saturating_sub(1).min(5) as f32;
         let heading = o.target_velocity.unit_or(forward);
-        let station = if o.modern { 510.0 } else { 165.0 };
-        if range > 315.0 {
+        let station = if o.modern { 280.0 } else { 180.0 };
+        if range > 440.0 {
             // On a tail chase, ease off before catching the target. Sweep
             // different sides and heights instead of aiming all noses at it.
-            let lead = delta + o.target_velocity * 1.4;
+            let lead = delta + o.target_velocity * (range / 380.0).min(2.8);
             let flank = if o.slot == 0 { 0.0 } else { side };
             let width = if o.modern { 290.0 } else { 115.0 };
-            let arc = lead.unit_or(forward).right() * (flank * width) + UP * (flank.abs() * 72.0);
-            let speed = (target_speed + (range - station) * 0.18).min(top_speed);
+            let spread = ((range - 440.0) / 500.0).min(1.0);
+            let arc = (lead.unit_or(forward).right() * (flank * width) + UP * (flank.abs() * 72.0))
+                * spread;
+            let speed = (target_speed + (range - station) * 0.28).min(top_speed);
             return command(lead + arc, speed, Mode::Regroup);
         }
 
@@ -194,7 +204,7 @@ impl Pilot {
 
         // Turn toward the predicted intercept. When the opponent is behind,
         // bias the reversal to a wing so pilots don't all turn the same way.
-        let lead = delta + o.target_velocity * (range / 155.0).min(1.2);
+        let lead = delta + o.target_velocity * (range / 260.0).min(1.6);
         let aim = lead.unit_or(forward);
         let facing = forward.dot(aim);
         let turn = if facing < -0.4 {
@@ -203,7 +213,7 @@ impl Pilot {
             UP * 0.0
         };
         let speed = target_speed + (range - station) * 0.24 + difficulty * 1.5;
-        let in_sights = facing > 0.94 && range < 215.0 && o.age > 2.0;
+        let in_sights = facing > 0.91 && o.age > 2.0;
         command(
             aim + turn,
             speed,
