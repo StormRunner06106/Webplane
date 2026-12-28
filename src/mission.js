@@ -128,13 +128,23 @@ export class Mission {
   }
 
   get crashDescription() {
-    if (!this.crash || this.crash === 'Hard landing' || this.crash === 'Runway overrun') return this.crash
+    if (
+      !this.crash ||
+      this.crash === 'Hard landing' ||
+      this.crash === 'Runway overrun' ||
+      this.crash === 'Stall'
+    )
+      return this.crash
     return this.crash + ' impact'
   }
 
   assistLanding() {
     const p = this.player
     if (p.grounded || !this.world) return
+    if (p.speed < p.definition.flight.lowSpeed) {
+      this.announce('Speed up before landing', 1.5)
+      return
+    }
     if (p.approach) {
       p.approach = null
       this.announce('Manual control', 1)
@@ -382,6 +392,10 @@ export class Mission {
       this.time += step
       if (this.time >= this.noticeUntil) this.message = ''
       this.player.fly(step, input)
+      if (!this.player.grounded && this.player.speed <= 0) {
+        this.wreck('Stall')
+        break
+      }
       this.checkLanding()
       if (!this.player.health) break
       const p = this.player.position

@@ -16,7 +16,7 @@ You start with three lives. Each wave you clear earns 500 bonus points and resto
 
 - **Down** pulls up and **Up** dives. Hold either for a loop. Bank with **Left** or **Right** and pull to climb in the direction of the bank.
 - **L** toggles landing assist when lined up with the carrier or a runway. Hard landings and scenery collisions end the flight.
-- **W / S** increase or decrease throttle. Slow down for tighter turns.
+- **W / S** increase or decrease speed up to 150 m/s. Slow down for tighter turns. When the speed turns orange, you lose altitude. Reaching zero in flight ends the run.
 - **A / D** look out over the left or right wing while held.
 - In Classic, **Space** fires the guns and **Shift** boosts speed.
 - In Modern, **Space** fires a missile, **Shift** fires the guns and **Ctrl** intercepts incoming missiles.

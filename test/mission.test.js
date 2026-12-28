@@ -64,6 +64,19 @@ test('terrain ends a flight even during damage protection', () => {
   assert.equal(mission.crash, 'Terrain')
 })
 
+test('zero airspeed ends a flight while still high above the ground', () => {
+  const { mission: m } = setup()
+  for (const jet of [false, true]) {
+    m.reset(jet)
+    m.player.position.y = 600
+    m.update(12, { ...input, throttle: -1 })
+    assert.equal(m.player.speed, 0)
+    assert.equal(m.player.health, 0)
+    assert.equal(m.crash, 'Stall')
+    assert.ok(m.player.position.y > 500 && Number.isFinite(m.player.heading))
+  }
+})
+
 test('hits advance waves and restore one life', () => {
   const { mission } = setup()
   mission.damage()

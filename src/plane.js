@@ -19,7 +19,7 @@ export class Plane {
   constructor(definition, spec, enemy) {
     this.definition = definition
     this.spec = spec
-    this.topSpeed = definition.flight.boostSpeed + (enemy ? 21 : 0)
+    this.topSpeed = definition.flight.maxSpeed
     this.mesh = makePlane(enemy, enemy ? definition.enemyPaint : spec.paint, definition.modern)
     const { gear, shade } = undercarriage(this.mesh, definition.modern)
     this.gear = gear
@@ -91,8 +91,10 @@ export class Plane {
     this.forward.set(0, 0, -1).applyQuaternion(this.attitude)
     // Keep the flight path behind the nose during a maneuver. Spawning and
     // ground rolls align the two instantaneously.
-    if (!dt) this.velocity.copy(this.forward).multiplyScalar(this.speed)
-    else
+    if (!dt) {
+      this.sink = 0
+      this.velocity.copy(this.forward).multiplyScalar(this.speed)
+    } else
       this.velocity
         .normalize()
         .lerp(this.forward, 1 - Math.exp(-5.5 * dt))
@@ -107,16 +109,26 @@ export class Plane {
   get rateLimit() {
     // Normal acceleration = speed * angular rate. A fixed load budget
     // makes both horizontal and vertical turn radii grow with airspeed.
-    return (this.definition.flight.maxLoad * gravity) / this.speed
+    return (this.definition.flight.maxLoad * gravity) / Math.max(1, this.speed)
   }
 
   advance(dt, trim, targetSpeed, load) {
     const rules = this.definition.flight
-    const thrust = clamp((targetSpeed - this.speed) * 0.85, -rules.thrust, rules.thrust)
-    const climb = this.velocity.y / this.speed
+    // Remove last frame's loss of lift before integrating the next flight
+    // direction, so a slow descent doesn't pitch the nose straight down.
+    this.velocity.y += this.sink
+    const thrust =
+      targetSpeed === 0
+        ? -clamp(this.speed * 0.6, 6, rules.thrust)
+        : clamp((targetSpeed - this.speed) * 0.85, -rules.thrust, rules.thrust)
+    const climb = this.velocity.y / Math.max(this.speed, 1)
     const acceleration = thrust - gravity * climb - 2.4 * load * load
     this.speed = clamp(this.speed + acceleration * dt, rules.minSpeed, this.topSpeed)
+    if (targetSpeed === this.topSpeed && this.speed > this.topSpeed - 0.1) this.speed = this.topSpeed
     this.sync(trim, dt)
+    const lift = MathUtils.smoothstep(this.speed, 0, rules.lowSpeed)
+    this.sink = damp(this.sink, (1 - lift) * gravity, 1.6, dt)
+    this.velocity.y -= this.sink
     this.position.addScaledVector(this.velocity, dt)
   }
 
@@ -164,7 +176,7 @@ export class PlayerPlane extends Plane {
       .multiply(rotation.setFromAxisAngle(xAxis, Math.asin(climb / this.speed)))
     this.attitude.rotateTowards(glide, this.rateLimit * dt)
     this.bank = damp(this.bank, 0, 3, dt)
-    this.throttle = this.definition.flight.minSpeed + 5
+    this.throttle = this.definition.flight.approachSpeed
     this.advance(dt, 0.035, this.throttle, 0)
     if (remaining < -50) this.approach = null
   }
@@ -175,7 +187,7 @@ export class PlayerPlane extends Plane {
     if (this.grounded) {
       if (input.throttle > 0 || input.boost) this.landed = false
       this.throttle = clamp(this.throttle + input.throttle * rules.acceleration * dt, 0, rules.maxSpeed)
-      this.taxi(dt, input.boost ? rules.boostSpeed : this.throttle, input.pitch > 0.15)
+      this.taxi(dt, input.boost ? this.topSpeed : this.throttle, input.pitch > 0.15)
       if (!this.grounded) this.throttle = Math.max(this.throttle, this.spec.speed)
       return
     }
@@ -183,13 +195,13 @@ export class PlayerPlane extends Plane {
       if (input.turn || input.pitch || input.throttle || input.boost) this.approach = null
       else return this.followApproach(dt)
     }
-    this.throttle = clamp(
-      this.throttle + input.throttle * rules.acceleration * dt,
-      rules.minSpeed,
-      rules.maxSpeed
-    )
-    // Carry the throttle setting on release.
-    const target = input.boost ? rules.boostSpeed : this.throttle
+    // Ease the brake near stall speed. Releasing it holds the actual
+    // airspeed instead of continuing toward a lower hidden setting.
+    const braking = input.throttle < 0
+    this.throttle = braking
+      ? this.speed
+      : Math.min(this.topSpeed, this.throttle + input.throttle * rules.acceleration * dt)
+    const target = braking ? 0 : input.boost ? this.topSpeed : this.throttle
     if (this.climbing) {
       if (input.turn || input.pitch < -0.15) this.climbing = false
       else {

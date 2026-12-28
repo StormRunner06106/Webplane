@@ -11,9 +11,10 @@
     "paint": ["#ffba12", "#ffd134", "#d37409"]
   },
   "flight": {
-    "minSpeed": 32,
-    "maxSpeed": 117,
-    "boostSpeed": 130,
+    "minSpeed": 0,
+    "maxSpeed": 150,
+    "approachSpeed": 37,
+    "lowSpeed": 26,
     "acceleration": 32,
     "pitchRate": 1.05,
     "turnRate": 0.92,
@@ -44,11 +45,10 @@
     "speed": 98,
     "paint": ["#89a5bd", "#deedf3", "#435870"],
     "flight": {
-      "minSpeed": 48,
+      "approachSpeed": 53,
+      "lowSpeed": 32,
       "rotationSpeed": 54,
       "landingSpeed": 73,
-      "maxSpeed": 145,
-      "boostSpeed": 155,
       "acceleration": 40,
       "thrust": 28,
       "maxLoad": 8.5,

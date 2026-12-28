@@ -212,7 +212,7 @@ export function redraw(mission, camera, time) {
           ? 'Climbing'
           : player.landed
             ? 'Landed'
-            : 'Takeoff at ' + Math.round(rotation * 3.6) + ' km/h')
+            : 'Takeoff at ' + rotation + ' m/s')
     )
     label(
       'launch-help',
@@ -232,7 +232,8 @@ export function redraw(mission, camera, time) {
   } else {
     label('land-text', player.approach ? (innerWidth < 390 ? 'Cancel' : 'Cancel landing') : 'Land')
   }
-  label('speed', String(Math.round(player.speed * 3.6)))
+  label('speed', String(player.speed > 0 ? Math.max(1, Math.round(player.speed)) : 0))
+  elem('speed').classList.toggle('slow', !ground && player.speed < player.definition.flight.lowSpeed)
   label('alt', String(Math.round(player.position.y)))
   label('score', String(mission.score).padStart(6, '0'))
   label('wave', 'Wave ' + String(mission.wave).padStart(2, '0'))

@@ -97,9 +97,9 @@ def keyboard(page):
         expect(page.locator('#look')).to_be_hidden()
 
     with hold(page, 'w'):
-        page.wait_for_function("Number(document.querySelector('#speed').textContent) > 275")
+        page.wait_for_function("Number(document.querySelector('#speed').textContent) > 85")
     with hold(page, 's'):
-        page.wait_for_function("Number(document.querySelector('#speed').textContent) < 225")
+        page.wait_for_function("Number(document.querySelector('#speed').textContent) < 65")
     # A continuous pull must come back down on the far side of the loop.
     with hold(page, 'ArrowDown'):
         page.wait_for_function("Number(document.querySelector('#alt').textContent) > 125")
@@ -182,8 +182,8 @@ def touch(page):
     expect(page.locator('#look')).to_be_hidden()
     press('#fire', "Number(document.querySelector('#gun-status').textContent) < 20")
     press('#stick', "Number(document.querySelector('#alt').textContent) > 72", vertical=0.77)
-    press('#boost', "Number(document.querySelector('#speed').textContent) > 310")
-    press('#brake', "Number(document.querySelector('#speed').textContent) < 230")
+    press('#boost', "Number(document.querySelector('#speed').textContent) > 86")
+    press('#brake', "Number(document.querySelector('#speed').textContent) < 64")
     page.set_viewport_size({'width': 844, 'height': 390})
     page.locator('#pause').tap()
     expect(page.locator('#overlay')).to_be_visible()

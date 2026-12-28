@@ -95,7 +95,7 @@ def exercise(page, url, mission):
             assert enemy['health'] == template['health']
             assert enemy['position'] == [a + b for a, b in zip(player['position'], template['offset'])]
         expect(page.locator('#alt')).to_have_text(str(player['position'][1]))
-        expect(page.locator('#speed')).to_have_text(str(round(player['speed'] * 3.6)))
+        expect(page.locator('#speed')).to_have_text(str(round(player['speed'])))
         expect(page.locator('.marker')).to_have_count(count)
 
     page.goto(url)

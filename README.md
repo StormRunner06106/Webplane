@@ -20,7 +20,7 @@ For tracking, install Rust and Cargo or place a [compiled server](backend/README
 
 Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You start parked on Carrier 03. Enemies take off from airstrips over 3 km away. Each pilot searches a different route, needs time to spot you and breaks away after a pass. A ridge can hide you while the enemy searches near your last sighting. **Restart** and **Fly again** return to aircraft selection.
 
-**Take off** by holding **W + ↓** together. On a touchscreen, hold **Boost** and pull the stick down. The plane lifts off at 130 km/h in Classic or 194 km/h in Modern. Release the controls when the climb begins. Rolling off the end of the deck without lifting off ends the flight.
+**Take off** by holding **W + ↓** together. On a touchscreen, hold **Boost** and pull the stick down. The plane lifts off at 36 m/s in Classic or 54 m/s in Modern. Release the controls when the climb begins. Rolling off the end of the deck without lifting off ends the flight.
 
 | Action | Classic | Modern |
 | --- | --- | --- |
@@ -38,7 +38,9 @@ Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You s
 
 The chase camera is fixed to the aircraft. Hold **←** or **→** for continuous rolling turns and watch the horizon rotate. Release **→** at a 45° right bank and immediately pull **↓** to climb diagonally to the right. Centering the controls levels the wings. The plane carries momentum through control changes. Slow down to turn more tightly or pull out of a dive in less space. Climbing trades speed for height.
 
-**Land** on the carrier or any airstrip. Line up from either end, fly low and level, then press **L** or tap **Land** within 1.7 km of the runway. Steering or changing throttle cancels assist. Enemy pilots hold fire on short final during an assisted landing, but incoming rounds and missiles remain dangerous. To land by hand, aim down the centerline with wings level, descend at 6 m/s or less and keep below 191 km/h in Classic or 263 km/h in Modern. The plane brakes after touchdown. Use the same takeoff controls to fly again.
+**Speed** is shown in meters per second and tops out at 150. Hold **S** or **Brake**, then release near 10 m/s for a tight turn. An orange reading warns of lost lift. Make sure you have altitude to spare and accelerate before reaching zero. Zero airspeed ends the flight unless the wheels are on the ground.
+
+**Land** on the carrier or any airstrip. Line up from either end, fly low and level, then press **L** or tap **Land** within 1.7 km of the runway. Steering or changing throttle cancels assist. Enemy pilots hold fire on short final during an assisted landing, but incoming rounds and missiles remain dangerous. To land by hand, aim down the centerline with wings level, descend at 6 m/s or less and keep below 53 m/s in Classic or 73 m/s in Modern. The plane brakes after touchdown. Use the same takeoff controls to fly again.
 
 A hard landing or a collision with water, terrain, trees, the carrier tower or other scenery ends the flight immediately. Watch your wingtips around the ruined factories and picnic sites.
 
@@ -46,7 +48,7 @@ A hard landing or a collision with water, terrain, trees, the carrier tower or o
 
 **Modern** has jets, a 2,300-meter radar and guided missiles. The yellow box marks the enemy predicted to be closest to your aim at interception. Space needs a lock within 1,750 meters. The missile updates its aim as aircraft move and can switch to a better target if it still has room to turn. Each launch takes 2.6 seconds to recharge.
 
-Both sides fire 170 m/s missiles, just above the jet's 155 m/s maximum boost speed. White exhaust trails show the path they have flown. A missile can follow a turn if it stays lined up. A sharp change across its path can make it overshoot, but a last-second turn may still leave you in its path. When the red border warns you of an incoming missile, use terrain for cover or press Ctrl to draw it away with a guided interceptor. The interceptor recharges in five seconds and fires only when a threat is present.
+Both sides fire 170 m/s missiles, just above the jet's 150 m/s top speed. White exhaust trails show the path they have flown. A missile can follow a turn if it stays lined up. A sharp change across its path can make it overshoot, but a last-second turn may still leave you in its path. When the red border warns you of an incoming missile, use terrain for cover or press Ctrl to draw it away with a guided interceptor. The interceptor recharges in five seconds and fires only when a threat is present.
 
 On a touchscreen, drag the stick to fly, hold either side of the scenery to look over that wing, and use **Boost** and **Brake** for speed. Use **Fire** in Classic or **Missile**, **Gun** and **Defend** in Modern. Clearing a wave earns 500 bonus points and restores one missing life.
 

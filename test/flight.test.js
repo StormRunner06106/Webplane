@@ -65,11 +65,31 @@ test('throttle persists, brakes and boost stay bounded', () => {
   fly(plane, {}, 7)
   assert.ok(Math.abs(plane.speed - 100) < 0.1)
   fly(plane, { throttle: -1 }, 8)
-  assert.ok(plane.speed >= 32 && plane.speed < 33)
+  assert.equal(plane.speed, 0)
+  plane.reset()
   fly(plane, { boost: true }, 8)
-  assert.ok(plane.speed > 129 && plane.speed <= 130)
+  assert.ok(plane.speed > 149 && plane.speed <= 150)
   plane.reset()
   assert.equal(plane.speed, 68)
+})
+
+test('braking down to 10 m/s permits very tight turns at the cost of altitude', () => {
+  for (const config of [definition, jetMission(definition)]) {
+    const p = new PlayerPlane(config)
+    fly(p, { throttle: 1 }, 15)
+    assert.equal(p.speed, 150)
+    for (let i = 0; i < 900 && p.speed > 10; i++) fly(p, { throttle: -1 }, 1 / 90)
+    assert.ok(Math.abs(p.speed - 10) < 0.1)
+    const y = p.position.y
+    fly(p, { turn: 1 }, 1.5)
+    const before = p.forward.clone()
+    fly(p, { turn: 1 }, 0.2)
+    assert.ok(Math.abs(p.speed - 10) < 0.2)
+    assert.ok(0.2 * p.speed / before.angleTo(p.forward) < 12)
+    assert.ok(p.position.y < y - 6)
+    fly(p, { throttle: 1 }, 3)
+    assert.ok(p.speed > 40)
+  }
 })
 
 test('pulling after a half roll with the right arrow takes the aircraft down', () => {

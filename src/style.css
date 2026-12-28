@@ -320,6 +320,10 @@ nav svg {
   min-width: 39px;
   text-align: right;
 }
+#speed.slow,
+#speed.slow + span {
+  color: #ff9b49;
+}
 .instruments span {
   margin: 6px 0 0 -4px;
   font-size: max(12px, 11px / var(--scale));
