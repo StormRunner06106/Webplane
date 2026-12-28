@@ -1,0 +1,129 @@
+"""Run the portable release in Chromium with all network access disabled."""
+
+import os
+from contextlib import contextmanager
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+
+GAME = (Path(__file__).resolve().parents[1] / 'index.html').as_uri()
+
+
+@contextmanager
+def hold(page, key):
+    page.keyboard.down(key)
+    try:
+        yield
+    finally:
+        page.keyboard.up(key)
+
+
+def ready(page):
+    expect(page.locator('#overlay')).to_be_hidden()
+    expect(page.locator('#speed')).to_have_text('245')
+    expect(page.locator('#alt')).to_have_text('104')
+    expect(page.locator('#score')).to_have_text('000000')
+    expect(page.locator('#count')).to_have_text('0 / 5')
+    expect(page.locator('.marker')).to_have_count(3)
+
+
+def restart(page):
+    page.locator('#pause').click()
+    page.locator('#restart').click()
+    ready(page)
+
+
+def keyboard(page):
+    with hold(page, 'Space'):
+        page.wait_for_function("Number(document.querySelector('#score').textContent) > 0")
+    assert page.workers, 'Expected active enemy pilots during combat'
+    page.keyboard.press('Escape')
+    expect(page.locator('#overlay')).to_be_visible()
+    page.locator('#resume').click()
+    expect(page.locator('#overlay')).to_be_hidden()
+    restart(page)
+
+    for key, label in [('a', 'Left view'), ('d', 'Right view')]:
+        with hold(page, key):
+            expect(page.locator('#look')).to_be_visible()
+            expect(page.locator('#look')).to_have_text(label)
+            expect(page.locator('#aim')).to_have_css('display', 'none')
+            expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
+        expect(page.locator('#aim')).to_be_visible()
+        expect(page.locator('#look')).to_be_hidden()
+
+    with hold(page, 'w'):
+        page.wait_for_function("Number(document.querySelector('#speed').textContent) > 275")
+    with hold(page, 's'):
+        page.wait_for_function("Number(document.querySelector('#speed').textContent) < 225")
+    restart(page)
+
+    # A continuous pull must come back down on the far side of the loop.
+    with hold(page, 'ArrowUp'):
+        page.wait_for_function("Number(document.querySelector('#alt').textContent) > 165")
+        page.wait_for_function("Number(document.querySelector('#alt').textContent) < 120")
+    restart(page)
+    with hold(page, 'ArrowRight'):
+        page.wait_for_function("""() => {
+          const label = document.querySelector('#strip').getAttribute('aria-label')
+          const heading = parseInt(label.split(' ')[1], 10)
+          return heading > 155 && heading < 205
+        }""")
+    restart(page)
+
+
+def touch(page):
+    session = page.context.new_cdp_session(page)
+
+    def press(selector, condition, vertical=0.5):
+        button = page.locator(selector)
+        expect(button).to_be_visible()
+        box = button.bounding_box()
+        point = {'x': box['x'] + box['width'] / 2, 'y': box['y'] + box['height'] * vertical}
+        session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [point]})
+        try:
+            page.wait_for_function(condition)
+        finally:
+            session.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+
+    press('#fire', "Number(document.querySelector('#score').textContent) > 0")
+    press('#stick', "Number(document.querySelector('#alt').textContent) > 108", vertical=0.23)
+    press('#boost', "Number(document.querySelector('#speed').textContent) > 310")
+    page.set_viewport_size({'width': 844, 'height': 390})
+    page.locator('#pause').tap()
+    expect(page.locator('#overlay')).to_be_visible()
+    page.locator('#restart').tap()
+    ready(page)
+
+
+def check(browser, exercise, width, height):
+    page = browser.new_page(
+        offline=True, has_touch=exercise is touch, viewport={'width': width, 'height': height}
+    )
+    page.set_default_timeout(20_000)
+    requests, sockets, errors = [], [], []
+    page.on('request', lambda r: requests.append(r.url) if r.url.startswith(('http:', 'https:')) else None)
+    page.on('websocket', lambda ws: sockets.append(ws.url))
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    try:
+        page.goto(GAME)
+        ready(page)
+        exercise(page)
+    finally:
+        page.close()
+        assert not errors, errors
+        assert not requests, requests
+        assert not sockets, sockets
+    print(f'Offline {exercise.__name__} checks passed.')
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            executable_path=os.environ.get('CHROMIUM_PATH'),
+            args=['--enable-unsafe-swiftshader'],
+        )
+        check(browser, keyboard, 1100, 680)
+        check(browser, touch, 390, 844)
+        browser.close()

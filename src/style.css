@@ -642,3 +642,74 @@ section button:hover {
     padding: 5px 0;
   }
 }
+
+#vignette {
+  pointer-events: none;
+}
+#look {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--top) + min(5vw, 64px));
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  font:
+    700 16px/1.1 Condensed,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border-radius: 8px;
+}
+.marker.offscreen {
+  width: 19px;
+  opacity: 0.88;
+}
+#brake {
+  width: 54px;
+  height: 54px;
+  right: 115px;
+  bottom: 27px;
+  font-size: 12px;
+}
+@media (pointer: coarse) and (max-height: 560px) {
+  #brake {
+    right: 170px;
+    bottom: 23px;
+  }
+}
+@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
+  #boost {
+    right: 20px;
+    bottom: 101px;
+    width: 50px;
+    height: 50px;
+  }
+  #brake {
+    right: 109px;
+    bottom: 38px;
+  }
+}
+@media (max-width: 670px) {
+  #look {
+    top: 85px;
+  }
+  #hints {
+    transform: translateX(-50%) scale(0.76);
+  }
+}
+@media (max-width: 470px) {
+  #hints {
+    transform: translateX(-50%) scale(0.66);
+  }
+}
+@media (max-height: 610px) {
+  .instructions div {
+    padding: 5px 0;
+  }
+  h1 {
+    font-size: 34px;
+    margin: 6px 0;
+  }
+  #result {
+    margin: 4px 0 10px;
+  }
+}

@@ -36,6 +36,7 @@
           </div>
         </header>
         <div id="compass"><canvas id="strip" width="820" height="108"></canvas></div>
+        <div id="look" class="glass" hidden></div>
         <nav>
           <div class="score"><span>SCORE</span><strong id="score">000000</strong></div>
           <button id="audio" class="glass" title="Toggle sound (M)" aria-label="Mute sound">
@@ -89,13 +90,18 @@
         <canvas id="radar" width="360" height="360" aria-label="Enemy radar"></canvas>
         <div id="hints" class="glass">
           <div class="keys"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></div>
-          Fly <i></i><kbd>Space</kbd> Fire <i></i><kbd>Shift</kbd> Boost
+          Fly <i></i>
+          <div class="keys"><kbd>W</kbd><kbd>S</kbd></div>
+          Speed <i></i>
+          <div class="keys"><kbd>A</kbd><kbd>D</kbd></div>
+          Look <i></i><kbd>Space</kbd> Fire
         </div>
         <div id="message" role="status"></div>
         <div id="touch">
           <div id="stick" aria-label="Steer"><div></div></div>
           <button id="fire" aria-label="Fire guns">Fire</button>
           <button id="boost" aria-label="Boost speed">Boost</button>
+          <button id="brake" aria-label="Reduce speed">Brake</button>
         </div>
       </div>
       <div id="overlay" hidden>
@@ -104,12 +110,18 @@
           <h1 id="title">Flight paused</h1>
           <p id="result"></p>
           <div class="instructions">
-            <div><span>Steer &amp; climb</span><b>Arrows / WASD</b></div>
+            <div><span>Pitch / turn</span><b>↑ ↓ / ← →</b></div>
+            <div><span>Roll left / right</span><b>Q / E</b></div>
+            <div><span>Speed up / slow down</span><b>W / S</b></div>
+            <div><span>Look left / right</span><b>Hold A / D</b></div>
             <div><span>Fire guns</span><b>Space</b></div>
             <div><span>Boost speed</span><b>Shift</b></div>
             <div><span>Pause / sound</span><b>Esc / M</b></div>
           </div>
-          <p class="touch-help">Drag the stick to fly. Hold Fire to shoot or Boost to accelerate.</p>
+          <p class="touch-help">
+            Drag the stick to fly. Hold either side of the sky to look out of the cockpit. Hold Fire to
+            shoot, Boost to accelerate, or Brake to slow down.
+          </p>
           <button id="resume">Resume flight</button>
           <button id="restart">Restart</button>
         </section>

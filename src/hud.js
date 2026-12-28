@@ -76,11 +76,16 @@ function radar(enemies, player, t) {
   ctx.fillStyle = '#fff'
   ctx.font = '700 26px Barlow'
   ctx.textAlign = 'center'
-  ctx.fillText('N', 0, -124)
+  const azimuth = (player.heading * Math.PI) / 180
+  const c = Math.cos(azimuth),
+    s = Math.sin(azimuth)
+  ctx.fillText('N', -133 * s, -133 * c + 9)
   for (const e of enemies) {
-    const a = e.mesh.position.x - player.x,
-      b = e.mesh.position.z - player.z
-    const f = Math.min(1.05, 111 / Math.hypot(a, b))
+    const dx = e.position.x - player.position.x,
+      dz = e.position.z - player.position.z
+    const a = dx * c + dz * s,
+      b = dz * c - dx * s
+    const f = Math.min(1.05, 108 / Math.max(1, Math.hypot(a, b)))
     circle(9, null, '#fa463d55', 0, a * f, b * f)
     circle(6.4, '#ffd5c3', '#ff423b', 1.25, a * f, b * f)
   }
@@ -97,18 +102,9 @@ function radar(enemies, player, t) {
 function label(id, content) {
   if (elem(id).textContent !== content) elem(id).textContent = content
 }
-export function redraw(state, camera, time) {
-  const { enemies, player } = state
-  label('speed', String(Math.round(state.speed * 3.6)))
-  label('alt', String(Math.round(player.y)))
-  label('score', String(state.score).padStart(6, '0'))
-  label('wave', 'Wave ' + String(state.wave).padStart(2, '0'))
-  label('count', state.kills + ' / ' + state.quota)
-  for (let i = 0; i < 3; i++) elem('lives').children[i].classList.toggle('lost', state.lives <= i)
-  elem('lives').setAttribute('aria-label', state.lives + ' lives')
-  drawCompass(state.heading)
-  radar(enemies, player, time)
-  while (symbols.length < enemies.length) {
+
+function marker(i, enemy, camera) {
+  if (!symbols[i]) {
     const div = document.createElement('div')
     div.className = 'marker'
     div.innerHTML =
@@ -116,38 +112,61 @@ export function redraw(state, camera, time) {
     elem('targets').appendChild(div)
     symbols.push(div)
   }
-  let target = null,
-    closest = Infinity
-  for (let i = 0; i < symbols.length; i++) {
-    const symbol = symbols[i],
-      e = enemies[i]
-    if (!e) {
-      symbol.hidden = true
-      continue
-    }
-    projected.copy(e.mesh.position).project(camera)
-    const x = (projected.x * innerWidth) / 2,
-      y = (projected.y * innerHeight) / 2
-    const focal = innerHeight * 0.5 * camera.projectionMatrix.elements[5]
-    const size = (6 * focal) / (camera.position.z - e.mesh.position.z)
-    symbol.hidden =
-      projected.z > 1 || projected.z < 0 || Math.abs(x) > innerWidth / 2 || Math.abs(y) > innerHeight / 2
-    symbol.style.transform =
-      'translate(-50%,-50%) translate(' +
-      (innerWidth / 2 + x) +
-      'px,' +
-      (innerHeight / 2 - y - size * 0.28 - 14) +
-      'px)'
-    const distance = Math.hypot(x, y - innerHeight * 0.05)
-    if (
-      !symbol.hidden &&
-      distance < Math.max(size * 0.91, innerHeight * 0.062, 24) &&
-      distance < closest
-    ) {
-      closest = distance
-      target = e
-    }
+  const symbol = symbols[i]
+  symbol.hidden = false
+  projected.copy(enemy.position).applyMatrix4(camera.matrixWorldInverse)
+  const depth = -projected.z
+  const focal = innerHeight * 0.5 * camera.projectionMatrix.elements[5]
+  const size = (6 * focal) / Math.max(1, depth)
+  const x = (projected.x * focal) / Math.max(1, depth)
+  const y = (-projected.y * focal) / Math.max(1, depth)
+  const out = depth <= 0 || Math.abs(x) > innerWidth * 0.49 || Math.abs(y) > innerHeight * 0.48
+  let angle = 0,
+    mx = x,
+    my = y - size * 0.28 - 14
+  if (out) {
+    // Point to opponents beyond the canopy, including those on our six.
+    const bearing = Math.atan2(y, x)
+    angle = bearing - Math.PI / 2
+    mx = Math.cos(bearing) * innerWidth * 0.435
+    my = Math.sin(bearing) * innerHeight * 0.355
   }
-  elem('aim').classList.toggle('locked', !!target)
-  return target
+  symbol.classList.toggle('offscreen', out)
+  symbol.style.transform =
+    'translate(-50%,-50%) translate(' +
+    (innerWidth / 2 + mx) +
+    'px,' +
+    (innerHeight / 2 + my) +
+    'px) rotate(' +
+    angle +
+    'rad)'
+}
+
+export function redraw(mission, camera, time) {
+  const { player, enemies } = mission
+  label('speed', String(Math.round(player.speed * 3.6)))
+  label('alt', String(Math.round(player.position.y)))
+  label('score', String(mission.score).padStart(6, '0'))
+  label('wave', 'Wave ' + String(mission.wave).padStart(2, '0'))
+  label('count', mission.kills + ' / ' + mission.quota)
+  label('message', mission.message)
+  elem('damage').style.opacity = Math.min(0.8, Math.max(0, (player.protection - 1.65) * 1.3))
+  for (let i = 0; i < 3; i++) elem('lives').children[i].classList.toggle('lost', player.health <= i)
+  elem('lives').setAttribute('aria-label', player.health + ' lives')
+  elem('strip').setAttribute('aria-label', 'Heading ' + ((Math.round(player.heading) + 360) % 360) + '°')
+  drawCompass(player.heading)
+  radar(enemies, player, time)
+  enemies.forEach((enemy, i) => marker(i, enemy, camera))
+  while (symbols.length > enemies.length) symbols.pop().remove()
+  const side = camera.side
+  elem('look').hidden = !side
+  elem('aim').style.display = side ? 'none' : 'block'
+  elem('hints').classList.toggle('fade', !!side || mission.time > 2 || Math.abs(player.turn) > 0.6)
+  if (side) label('look', side < 0 ? 'Left view' : 'Right view')
+  else {
+    projected.copy(player.position).addScaledVector(player.forward, 75).project(camera)
+    elem('aim').style.left = 50 + 50 * projected.x + '%'
+    elem('aim').style.top = 50 - 50 * projected.y + '%'
+    elem('aim').classList.toggle('locked', mission.time > 0 && !!mission.target())
+  }
 }
