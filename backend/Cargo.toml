@@ -1,0 +1,12 @@
+[package]
+name = "skystrike-socket"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+
+[profile.release]
+lto = "thin"
+strip = true
