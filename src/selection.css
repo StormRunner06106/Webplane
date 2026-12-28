@@ -193,6 +193,25 @@
     margin: 6px 0 14px;
   }
 }
+@media (max-height: 640px) and (orientation: portrait) {
+  #versions .brand {
+    font-size: 44px;
+  }
+  #test-flight {
+    margin-block: 10px 4px;
+    padding-block: 7px;
+  }
+  #versions h1 {
+    margin-block: 6px 12px;
+  }
+  .choices button {
+    padding-block: 9px;
+  }
+  .loadout {
+    font-size: 13px;
+    margin: 4px 0 8px;
+  }
+}
 @media (max-height: 520px) {
   #test-flight {
     padding: 6px 12px;
@@ -232,6 +251,9 @@
   }
 }
 @media (max-height: 365px) and (orientation: landscape) {
+  #test-flight {
+    margin-block: 4px 0;
+  }
   #versions {
     padding-block: 5px;
   }

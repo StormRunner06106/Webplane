@@ -85,6 +85,15 @@
     "reinforcementDepth": 85
   },
   "combat": {
+    "bombReload": 4,
+    "bombRadius": 44,
+    "airfieldGun": {
+      "range": 480,
+      "ceiling": 150,
+      "speed": 220,
+      "health": 60,
+      "points": 150
+    },
     "fireInterval": 0.104,
     "gunCapacity": 100,
     "gunDamage": 5,

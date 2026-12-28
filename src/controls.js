@@ -10,6 +10,7 @@ const controls = new Set([
   'KeyS',
   'KeyA',
   'KeyD',
+  'KeyB',
   'Space',
   'ShiftLeft',
   'ShiftRight',
@@ -84,6 +85,7 @@ export class Controls {
     const shift = active('ShiftLeft') || active('ShiftRight')
     const intercept = modern && (active('ControlLeft') || active('ControlRight'))
     const touchBoost = this.keys.has('TouchBoost')
+    const bomb = this.tapped.has('KeyB')
     this.tapped.clear()
     return {
       pitch: MathUtils.clamp(axis('ArrowDown', 'ArrowUp') - this.stick.y, -1, 1),
@@ -91,6 +93,7 @@ export class Controls {
       throttle: Number(touchBoost || this.keys.has('KeyW')) - Number(this.keys.has('KeyS')),
       boost: touchBoost || (!modern && shift),
       fire,
+      bomb,
       gun: modern && shift,
       intercept,
     }
@@ -112,6 +115,7 @@ export class Controls {
       ['fire', 'Space'],
       ['gun', 'ShiftLeft'],
       ['intercept', 'ControlLeft'],
+      ['bomb', 'KeyB'],
       ['boost', 'TouchBoost'],
       ['brake', 'KeyS'],
       ['view', null],

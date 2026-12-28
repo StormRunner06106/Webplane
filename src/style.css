@@ -578,6 +578,18 @@ kbd {
   transition: opacity 0.18s;
   filter: drop-shadow(0 1px 3px #04254499);
 }
+@media (pointer: coarse) and (max-width: 670px) {
+  #message {
+    font-size: clamp(18px, 4vw, 24px);
+  }
+}
+@media (pointer: coarse) and (max-width: 500px) and (orientation: portrait) {
+  #message {
+    top: calc(var(--safe-top) + max(194px, 25%));
+    width: calc(100% - 2 * (var(--edge) + 105px));
+    font-size: clamp(18px, 5.4vw, 24px);
+  }
+}
 #overlay {
   display: grid;
   place-items: center;
@@ -942,6 +954,118 @@ section button:hover {
   width: 19px;
   opacity: 0.88;
 }
+#bomb-aim, #gun-site {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 1px 2px #111a25);
+}
+#bomb-feed {
+  position: absolute;
+  left: var(--edge);
+  top: calc(var(--top) + var(--safe-top) + 94px);
+  width: clamp(150px, 17vw, 230px);
+  aspect-ratio: 1.48;
+  border: 2px solid #ddeaf5;
+  padding: 6px;
+  box-shadow: 0 3px 15px #05162766;
+  background: linear-gradient(#041b32a8, transparent 35%);
+  font: 700 14px/1 Condensed, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+@media (pointer: coarse) {
+  #bomb-feed {
+    width: clamp(100px, 16vw, 146px);
+    top: calc(var(--safe-top) + 184px);
+    font-size: 12px;
+    padding: 4px;
+  }
+}
+@media (pointer: coarse) and (min-width: 671px) {
+  #bomb-feed {
+    left: calc(var(--edge) + 128px);
+    top: calc(var(--safe-top) + 108px);
+  }
+}
+@media (pointer: coarse) and (max-height: 490px) {
+  #bomb-feed {
+    top: calc(var(--safe-top) + 94px);
+    left: calc(var(--edge) + 94px);
+  }
+}
+@media (pointer: fine) and (max-width: 670px) {
+  #hud #land {
+    left: var(--edge);
+    transform: none;
+  }
+  #bomb-feed {
+    width: 115px;
+    top: 152px;
+  }
+}
+#bomb-aim {
+  border: 2px dashed var(--gold);
+  border-radius: 50%;
+}
+#bomb-aim::before, #gun-site::before {
+  content: '';
+  display: block;
+  position: absolute;
+}
+#bomb-aim::before {
+  inset: 7px;
+  background: var(--gold);
+  border-radius: 50%;
+}
+#gun-site {
+  color: #ff6652;
+}
+#gun-site.in-range {
+  color: var(--gold);
+}
+#gun-site::before {
+  inset: 1px;
+  border: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+#gun-site span {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 5px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 700 14px/1 Condensed, sans-serif;
+  background: #371712eb;
+  padding: 3px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+#bomb {
+  width: 56px;
+  height: 56px;
+  font-size: 13px;
+  right: 32px;
+  bottom: 115px;
+}
+#touch #bomb {
+  border-color: var(--gold);
+}
+@media (pointer: coarse) and (max-height: 560px) {
+  #bomb {
+    right: 27px;
+    bottom: 90px;
+  }
+}
+@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
+  #bomb {
+    right: 109px;
+    bottom: 104px;
+    width: 52px;
+    height: 52px;
+  }
+}
 #brake {
   width: 54px;
   height: 54px;
@@ -1103,7 +1227,7 @@ section button:hover {
     color: #ffd596;
   }
 }
-@media (pointer: coarse) and (max-width: 670px) {
+@media (pointer: coarse) and (max-width: 670px) and (min-height: 336px) {
   #radar {
     margin-top: 14px;
   }
@@ -1177,5 +1301,9 @@ section button:hover {
   }
   .modern #touch :is(#boost, #intercept):not(#fire) {
     bottom: calc(12px + var(--pad) + var(--gap));
+  }
+  .modern #touch #bomb:not(#fire) {
+    right: calc(var(--gap) + (var(--primary) - var(--pad)) / 2);
+    bottom: calc(12px + var(--pad) + var(--primary) / 2 + var(--gap));
   }
 }

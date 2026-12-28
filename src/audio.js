@@ -52,6 +52,7 @@ export function report(type, volumeScale = 1) {
   if (!on || !ctx) return
   const heavy = type === 'boom'
   const launch = type === 'launch'
+  const release = type === 'release'
   const splash = type === 'splash'
   const impact = type === 'impact' || splash
   const t = ctx.currentTime,
@@ -60,7 +61,7 @@ export function report(type, volumeScale = 1) {
   src.buffer = noise
   const filter = ctx.createBiquadFilter()
   filter.type = 'lowpass'
-  filter.frequency.setValueAtTime(heavy ? 2300 : launch ? 650 : impact ? 1350 : 3600, t)
+  filter.frequency.setValueAtTime(heavy ? 2300 : launch ? 650 : release ? 780 : impact ? 1350 : 3600, t)
   filter.frequency.exponentialRampToValueAtTime(heavy ? 64 : launch ? 4800 : 175, t + duration)
   const gain = ctx.createGain()
   gain.gain.setValueAtTime((heavy ? 0.92 : impact ? 0.24 : 0.34) * volumeScale, t)

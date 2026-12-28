@@ -19,11 +19,17 @@ const smoke = new MeshBasicMaterial({ color: 0x485261 })
 const rocket = new CylinderGeometry(0.09, 0.24, 3.4, 8).rotateX(Math.PI / 2)
 const exhaust = new CylinderGeometry(0.26, 0.025, 6, 8).rotateX(Math.PI / 2)
 const cyan = new MeshBasicMaterial({ color: 0x55ffed })
+const casing = new MeshBasicMaterial({ color: 0x35483f })
+const bombBody = new CylinderGeometry(0.34, 0.41, 2.1, 10).rotateX(Math.PI / 2)
+const fin = new BoxGeometry(1.25, 0.07, 0.58)
+const gravity = 9.81
+const bombOffset = 1.35
 const nose = new Vector3(0, 0, 1)
 const steering = new Quaternion()
 const direction = new Vector3()
 const course = new Vector3()
 const surfaceNormal = new Vector3()
+const dropVelocity = new Vector3()
 const relative = new Vector3(),
   impact = new Vector3(),
   muzzle = new Vector3()
@@ -40,12 +46,37 @@ export function lead(origin, target, speed, out) {
   return out.copy(target.position).addScaledVector(v, t)
 }
 
+// Project the bomb's ballistic path into the actual valley for the sight.
+export function bombAim(mission, out) {
+  const plane = mission.player
+  const step = 10 / Math.max(50, plane.speed)
+  for (let t = step; t < 30; t += step) {
+    out.copy(plane.position).addScaledVector(plane.velocity, t)
+    out.y -= bombOffset + (gravity * t * t) / 2
+    if (out.y <= mission.ground(out.x, -out.z)) {
+      let lo = t - step,
+        hi = t
+      for (let i = 0; i < 5; i++) {
+        const mid = (lo + hi) * 0.5
+        out.copy(plane.position).addScaledVector(plane.velocity, mid)
+        out.y -= bombOffset + (gravity * mid * mid) / 2
+        if (out.y <= mission.ground(out.x, -out.z)) hi = mid
+        else lo = mid
+      }
+      return true
+    }
+    if (out.distanceToSquared(plane.position) > 1300 ** 2) break
+  }
+  return false
+}
+
 export class Combat {
   nextId = 0
   rounds = []
   particles = []
   trails = new Set()
   impacts = null
+  lastBomb = null
   nextImpactSound = 0
   time = 0
   constructor(scene, rules) {
@@ -183,6 +214,56 @@ export class Combat {
     }
   }
 
+  drop(plane) {
+    const mesh = new Mesh(bombBody, casing)
+    const cap = new Mesh(spark, gold)
+    cap.scale.set(0.39, 0.39, 0.5)
+    cap.position.z = 1
+    mesh.add(cap)
+    for (const angle of [0, Math.PI / 2]) {
+      const tail = new Mesh(fin, casing)
+      tail.rotation.z = angle
+      tail.position.z = -0.95
+      mesh.add(tail)
+    }
+    mesh.position.copy(plane.position)
+    mesh.position.y -= bombOffset
+    this.scene.add(mesh)
+    this.lastBomb = {
+      id: this.nextId++,
+      kind: 'bomb',
+      hostile: false,
+      mesh,
+      position: mesh.position,
+      velocity: plane.velocity.clone(),
+      ttl: 30,
+      viewUntil: Infinity,
+    }
+    this.rounds.push(this.lastBomb)
+  }
+
+  fireGroundGun(origin, aim, ceiling) {
+    const gun = this.rules.airfieldGun
+    const mesh = new Mesh(tracer, red)
+    mesh.position.copy(origin)
+    mesh.scale.set(3.5, 3.5, 1.7)
+    mesh.lookAt(aim)
+    const core = new Mesh(spark, white)
+    core.scale.set(0.06, 0.06, 1.8)
+    mesh.add(core)
+    this.scene.add(mesh)
+    const velocity = aim.clone().sub(origin).setLength(gun.speed)
+    this.rounds.push({
+      id: this.nextId++,
+      kind: 'gun',
+      hostile: true,
+      mesh,
+      velocity,
+      ceiling,
+      ttl: gun.range / gun.speed,
+    })
+  }
+
   explode(plane, count = 23) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2,
@@ -211,11 +292,12 @@ export class Combat {
       const x = point.x,
         s = -point.z
       const height = floor(x, s)
+      const gun = !shot.hostile && mission.defenses?.at(point)
       const object = mission.world?.obstacle(point, 0.12)
-      if (!object && point.y > height) continue
-      const surface = object ? 'object' : height === 0 ? 'water' : 'land'
+      if (!gun && !object && point.y > height) continue
+      const surface = gun || object ? 'object' : height === 0 ? 'water' : 'land'
       surfaceNormal.set(0, 1, 0)
-      if (!object) {
+      if (!object && !gun) {
         point.y = height
         if (surface === 'land') {
           surfaceNormal
@@ -227,8 +309,11 @@ export class Combat {
         this.impacts = new Impacts()
         this.scene.add(this.impacts)
       }
-      const heavy = shot.kind !== 'gun'
+      const destroyed = !shot.hostile && mission.defenses?.strike(mission, point, shot.kind, gun)
+      const heavy = shot.kind !== 'gun' || destroyed
       this.impacts.burst(point, this.time, heavy, surface, surfaceNormal)
+      if (shot.kind === 'bomb' && !destroyed && !mission.combat.incoming)
+        mission.announce(surface === 'water' ? 'Bomb splash' : 'Bomb impact', 0.9)
       if (heavy || this.time >= this.nextImpactSound) {
         const distance = point.distanceTo(mission.player.position)
         mission.sound(
@@ -248,8 +333,14 @@ export class Combat {
       const shot = this.rounds[i]
       const point = shot.mesh.position
       shot.ttl -= dt
+      if (shot.kind === 'bomb') {
+        shot.velocity.y -= gravity * dt * 0.5
+        shot.mesh.quaternion.setFromUnitVectors(nose, dropVelocity.copy(shot.velocity).normalize())
+      }
       if (shot.target && shot.ttl > 0) this.guide(shot, dt, mission)
       const struckSurface = shot.ttl > 0 && this.moveShot(shot, dt, mission)
+      if (shot.kind === 'bomb') shot.velocity.y -= gravity * dt * 0.5
+      if (shot.ceiling !== undefined && point.y >= shot.ceiling) shot.ttl = 0
       if (shot.ttl > 0) {
         shot.trail?.emit(point, this.time)
         if (struckSurface) {
@@ -261,13 +352,18 @@ export class Combat {
       // Physics steps are at most 1/90 s. Even at closing speed a round
       // crosses less than the collision diameter in one step.
       if (shot.ttl > 0 && shot.hostile) {
-        if (point.distanceToSquared(mission.player.position) < this.rules.playerRadius ** 2) {
+        const player = mission.player.position
+        // The edge of the aircraft's hit sphere can extend below the gun ceiling.
+        if (
+          (shot.ceiling === undefined || player.y < shot.ceiling) &&
+          point.distanceToSquared(player) < this.rules.playerRadius ** 2
+        ) {
           mission.damage(
             shot.kind === 'hostile' ? this.rules.enemyMissileDamage : this.rules.enemyGunDamage
           )
           shot.ttl = 0
         }
-      } else if (shot.ttl > 0 && shot.kind !== 'interceptor') {
+      } else if (shot.ttl > 0 && shot.kind !== 'interceptor' && shot.kind !== 'bomb') {
         for (const enemy of mission.enemies) {
           if (point.distanceToSquared(enemy.position) < this.rules.enemyRadius ** 2) {
             mission.hit(enemy, shot.kind === 'missile' ? this.rules.missileDamage : this.rules.gunDamage)
@@ -277,11 +373,13 @@ export class Combat {
         }
       }
       if (shot.ttl <= 0) {
+        if (shot.kind === 'bomb') shot.viewUntil = this.time + 1.4
         if (!struckSurface && shot.kind !== 'gun') this.explode(shot, 8)
         shot.mesh.removeFromParent()
         this.rounds.splice(i, 1)
       }
     }
+    if (this.lastBomb && this.time >= this.lastBomb.viewUntil) this.lastBomb = null
     if (this.impacts) {
       this.impacts.material.uniforms.time.value = this.time
       if (this.time >= this.impacts.end) {
@@ -312,6 +410,7 @@ export class Combat {
     }
   }
   clear() {
+    this.lastBomb = null
     this.impacts?.dispose()
     this.impacts = null
     this.nextImpactSound = 0

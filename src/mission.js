@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import { Combat, lead } from './combat.js'
+import { AirfieldGuns } from './airfield-guns.js'
 import { Enemy } from './enemy.js'
 import { clearView } from './patrol.js'
 import { gearHeight, PlayerPlane } from './plane.js'
@@ -69,6 +70,7 @@ export class Mission {
   }
 
   clear() {
+    this.defenses?.clear()
     for (const e of this.enemies) e.dispose()
     this.enemies.length = 0
     this.combat.clear()
@@ -77,6 +79,7 @@ export class Mission {
   reset(modern = this.modern, testFlight = this.testFlight) {
     this.clear()
     this.testFlight = testFlight
+    this.defenses = !testFlight && this.world ? new AirfieldGuns(this) : null
     if (this.modern !== modern) {
       this.player?.dispose()
       this.modern = modern
@@ -96,7 +99,7 @@ export class Mission {
     this.message = ''
     this.noticeUntil = 0
     this.gunRounds = this.rules.gunCapacity
-    this.reload = { gun: 0, missile: 0, interceptor: 0 }
+    this.reload = { gun: 0, missile: 0, interceptor: 0, bomb: 0 }
     this.pending = {}
     const count = Math.min(this.waves.initialCount, this.definition.enemies.length, this.quota)
     for (let i = 0; i < count; i++) this.spawn(true)
@@ -135,6 +138,7 @@ export class Mission {
         .add(plane.position)
       const obstacle = this.world?.obstacle(contact, 0.85)
       if (obstacle) return obstacle
+      if (this.defenses?.at(contact)) return 'Airfield gun'
       if (contact.y <= this.ground(contact.x, -contact.z) + 0.6) return 'Terrain'
     }
     return null
@@ -367,8 +371,7 @@ export class Mission {
     if (['patrol', 'extend', 'evade', 'climb'].includes(enemy.command?.mode)) return
     // Keep new attacks out of the short final approach. Existing rounds
     // and missiles remain live and the pilot can still defend against them.
-    const approach = this.player.approach || (!this.landingGuide?.issue && this.landingGuide)
-    if (approach && Math.abs(this.player.position.z + approach.strip.s) < 700) return
+    if (this.onFinal) return
     const p = enemy.position
     const jet = this.definition.jet
     if (this.modern && this.time >= this.nextMissile && enemy.age > 2) {
@@ -407,15 +410,27 @@ export class Mission {
     this.nextAttack = this.time + Math.max(1.15, 2.9 - this.wave * 0.23)
   }
 
+  get onFinal() {
+    const approach = this.player.approach || (!this.landingGuide?.issue && this.landingGuide)
+    return !!approach && Math.abs(this.player.position.z + approach.strip.s) < 700
+  }
+
   weapons(input) {
     const jet = this.definition.jet
     for (const key in this.reload) {
       this.reload[key] = Math.max(0, this.reload[key] - step)
     }
     if (!this.reload.gun && !this.gunRounds) this.gunRounds = this.rules.gunCapacity
+    const drop = this.pending.bomb || input.bomb
+    this.pending.bomb = false
     if (this.player.grounded) {
       this.pending.fire = this.pending.gun = this.pending.intercept = false
       return
+    }
+    if (drop && !this.reload.bomb) {
+      this.combat.drop(this.player)
+      this.reload.bomb = this.rules.bombReload
+      this.sound('release')
     }
     const primary = input.fire || this.pending.fire
     const guns = this.modern ? input.gun || this.pending.gun : primary
@@ -448,6 +463,7 @@ export class Mission {
   }
 
   update(elapsed, input) {
+    this.pending.bomb ||= input.bomb
     this.pending.fire ||= input.fire
     this.pending.gun ||= input.gun
     this.pending.intercept ||= input.intercept
@@ -471,6 +487,7 @@ export class Mission {
         break
       }
       if (!this.testFlight) this.reinforcements()
+      this.defenses?.update(this)
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         const enemy = this.enemies[i]
         enemy.fly(step, this)

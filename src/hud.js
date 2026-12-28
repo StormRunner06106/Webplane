@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { bombAim } from './combat.js'
 export const elem = (id) => document.getElementById(id)
 const radarCanvas = elem('radar')
 const ctx = radarCanvas.getContext('2d')
@@ -202,6 +203,40 @@ function marker(i, enemy, camera, locked) {
     'rad)'
 }
 
+const bombPoint = new Vector3()
+function groundTargets(mission, camera, hidden) {
+  const aim = elem('bomb-aim')
+  const marker = elem('gun-site')
+  aim.hidden = marker.hidden = true
+  if (hidden) return
+  function place(el, position) {
+    projected.copy(position).project(camera)
+    if (
+      projected.z > 1 ||
+      projected.z < -1 ||
+      Math.abs(projected.x) > 0.97 ||
+      Math.abs(projected.y) > 0.95
+    )
+      return
+    el.hidden = false
+    el.style.left = 50 + 50 * projected.x + '%'
+    el.style.top = 50 - 50 * projected.y + '%'
+    return true
+  }
+  const ready = !mission.reload.bomb && bombAim(mission, bombPoint)
+  if (ready) place(aim, bombPoint)
+  if (!mission.defenses) return
+  let closest = 1000
+  for (const gun of mission.defenses.active) {
+    const distance = gun.position.distanceTo(mission.player.position)
+    if (!gun.health || distance >= closest || !place(marker, gun.position)) continue
+    closest = distance
+    const inRange = ready && bombPoint.distanceTo(gun.position) <= mission.rules.bombRadius
+    marker.classList.toggle('in-range', inRange)
+    marker.firstElementChild.textContent = inRange ? 'Drop bomb' : 'AA · ' + Math.round(distance) + ' m'
+  }
+}
+
 export function redraw(mission, camera, time) {
   const { player, enemies } = mission
   elem('hud').classList.toggle('inside', camera.inside)
@@ -263,6 +298,8 @@ export function redraw(mission, camera, time) {
   label('wave', mission.testFlight ? 'Test flight' : 'Wave ' + String(mission.wave).padStart(2, '0'))
   label('count', mission.kills + ' / ' + mission.quota)
   label('message', ground ? '' : mission.message)
+  weaponStatus(mission, 'bomb', 'bomb', 'touch-bomb')
+  groundTargets(mission, camera, launching || camera.side || player.approach || mission.onFinal)
   if (mission.modern) {
     weaponStatus(mission, 'missile', 'fire')
     weaponStatus(mission, 'gun', 'gun', 'touch-gun')

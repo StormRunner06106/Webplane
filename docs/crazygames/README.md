@@ -21,6 +21,7 @@ Every fighter starts at 100% health. Guns carry 100 paired shots between reloads
 - **W / S** increase or decrease speed up to 150 m/s. Slow down for tighter turns. When the speed turns orange, you lose altitude. Reaching zero in flight ends the run.
 - Press **C** or tap the camera icon to switch between cockpit and chase views. Hold **A / D** to look out over the left or right wing.
 - In Classic, **Space** fires the guns and **Shift** boosts speed.
+- With either aircraft, press **B** or tap **Bomb** to drop a bomb at the gold circle. Look for the **Drop bomb** cue over an enemy airfield gun. Destroying it earns 150 points. Fly at least 150 m above the runway to clear its fire. Bombs reload in four seconds.
 - In Modern, **Space** fires a missile, **Shift** fires the guns and **Ctrl** intercepts incoming missiles.
 - **P** pauses or resumes. **M** toggles sound.
 

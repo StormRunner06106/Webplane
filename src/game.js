@@ -8,6 +8,7 @@ import { makeVapor } from './effects.js'
 import { engine, report, toggleAudio, unlockAudio } from './audio.js'
 import { Mission } from './mission.js'
 import { FlightCamera } from './camera.js'
+import { BombView } from './bomb-view.js'
 import { Controls } from './controls.js'
 import { Pilot } from './pilot.js'
 import { makePlane } from './aircraft.js'
@@ -64,6 +65,7 @@ class Game {
   scene = new THREE.Scene()
   mode = 'select'
   aircraft = new THREE.Group()
+  bombView = new BombView(elem('bomb-feed'))
   time = 0
 
   constructor(definition, link) {
@@ -257,6 +259,7 @@ class Game {
     this.world.stream(-p.z, p.x, p.y)
     redraw(this.mission, this.camera, this.time)
     this.renderer.render(this.scene, this.camera)
+    this.bombView.render(this.renderer, this.scene, this.mission)
   }
 }
 
