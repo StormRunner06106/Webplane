@@ -3,13 +3,53 @@ import test from 'node:test'
 import { Raycaster, Scene, Vector3 } from 'three'
 import config from '../backend/world.json' with { type: 'json' }
 import { Valley } from '../src/world.js'
+import { Mission } from '../src/mission.js'
+import definition from '../backend/mission.json' with { type: 'json' }
+
+test('carrier and airfields have level, unobstructed runways', () => {
+  const world = new Valley(new Scene(), config)
+  for (const site of [config.carrier, ...config.airfields.locations]) {
+    world.stream(site.s, site.x, site.height)
+    for (let s = site.s - 155; s <= site.s + 155; s += 5) {
+      for (const dx of [-10, 0, 10]) {
+        assert.equal(world.floor(site.x + dx, s), site.height)
+        assert.ok(world.terrain(site.x + dx, s) < site.height)
+        assert.equal(world.obstacle(new Vector3(site.x + dx, site.height + 1, -s)), null)
+      }
+    }
+  }
+})
+
+test('a wing strike on scenery ends the flight even with damage protection', () => {
+  const world = new Valley(new Scene(), config)
+  world.stream(500, 0, 55)
+  const solids = [...world.sections.values()].flatMap(({ mesh }) => mesh.userData.solids)
+  for (const name of ['Smokestack', 'Parasol', 'Tree', 'Carrier tower']) {
+    const b = solids.find((item) => item.name === name)
+    assert.ok(b)
+    const m = new Mission(
+      new Scene(),
+      definition,
+      () => ({}),
+      world.floor,
+      () => {},
+      false,
+      world
+    )
+    m.player.position.set(b.x - 5.6, b.top - 0.2, b.z)
+    m.player.protection = 1
+    m.update(0.012, { turn: 0, roll: 0, pitch: 0, throttle: 0 })
+    assert.equal(m.player.health, 0)
+    assert.ok(m.crash)
+  }
+})
 
 test('the water stays level and adjacent valleys join at the crest', () => {
   const { terrain, river } = new Valley(new Scene(), config)
   assert.equal(terrain(0, 0), 0)
   for (let s = -1500; s < 1500; s += 13.75) {
     assert.equal(terrain(river(s), s), 0)
-    for (const crest of [-1800, -600, 600, 1800]) {
+    for (const crest of [-1.5, -0.5, 0.5, 1.5].map((i) => i * config.valleySpacing)) {
       const left = terrain(crest - 0.0001, s)
       const right = terrain(crest + 0.0001, s)
       assert.ok(Math.abs(left - right) < 0.001, `ridge split at ${crest}, ${s}`)
@@ -58,11 +98,11 @@ test('terrain matches the triangles under the plane through turns and reversals'
 
 test('valleys isolate mission seeds, elevations, rivers and scene settings', () => {
   const original = new Valley(new Scene(), config)
-  const start = original.terrain(173, 25)
+  const start = original.terrain(345, 25)
   const scaled = structuredClone(config)
   scaled.terrain.heightScale = 1.5
   const higher = new Valley(new Scene(), scaled)
-  assert.ok(Math.abs(higher.terrain(173, 25) - start * 1.5) < 1e-6)
+  assert.ok(Math.abs(higher.terrain(345, 25) - start * 1.5) < 1e-6)
 
   const custom = structuredClone(config)
   custom.seed++
@@ -73,12 +113,12 @@ test('valleys isolate mission seeds, elevations, rivers and scene settings', () 
   custom.colors.haze = '#fedcba'
   const scene = new Scene()
   const world = new Valley(scene, custom)
-  assert.notEqual(world.terrain(173, 25), start)
+  assert.notEqual(world.terrain(345, 25), start)
   assert.ok(Math.abs(world.river(70) - original.river(70) - 80) < 1e-6)
   assert.equal(world.terrain(world.river(70), 70), 0)
   assert.equal(scene.fog.density, 0.002)
   assert.equal(scene.fog.color.getHex(), 0xfedcba)
-  assert.equal(original.terrain(173, 25), start)
+  assert.equal(original.terrain(345, 25), start)
   world.stream(0, 0, 104)
   assert.ok(scene.children.filter((m) => m.isMesh && m.material.fog).every((m) => !m.children.length))
 })

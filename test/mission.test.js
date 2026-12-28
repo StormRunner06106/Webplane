@@ -55,10 +55,18 @@ test('a target behind the original spawn is hittable after turning around', () =
   for (let i = 0; i < 36; i++) mission.combat.advance(1 / 90, mission)
   assert.equal(enemy.health, 1)
 })
-test('hits advance waves and restore one life, terrain damages and recovers', () => {
+test('terrain ends a flight even during damage protection', () => {
   const { mission } = setup()
   mission.player.position.y = 1
+  mission.player.protection = 2
   mission.update(0.02, input)
+  assert.equal(mission.player.health, 0)
+  assert.equal(mission.crash, 'Terrain')
+})
+
+test('hits advance waves and restore one life', () => {
+  const { mission } = setup()
+  mission.damage()
   assert.equal(mission.player.health, 2)
   for (let i = 0; i < 5; i++) {
     const e = mission.enemies[0]

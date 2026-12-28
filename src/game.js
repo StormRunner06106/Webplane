@@ -96,7 +96,7 @@ class Game {
     )
     this.renderer.setSize(innerWidth, innerHeight, false)
     if (this.mode === 'select') {
-      const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.05, 4000)
+      const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.45, 4000)
       camera.position.set(0, 118, 0)
       camera.rotation.x = -0.15
       this.world.stream(0, 0, camera.position.y)
@@ -137,9 +137,10 @@ class Game {
         this.aircraft,
         this.definition,
         (id) => new Pilot(id),
-        this.world.terrain,
+        this.world.floor,
         report,
-        modern
+        modern,
+        this.world
       )
       this.camera = new FlightCamera(this.mission.player)
     } else {
@@ -171,7 +172,9 @@ class Game {
     this.link.track(this, true)
     elem('overlay').hidden = false
     elem('title').textContent = dead ? 'Flight over' : 'Flight paused'
-    elem('result').textContent = 'Wave ' + this.mission.wave + '   ·   ' + this.mission.score + ' points'
+    const cause = this.mission.crash ? this.mission.crash + ' impact · ' : ''
+    elem('result').textContent =
+      cause + 'Wave ' + this.mission.wave + '   ·   ' + this.mission.score + ' points'
     elem('resume').textContent = dead ? 'Fly again' : 'Resume flight'
     elem('restart').hidden = dead
     elem('resume').focus({ preventScroll: true })

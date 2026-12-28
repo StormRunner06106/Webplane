@@ -141,12 +141,4 @@ export class PlayerPlane extends Plane {
     }
     this.advance(dt, 0.052 + 0.045 * this.pitch, target, (rate * scale) / this.rateLimit)
   }
-
-  recover(ground) {
-    this.position.y = ground + 25
-    this.attitude.setFromAxisAngle(yAxis, -MathUtils.degToRad(this.heading))
-    this.attitude.multiply(rotation.setFromAxisAngle(xAxis, 0.18))
-    this.turn = this.pitch = this.bank = this.bankRate = this.roll = 0
-    this.sync(0.052)
-  }
 }

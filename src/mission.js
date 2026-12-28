@@ -5,6 +5,16 @@ import { PlayerPlane } from './plane.js'
 
 const delta = new Vector3()
 const predicted = new Vector3()
+const contact = new Vector3()
+const airframePoints = [
+  [0, 0, 0],
+  [-2.9, 0, 0],
+  [2.9, 0, 0],
+  [-5.6, 0, 0],
+  [5.6, 0, 0],
+  [0, 0, -3.6],
+  [0, 0, 4],
+]
 const step = 1 / 90
 
 export function jetMission(base) {
@@ -23,7 +33,8 @@ export function jetMission(base) {
 export class Mission {
   enemies = []
   aspect = 1
-  constructor(scene, definition, createPilot, ground, sound = () => {}, modern = false) {
+  constructor(scene, definition, createPilot, ground, sound = () => {}, modern = false, world = null) {
+    this.world = world
     this.base = definition
     this.waves = definition.waves
     this.rules = definition.combat
@@ -58,6 +69,7 @@ export class Mission {
     this.nextWave = this.nextSpawn = this.nextShot = this.serial = 0
     this.nextAttack = this.nextMissile = this.rules.enemyFireDelay
     this.shake = 0
+    this.crash = ''
     this.message = ''
     this.noticeUntil = 0
     this.gunRounds = this.rules.gunCapacity
@@ -82,14 +94,36 @@ export class Mission {
     this.noticeUntil = this.time + duration
   }
 
-  damage(ground) {
+  damage() {
     const player = this.player
     if (player.protection > 0 || player.health === 0) return
     player.health--
     player.protection = this.rules.protection
     this.shake = 0.42
     this.sound('boom')
-    this.announce(ground ? 'Terrain hit' : 'Taking fire', 0.92)
+    this.announce('Taking fire', 0.92)
+  }
+
+  collision(plane) {
+    if (plane.position.y > 340) return null
+    for (const [x, y, z] of airframePoints) {
+      contact
+        .set(x, y, plane.definition.modern && z < 0 ? -5.8 : z)
+        .applyQuaternion(plane.airframe)
+        .add(plane.position)
+      const obstacle = this.world?.obstacle(contact, 0.85)
+      if (obstacle) return obstacle
+      if (contact.y <= this.ground(contact.x, -contact.z) + 0.6) return 'Terrain'
+    }
+    return null
+  }
+
+  wreck(reason) {
+    this.crash = reason
+    this.player.health = 0
+    this.combat.explode(this.player)
+    this.sound('boom')
+    this.announce(reason + ' impact', 2)
   }
 
   hit(enemy, damage = 1) {
@@ -253,14 +287,19 @@ export class Mission {
       this.player.fly(step, input)
       const p = this.player.position
       const ground = this.ground(p.x, -p.z)
-      if (p.y < ground + this.definition.flight.clearance) {
-        this.damage(true)
-        if (!this.player.health) break
-        this.player.recover(ground)
+      const crash = this.collision(this.player)
+      if (crash || p.y <= ground + 1.6) {
+        this.wreck(crash || 'Terrain')
+        break
       }
       this.reinforcements()
-      for (const enemy of this.enemies) {
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const enemy = this.enemies[i]
         enemy.fly(step, this)
+        if (this.world && this.collision(enemy)) {
+          this.hit(enemy, enemy.health)
+          continue
+        }
         this.attack(enemy)
       }
       this.weapons(input)

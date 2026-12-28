@@ -1,6 +1,18 @@
 {
   "seed": 0,
-  "valleySpacing": 1200,
+  "valleySpacing": 2000,
+  "bay": { "halfWidth": 255, "extent": 320, "transition": 490 },
+  "carrier": { "x": 0, "s": 112, "height": 14, "width": 64, "length": 340 },
+  "airfields": {
+    "interval": 3840,
+    "length": 410,
+    "width": 44,
+    "locations": [
+      { "x": 0, "s": 1360, "height": 17 },
+      { "x": -240, "s": 1840, "height": 31 },
+      { "x": 220, "s": 2320, "height": 29 }
+    ]
+  },
   "river": {
     "seed": 431,
     "offsetX": -4,
@@ -18,7 +30,7 @@
   "terrain": {
     "seed": 9817,
     "heightScale": 1,
-    "crestStart": 320,
+    "crestStart": 540,
     "crestHeight": 183,
     "crestVariation": [53, 26],
     "grassBands": [6, 15, 29, 46],
@@ -33,7 +45,7 @@
   },
   "sky": {
     "seed": 732,
-    "fogDensity": 0.00154,
+    "fogDensity": 0.00118,
     "sunDirection": [-0.82, 1, -0.46],
     "sunIntensity": 2.37,
     "ambientIntensity": 1.91,

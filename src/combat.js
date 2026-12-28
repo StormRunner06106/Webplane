@@ -186,13 +186,13 @@ export class Combat {
       if (shot.target && shot.ttl > 0) this.guide(shot, dt, mission)
       if (shot.ttl > 0) {
         point.addScaledVector(shot.velocity, dt)
-        if (point.y <= mission.ground(point.x, -point.z)) shot.ttl = 0
+        if (point.y <= mission.ground(point.x, -point.z) || mission.world?.obstacle(point)) shot.ttl = 0
       }
       // Physics steps are at most 1/90 s. Even at closing speed a round
       // crosses less than the collision diameter in one step.
       if (shot.ttl > 0 && shot.hostile) {
         if (point.distanceToSquared(mission.player.position) < this.rules.playerRadius ** 2) {
-          mission.damage(false)
+          mission.damage()
           shot.ttl = 0
         }
       } else if (shot.ttl > 0 && shot.kind !== 'interceptor') {

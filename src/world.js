@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { bay, clearing, flatten, landmarks, nearestField, onStrip, stripAt } from './sites.js'
 
 const { sin, cos, max, abs, min, PI } = Math
 const span = 160
@@ -17,7 +18,7 @@ function surfaceMaterial() {
       '#include <fog_fragment>',
       `#include <fog_fragment>
      #ifdef USE_FOG
-     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(815., 1020., vFogDepth));
+     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(1040., 1280., vFogDepth));
      #endif`
     )
   }
@@ -90,14 +91,27 @@ class Terrain {
     for (const bend of river.bends) center += bend.amplitude * sin((s - bend.origin) * bend.frequency)
     return center
   }
-  width(s) {
+  width(s, valley) {
     const river = this.config.river
     let width = river.halfWidth
     for (const wave of river.widthWaves) width += wave.amplitude * sin(s * wave.frequency + wave.phase)
-    return width
+    return THREE.MathUtils.lerp(
+      width,
+      min(this.config.bay.halfWidth, this.config.valleySpacing * 0.24),
+      bay(this.config, s, valley)
+    )
   }
   channel(s, valley) {
-    return valley * this.config.valleySpacing + this.river(s + valley * this.config.river.neighborOffset)
+    const { valleySpacing, river, airfields } = this.config
+    const offset = this.river(s + valley * river.neighborOffset)
+    const bend =
+      THREE.MathUtils.euclideanModulo(
+        s - airfields.locations[0].s + airfields.interval / 2,
+        airfields.interval
+      ) -
+      airfields.interval / 2
+    const detour = 1 - THREE.MathUtils.smoothstep(abs(bend), 255, 490)
+    return valley * valleySpacing + THREE.MathUtils.lerp(offset, 170, detour)
   }
   relief(x, s, d, center) {
     const { terrain, valleySpacing } = this.config
@@ -131,8 +145,9 @@ class Terrain {
     const { seed, terrain, valleySpacing } = this.config
     const local = random(seed + terrain.seed + row * 11 + side + valley * 311)
     const s = row * rowHeight
+    const site = clearing(this, valley, Math.floor(s / span) * span, span)
     const center = valley * valleySpacing
-    const beach = this.channel(s, valley) + side * this.width(s)
+    const beach = this.channel(s, valley) + side * this.width(s, valley)
     const crest = center + side * valleySpacing * 0.5
     const distance = abs(crest - beach)
     const jitter = min(20, ((distance - banks.at(-1)) * 0.8) / slopeSteps)
@@ -149,7 +164,12 @@ class Terrain {
           : d <= 2.3
             ? 0.57 + local() * 0.25
             : this.relief(x, s, dist, center) + (local() - 0.5) * min(dist * 0.092, 13)
-      return point(x, y * terrain.heightScale, s)
+      let height = flatten(this.config, x, s, y * terrain.heightScale)
+      if (site && d > 2.3) {
+        const gap = max(abs(site.x - x) - site.width / 2, abs(site.s - s) - site.length / 2)
+        height = THREE.MathUtils.lerp(site.height - 0.28, height, THREE.MathUtils.smoothstep(gap, 6, 32))
+      }
+      return point(x, height, s)
     })
     vertices.push(point(crest, this.relief(crest, s, distance, center) * terrain.heightScale, s))
     return vertices
@@ -257,6 +277,8 @@ function makeBank(world, index, valley, detailed) {
     forest = new Facets()
   const rng = random(index + seed + trees.seed + valley * 1387)
   const start = span * index
+  const solids = []
+  const site = landmarks(world, batch, valley, start, span, solids)
   for (const side of [-1, 1]) {
     let prev = surface.bankRow(index * rows, valley, side)
     for (let i = 1; i <= rows; i++) {
@@ -293,6 +315,18 @@ function makeBank(world, index, valley, detailed) {
             .addScaledVector(b, f)
             .addScaledVector(c, g)
           const h = short + rng() * (tall - short)
+          const field = nearestField(world.config, pos.x, -pos.z)
+          if (onStrip(field, pos.x, -pos.z, -60) || (site && onStrip(site, pos.x, -pos.z))) continue
+          if (detailed)
+            solids.push({
+              name: 'Tree',
+              x: pos.x,
+              z: pos.z,
+              bottom: pos.y,
+              top: pos.y + h,
+              rx: h * 0.13,
+              rz: h * 0.13,
+            })
           pine(detailed ? forest : null, pos, n, h, rng, colors)
           if (!detailed) {
             // Alternate card orientations so a side view still has a treeline.
@@ -304,7 +338,20 @@ function makeBank(world, index, valley, detailed) {
             forest.tri(edge, other, pos.clone().addScaledVector(up, h), colors.distantPines)
           }
         }
-        if (j < 6 && rng() < 0.175) boulder(detailed ? batch : null, p, 0.75 + rng() * 2.5, rng, colors)
+        if (j < 6 && rng() < 0.175 && !(site && onStrip(site, p.x, -p.z, -3))) {
+          const h = 0.75 + rng() * 2.5
+          if (detailed)
+            solids.push({
+              name: 'Boulder',
+              x: p.x,
+              z: p.z,
+              bottom: p.y,
+              top: p.y + h * 0.75,
+              rx: h * 0.8,
+              rz: h * 0.8,
+            })
+          boulder(detailed ? batch : null, p, h, rng, colors)
+        }
       }
       for (let j = 0; j < columns; j++) {
         const a = prev[j],
@@ -329,7 +376,7 @@ function makeBank(world, index, valley, detailed) {
     const r = random(index * rows + i + seed + river.seed)
     const s = start + i * rowHeight
     const center = surface.channel(s, valley)
-    const width = surface.width(s)
+    const width = surface.width(s, valley)
     return bands.map((u) => point(center + width * (u + (0.5 - r()) * (1 - abs(u)) * 0.35), 0, s))
   }
   let prev = water(0)
@@ -343,7 +390,7 @@ function makeBank(world, index, valley, detailed) {
   }
   for (let k = 0; k < (detailed ? 146 : 0); k++) {
     const s = start + rng() * span,
-      x = surface.channel(s, valley) + (rng() - 0.5) * surface.width(s) * 1.83
+      x = surface.channel(s, valley) + (rng() - 0.5) * surface.width(s, valley) * 1.83
     const len = rng() * 2.1 + 0.28
     batch.tri(
       point(x - len, 0.048, s),
@@ -351,10 +398,11 @@ function makeBank(world, index, valley, detailed) {
       point(x + 0.2, 0.048, s + 0.21 + rng() * 0.22),
       colors.ripples[rng() < 0.72 ? 0 : 1]
     )
-    if (k < 5 && abs(x - surface.channel(s, valley)) > surface.width(s) * 0.7)
+    if (k < 5 && abs(x - surface.channel(s, valley)) > surface.width(s, valley) * 0.7)
       boulder(batch, point(x, 0, s), 1.35 + rng(), rng, colors)
   }
   const chunk = batch.mesh(paint)
+  chunk.userData.solids = solids
   if (forest.xyz.length) chunk.add(forest.mesh(paint))
   return chunk
 }
@@ -540,7 +588,23 @@ export class Valley {
   }
 
   terrain = (x, s) => this.surface.heightAt(x, s)
-  river = (s) => this.surface.river(s)
+  river = (s) => this.surface.channel(s, 0)
+  floor = (x, s) => stripAt(this.config, x, s)?.height ?? this.terrain(x, s)
+
+  obstacle(point, radius = 0) {
+    if (point.y > 90 + radius) return null
+    const lane = Math.round(point.x / this.config.valleySpacing)
+    const section = Math.floor(-point.z / span)
+    for (let j = section - 1; j <= section + 1; j++) {
+      const chunk = this.sections.get(lane + '/' + j)
+      if (!chunk) continue
+      for (const b of chunk.mesh.userData.solids) {
+        if (point.y > b.top + radius || point.y < b.bottom - radius) continue
+        if (abs(point.x - b.x) <= b.rx + radius && abs(point.z - b.z) <= b.rz + radius) return b.name
+      }
+    }
+    return null
+  }
 
   discard(mesh) {
     this.scene.remove(mesh)
@@ -552,7 +616,7 @@ export class Valley {
     this.peaks.position.set(x, max(0, y - this.config.sky.horizonHeight), -s)
     // Manage a disk of sections around the pilot. No camera direction is
     // privileged, so a tight turn never exposes a missing strip behind us.
-    const radius = 1100
+    const radius = 1450
     this.active.clear()
     const spacing = this.config.valleySpacing
     const first = Math.round((x - radius) / spacing)
@@ -567,7 +631,7 @@ export class Valley {
         this.active.add(key)
         const cached = this.sections.get(key)
         const distance = Math.hypot(
-          max(0, offset - 270),
+          max(0, offset - 420),
           max(0, abs(s - (j + 0.5) * span) - span / 2),
           max(0, y - 75)
         )

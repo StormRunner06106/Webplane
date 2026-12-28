@@ -39,7 +39,7 @@ function cockpit() {
 
 export class FlightCamera extends THREE.PerspectiveCamera {
   constructor(plane) {
-    super(plane.definition.camera.chaseFov, 1, 0.05, 4000)
+    super(plane.definition.camera.chaseFov, 1, 0.45, 4000)
     this.rails = cockpit()
     this.attachPlane(plane)
   }
@@ -52,6 +52,7 @@ export class FlightCamera extends THREE.PerspectiveCamera {
     plane.mesh.add(this.rails)
     this.rails.visible = false
     this.side = 0
+    this.near = 0.45
     this.fov = this.config.chaseFov
     this.resize(this.aspect)
   }
@@ -67,6 +68,7 @@ export class FlightCamera extends THREE.PerspectiveCamera {
     const plane = this.plane
     if (this.side !== side) {
       this.side = side
+      this.near = side ? 0.05 : 0.45
       this.fov = side ? this.config.cockpitFov : this.config.chaseFov
       this.updateProjectionMatrix()
       this.glass.visible = !side
