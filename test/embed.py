@@ -50,6 +50,12 @@ def check(browser, touch):
             expect(game.locator('#view')).to_have_css('height', '358px')
             game.locator('#pause').tap()
             game.locator('#restart').tap()
+            page.set_viewport_size({'width': 1080, 'height': 1652})
+            expect(game.locator('#view')).to_have_css('height', '1620px')
+            for upper, lower in [('.mission', '#lives'), ('#pause', '#radar')]:
+                panel = game.locator(upper).bounding_box()
+                gauge = game.locator(lower).bounding_box()
+                assert gauge['y'] >= panel['y'] + panel['height'] + 6, f'{lower} crowds {upper}'
         else:
             game.locator('#view').click()
             page.keyboard.down('Space')

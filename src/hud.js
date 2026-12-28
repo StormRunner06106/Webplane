@@ -1,6 +1,12 @@
 import { Vector3 } from 'three'
 export const elem = (id) => document.getElementById(id)
-const ctx = elem('radar').getContext('2d')
+const radarCanvas = elem('radar')
+const ctx = radarCanvas.getContext('2d')
+let northFont = '700 26px Barlow'
+new ResizeObserver(([entry]) => {
+  const width = entry.contentRect.width
+  if (width > 0) northFont = `700 ${Math.max(26, Math.ceil((11 * radarCanvas.width) / width))}px Barlow`
+}).observe(radarCanvas)
 const compass = elem('strip').getContext('2d')
 const full = 2 * Math.PI
 const projected = new Vector3()
@@ -77,7 +83,7 @@ function radar(enemies, player, t) {
   ctx.fillRect(0, -1, 156, 2)
   ctx.restore()
   ctx.fillStyle = '#fff'
-  ctx.font = '700 26px Barlow'
+  ctx.font = northFont
   ctx.textAlign = 'center'
   const azimuth = (player.heading * Math.PI) / 180
   const c = Math.cos(azimuth),
