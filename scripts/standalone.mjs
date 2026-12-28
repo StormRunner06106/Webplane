@@ -21,5 +21,7 @@ const licenses = await Promise.all(
   )
 )
 html = html.replace('</head>', '<!-- Third-party licenses\n' + licenses.join('\n') + '\n-->\n</head>')
+// Normalize multiline shader sources and notices for reproducible Git diffs.
+html = html.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '')
 await writeFile(output, html)
 await writeFile('index.html', html)
