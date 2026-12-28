@@ -2,7 +2,7 @@
 
 Each opponent runs a Rust pilot in a dedicated browser Web Worker. Vite embeds the worker and the compiled WebAssembly module into the offline game. Browsers that block workers use the same decision logic on the game thread. No server, API key, or model download is required.
 
-The pilot reads position, velocity, threat, and terrain data up to 12 times per second. It chooses a heading, speed, and when to fire. Aircraft physics and combat still run in the game. One pilot can break away from incoming fire while another continues its pursuit.
+The pilot reads position, velocity, threat and terrain data up to 12 times per second. The browser checks each pilot's field of view and tests for intervening terrain. Until a pilot spots the player, the worker receives a patrol waypoint. Once contact is lost, it receives search points based on the last sighting. The Rust pilot chooses a heading and speed, takes firing passes and breaks away to make room before returning. The browser simulates aircraft motion and combat.
 
 ## Rebuilding the pilot
 

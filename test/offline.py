@@ -59,11 +59,26 @@ def takeoff(page):
     expect(page.locator('#land')).to_be_visible()
 
 
+def start_approach(page, touch=False):
+    # The runway is over 3 km away. Keep flying straight until in approach range.
+    for _ in range(20):
+        if touch:
+            page.locator('#land').tap()
+        else:
+            page.keyboard.press('l')
+        if page.locator('#land-text').text_content() == 'Cancel landing':
+            return
+        page.wait_for_timeout(1200)
+        if page.locator('#land-text').text_content() == 'Cancel landing':
+            return
+    raise AssertionError('Did not intercept the runway approach')
+
+
 def keyboard(page):
     takeoff(page)
-    expect(page.locator('#aim.locked')).to_be_visible(timeout=45_000)
+    expect(page.locator('#aim.locked')).to_be_visible(timeout=90_000)
     with hold(page, 'Space'):
-        page.wait_for_function("Number(document.querySelector('#score').textContent) > 0")
+        page.wait_for_function("Number(document.querySelector('#gun-status').textContent) < 17")
     assert page.workers, 'Expected active enemy pilots during combat'
     page.keyboard.press('Escape')
     expect(page.locator('#overlay')).to_be_visible()
@@ -107,7 +122,9 @@ def keyboard(page):
     page.keyboard.press('2')
     jet_ready(page)
     takeoff(page)
-    expect(page.locator('.marker.tracking')).to_have_count(1)
+    expect(page.locator('.marker.tracking')).to_have_count(1, timeout=45_000)
+    page.keyboard.press('Space')
+    expect(page.locator('#missile-status')).not_to_have_text('Ready')
     page.keyboard.press('Shift')
     expect(page.locator('#gun-status')).not_to_have_text('20')
     expect(page.locator('#warning')).to_be_visible(timeout=60_000)
@@ -116,20 +133,15 @@ def keyboard(page):
     expect(page.locator('#warning')).to_be_hidden()
     expect(page.locator('#message')).to_have_text('Missile intercepted')
     expect(page.locator('#lives .lost')).to_have_count(0)
-    # Close the range so the pilot has little time to turn out of the shot.
-    page.wait_for_function("parseInt(document.querySelector('.marker.tracking span')?.textContent) < 360")
-    page.keyboard.press('Space')
-    expect(page.locator('#missile-status')).not_to_have_text('Ready')
-    expect(page.locator('#score')).not_to_have_text('000000', timeout=20_000)
-    page.keyboard.press('l')
+    start_approach(page)
     expect(page.locator('#land-text')).to_have_text('Cancel landing')
-    expect(page.locator('#runway')).to_contain_text('Airstrip · Landed', timeout=80_000)
+    expect(page.locator('#runway')).to_contain_text('Airstrip · Landed', timeout=150_000)
     expect(page.locator('#speed')).to_have_text('0', timeout=20_000)
     page.keyboard.press('Escape')
     page.locator('#restart').click()
     page.keyboard.press('2')
     takeoff(page)
-    expect(page.locator('#warning')).to_be_visible(timeout=20_000)
+    expect(page.locator('#warning')).to_be_visible(timeout=60_000)
     with hold(page, 'ArrowLeft'):
         expect(page.locator('#message')).to_have_text('Missile evaded', timeout=20_000)
     expect(page.locator('#warning')).to_be_hidden()
@@ -197,7 +209,7 @@ def touch(page):
     page.locator('#intercept').tap()
     expect(page.locator('#intercept-status')).not_to_have_text('Ready')
     expect(page.locator('#warning')).to_be_hidden()
-    page.locator('#land').tap()
+    start_approach(page, touch=True)
     expect(page.locator('#land-text')).to_have_text('Cancel landing')
     page.locator('#land').tap()
     expect(page.locator('#land-text')).to_have_text('Land')

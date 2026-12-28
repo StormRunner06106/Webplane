@@ -4,13 +4,13 @@
   "bay": { "halfWidth": 255, "extent": 320, "transition": 490 },
   "carrier": { "x": 0, "s": 112, "height": 14, "width": 64, "length": 340 },
   "airfields": {
-    "interval": 3840,
+    "interval": 8800,
     "length": 410,
     "width": 44,
     "locations": [
-      { "x": 0, "s": 1360, "height": 17 },
-      { "x": -240, "s": 1840, "height": 31 },
-      { "x": 220, "s": 2320, "height": 29 }
+      { "x": 0, "s": 3360, "height": 17 },
+      { "x": -320, "s": 4190, "height": 35 },
+      { "x": 270, "s": 5010, "height": 34 }
     ]
   },
   "river": {

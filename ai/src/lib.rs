@@ -3,7 +3,7 @@
 
 use std::ops::{Add, Mul, Sub};
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 struct Vector(f32, f32, f32);
 
 impl Vector {
@@ -62,6 +62,9 @@ struct Observation {
     target_velocity: Vector,
     threat: bool,
     floor: f32,
+    searching: bool,
+    modern: bool,
+    fired: bool,
 }
 
 // Keep these discriminants in sync with the names in pilot-worker.js.
@@ -74,6 +77,8 @@ enum Mode {
     Evade,
     Regroup,
     Climb,
+    Patrol,
+    Extend,
 }
 
 struct Command {
@@ -87,6 +92,8 @@ struct Command {
 struct Pilot {
     evade_until: f32,
     break_direction: f32,
+    extend_until: f32,
+    outbound: Vector,
 }
 
 impl Pilot {
@@ -97,7 +104,7 @@ impl Pilot {
         let range = delta.length();
         let target_speed = o.target_velocity.length();
         // Match a fast target on a long tail chase, with a small closing margin.
-        let top_speed = (target_speed + 21.0).clamp(108.0, 148.0);
+        let top_speed = (target_speed + 21.0).clamp(if o.modern { 125.0 } else { 108.0 }, 148.0);
         let clearance = o.position.1 - o.floor;
         let command = |direction: Vector, speed: f32, mode: Mode| Command {
             direction: direction.unit_or(forward),
@@ -107,15 +114,39 @@ impl Pilot {
         };
 
         // Predict descent and pull out early, even when on an attack run.
-        if clearance < 23.0 || clearance + o.velocity.1 * 0.6 < 16.0 {
+        if clearance < 31.0 || clearance + o.velocity.1 * 0.6 < 24.0 {
             let level = Vector(forward.0, 0.0, forward.2);
             return command(level + UP * 1.3, 72.0, Mode::Climb);
         }
 
-        // Commit to a break long enough to dodge a burst. A sustained threat
-        // cannot force an endless turn, and close passes trigger separation.
+        // Finish a pass before looking back. The outbound direction stays
+        // fixed as the aircraft banks, even when sight of the target is lost.
+        if o.age < self.extend_until {
+            return command(self.outbound, top_speed, Mode::Extend);
+        }
+        if o.searching {
+            let cruise = if o.modern { 104.0 } else { 72.0 };
+            return command(delta, cruise + 5.0 * (o.slot % 3) as f32, Mode::Patrol);
+        }
+
+        let closing = (o.velocity - o.target_velocity).dot(delta.unit_or(forward));
+        let spacing = if o.modern { 235.0 } else { 100.0 };
+        let buffer = spacing + closing.max(0.0) * if o.modern { 1.65 } else { 1.4 };
+        if o.fired && range >= buffer {
+            self.extend_until = o.age + if o.modern { 2.8 } else { 4.2 };
+            self.outbound = forward + forward.right() * side + UP * 0.25;
+            return command(self.outbound, top_speed, Mode::Extend);
+        }
+        if range < buffer && o.age > 3.0 {
+            self.extend_until =
+                o.age + if o.modern { 5.0 } else { 3.2 } + (o.slot % 3) as f32 * 0.6;
+            self.outbound = forward * 0.4 + forward.right() * side + UP * 0.32;
+            return command(self.outbound, top_speed, Mode::Extend);
+        }
+
+        // Commit to a break long enough to dodge a burst.
         let threatened = o.threat && o.age > 1.5 && o.age > self.evade_until + 1.45;
-        if o.age >= self.evade_until && (threatened || range < 34.0) {
+        if o.age >= self.evade_until && threatened {
             self.evade_until = o.age + 1.15;
             self.break_direction = if self.break_direction == 0.0 {
                 side
@@ -134,8 +165,16 @@ impl Pilot {
 
         let difficulty = o.wave.saturating_sub(1).min(5) as f32;
         let heading = o.target_velocity.unit_or(forward);
+        let station = if o.modern { 510.0 } else { 165.0 };
         if range > 315.0 {
-            return command(delta + o.target_velocity * 1.7, top_speed, Mode::Regroup);
+            // On a tail chase, ease off before catching the target. Sweep
+            // different sides and heights instead of aiming all noses at it.
+            let lead = delta + o.target_velocity * 1.4;
+            let flank = if o.slot == 0 { 0.0 } else { side };
+            let width = if o.modern { 290.0 } else { 115.0 };
+            let arc = lead.unit_or(forward).right() * (flank * width) + UP * (flank.abs() * 72.0);
+            let speed = (target_speed + (range - station) * 0.18).min(top_speed);
+            return command(lead + arc, speed, Mode::Regroup);
         }
 
         // A staggered crossing gives the player a short first shot. Steer to
@@ -163,8 +202,7 @@ impl Pilot {
         } else {
             UP * 0.0
         };
-        let firing_distance = ((155.0 - target_speed) * 2.0).clamp(48.0, 98.0);
-        let speed = target_speed + (range - firing_distance) * 0.24 + difficulty * 1.5;
+        let speed = target_speed + (range - station) * 0.24 + difficulty * 1.5;
         let in_sights = facing > 0.94 && range < 215.0 && o.age > 2.0;
         command(
             aim + turn,
@@ -211,6 +249,9 @@ mod wasm {
         tvz: f32,
         threat: u32,
         floor: f32,
+        searching: u32,
+        modern: u32,
+        fired: u32,
     ) {
         let observation = Observation {
             age,
@@ -222,6 +263,9 @@ mod wasm {
             target_velocity: Vector(tvx, tvy, tvz),
             threat: threat != 0,
             floor,
+            searching: searching != 0,
+            modern: modern != 0,
+            fired: fired != 0,
         };
         let output = PILOT.with(|pilot| pilot.borrow_mut().decide(observation));
         let Vector(dx, dy, dz) = output.direction;
@@ -254,7 +298,29 @@ mod tests {
             target_velocity: Vector(0.0, 0.0, -68.0),
             floor: 0.0,
             threat: false,
+            searching: false,
+            modern: false,
+            fired: false,
         }
+    }
+
+    #[test]
+    fn patrols_without_a_contact_and_extends_after_firing() {
+        let mut pilot = Pilot::default();
+        let mut o = tail_chase();
+        o.modern = true;
+        o.searching = true;
+        assert_eq!(pilot.decide(o).mode, Mode::Patrol);
+        let mut o = tail_chase();
+        o.modern = true;
+        o.position.2 = 1000.0;
+        o.fired = true;
+        let pass = pilot.decide(o);
+        assert_eq!(pass.mode, Mode::Extend);
+        assert!(!pass.fire && pass.direction.0.abs() > 0.5);
+        let mut o = tail_chase();
+        o.age += 1.8;
+        assert_eq!(pilot.decide(o).mode, Mode::Extend);
     }
 
     #[test]

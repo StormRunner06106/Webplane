@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import { Combat, lead } from './combat.js'
 import { Enemy } from './enemy.js'
+import { clearView } from './patrol.js'
 import { gearHeight, PlayerPlane } from './plane.js'
 import { nearestField, onStrip, stripAt } from './sites.js'
 
@@ -287,7 +288,8 @@ export class Mission {
   }
 
   attack(enemy) {
-    if (enemy.grounded || enemy.climbing || this.player.grounded) return
+    if (enemy.grounded || enemy.climbing || this.player.grounded || !enemy.patrol.contact) return
+    if (['patrol', 'extend', 'evade', 'climb'].includes(enemy.command?.mode)) return
     // Keep new attacks out of the short final approach. Existing rounds
     // and missiles remain live and the pilot can still defend against them.
     const approach = this.player.approach
@@ -304,7 +306,8 @@ export class Mission {
         range < reach &&
         travel > 1.25 &&
         travel < jet.missileLife &&
-        bearing.angleTo(enemy.forward) < jet.lockAngle
+        bearing.angleTo(enemy.forward) < jet.lockAngle &&
+        clearView(p, this.player.position, this.ground)
       ) {
         this.combat.launch(enemy, this.player, 'hostile')
         this.nextMissile = this.time + jet.hostileReload
@@ -323,6 +326,7 @@ export class Mission {
     if (p.distanceToSquared(this.player.position) > this.rules.attackRange ** 2) return
     const direction = lead(p, this.player, this.rules.enemyProjectileSpeed, delta).sub(p).normalize()
     if (direction.dot(enemy.forward) < 0.93) return
+    if (!clearView(p, this.player.position, this.ground)) return
     this.combat.fire(enemy, this.player, true)
     enemy.lastAttack = this.time
     this.nextAttack = this.time + Math.max(1.15, 2.9 - this.wave * 0.23)

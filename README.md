@@ -18,7 +18,7 @@ For tracking, install Rust and Cargo or place a [compiled server](backend/README
 
 ## Controls
 
-Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You start parked on Carrier 03. Enemies take off in sequence from airstrips in the surrounding valleys. **Restart** and **Fly again** return to aircraft selection.
+Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You start parked on Carrier 03. Enemies take off from airstrips over 3 km away. Each pilot searches a different route, needs time to spot you and breaks away after a pass. A ridge can hide you while the enemy searches near your last sighting. **Restart** and **Fly again** return to aircraft selection.
 
 **Take off** by holding **W + ↓** together. On a touchscreen, hold **Boost** and pull the stick down. The plane lifts off at 130 km/h in Classic or 194 km/h in Modern. Release the controls when the climb begins. Rolling off the end of the deck without lifting off ends the flight.
 
@@ -44,7 +44,7 @@ A hard landing or a collision with water, terrain, trees, the carrier tower or o
 
 **Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 20 paired shots per magazine and a 2.4-second automatic reload.
 
-**Modern** has jets, a 1,400-meter radar and guided missiles. The yellow box marks the enemy predicted to be closest to your aim at interception. Space needs a lock. The missile updates its aim as aircraft move and can switch to a better target if it still has room to turn. Each launch takes 2.6 seconds to recharge.
+**Modern** has jets, a 2,300-meter radar and guided missiles. The yellow box marks the enemy predicted to be closest to your aim at interception. Space needs a lock within 1,750 meters. The missile updates its aim as aircraft move and can switch to a better target if it still has room to turn. Each launch takes 2.6 seconds to recharge.
 
 Both sides fire 170 m/s missiles, just above the jet's 155 m/s maximum boost speed. White exhaust trails show the path they have flown. A missile can follow a turn if it stays lined up. A sharp change across its path can make it overshoot, but a last-second turn may still leave you in its path. When the red border warns you of an incoming missile, use terrain for cover or press Ctrl to draw it away with a guided interceptor. The interceptor recharges in five seconds and fires only when a threat is present.
 

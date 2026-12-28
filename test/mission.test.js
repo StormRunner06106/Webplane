@@ -86,6 +86,7 @@ test('an enemy can lead and hit the player from behind', () => {
   e.position.copy(mission.player.position)
   e.position.z += 80
   e.command = { fire: true }
+  e.patrol.contact = true
   mission.nextAttack = 0
   mission.attack(e)
   assert.equal(mission.combat.rounds.length, 1)
@@ -144,7 +145,7 @@ test('jet missiles track a lock and recharge independently of guns and defense',
   m.update(1, { ...input, fire: true })
   assert.equal(target.health, 0)
   assert.ok(m.score > 0)
-  assert.ok(!m.combat.rounds.some((r) => r.kind === 'missile'))
+  assert.ok(!m.combat.rounds.some((r) => r.kind === 'missile' && r.target === target))
   m.update(1.4, { ...input, fire: true })
   assert.ok(m.reload.missile > 2)
   m.reset(false)
@@ -160,6 +161,7 @@ function incoming() {
   e.position.copy(m.player.position)
   e.position.z += 200
   e.age = 4
+  e.patrol.contact = true
   m.time = 6
   m.attack(e)
   assert.ok(m.combat.incoming)
@@ -289,6 +291,48 @@ test('exhaust stays on the flown path, fades after impact and is released on res
   const fresh = m.combat.rounds.at(-1).trail
   m.reset()
   assert.ok(!fresh.parent && !m.combat.trails.size)
+})
+
+test('pilots scan independently, investigate the last sighting and cannot fire through a ridge', () => {
+  const { mission: m } = setup()
+  m.reset(true)
+  const [enemy, other] = m.enemies
+  enemy.position.set(0, 104, 1400)
+  enemy.age = 12
+  let observation
+  enemy.pilot.decide = (value) => {
+    observation = value
+    return { direction: [0, 0, -1], speed: 98, mode: 'regroup' }
+  }
+  const scan = () => {
+    m.time += 0.2
+    enemy.fly(1 / 90, m)
+  }
+  m.time = 10
+  scan()
+  assert.ok(observation.searching)
+  assert.notDeepEqual(observation.target, m.player.position.toArray())
+  assert.deepEqual(observation.targetVelocity, [0, 0, 0])
+  m.attack(enemy)
+  assert.ok(!m.combat.incoming)
+  for (let i = 0; i < 9; i++) scan()
+  assert.ok(enemy.patrol.contact && !other.patrol.contact)
+  assert.deepEqual(observation.target, m.player.position.toArray())
+  m.ground = (x, s) => s < -600 && s > -750 ? 250 : 0
+  m.attack(enemy)
+  assert.ok(!m.combat.incoming)
+  scan()
+  assert.ok(observation.searching)
+  const search = observation.target
+  m.player.position.x += 520
+  scan()
+  assert.deepEqual(observation.target, search)
+  assert.deepEqual(observation.targetVelocity, [0, 0, 0])
+  m.ground = () => 0
+  for (let i = 0; i < 10; i++) scan()
+  m.attack(enemy)
+  assert.ok(m.combat.incoming)
+  assert.ok(m.combat.rounds[0].position.distanceTo(m.player.position) > 1400)
 })
 
 test('the approaching jet fires from beyond the old radar limit', () => {

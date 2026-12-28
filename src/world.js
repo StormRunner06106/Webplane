@@ -180,7 +180,7 @@ class Terrain {
     const { profiles } = this
     const key = row + '/' + valley + '/' + side
     if (!profiles.has(key)) {
-      if (profiles.size >= 64) profiles.delete(profiles.keys().next().value)
+      if (profiles.size >= 512) profiles.delete(profiles.keys().next().value)
       profiles.set(key, this.bankRow(row, valley, side))
     }
     return profiles.get(key)

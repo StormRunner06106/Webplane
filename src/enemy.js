@@ -1,9 +1,11 @@
 import { Euler, MathUtils, Vector3 } from 'three'
 import { Plane } from './plane.js'
 import { nearestField } from './sites.js'
+import { Patrol } from './patrol.js'
 
 const { clamp, damp } = MathUtils
 const angles = new Euler(0, 0, 0, 'YXZ')
+const separation = new Vector3()
 
 export class Enemy extends Plane {
   constructor(definition, id, slot, pilot) {
@@ -21,11 +23,22 @@ export class Enemy extends Plane {
   form(player, aspect, ground, opening = false) {
     if (this.definition.world && this.definition.player.start === 'carrier') {
       const config = this.definition.world
-      const field = nearestField(config, player.position.x, -player.position.z, this.slot)
+      let field = nearestField(config, player.position.x, -player.position.z, this.slot)
+      if (Math.hypot(field.x - player.position.x, field.s + player.position.z) < 1250) {
+        // Reinforcements use another valley when the player is over the base.
+        const lane = this.slot % 2 ? -1 : 1
+        field = nearestField(
+          config,
+          player.position.x + lane * config.valleySpacing,
+          -player.position.z,
+          this.slot
+        )
+      }
       const fromNorth = field.s > -player.position.z
       const queue = Math.floor(this.slot / config.airfields.locations.length)
       this.park(field, fromNorth, (fromNorth ? 1 : -1) * (field.length / 2 - 55 + queue * 25))
       this.startDelay = this.slot * 0.6
+      this.patrol = new Patrol(this)
       this.yawRate = this.pitchRate = 0
       return
     }
@@ -43,10 +56,11 @@ export class Enemy extends Plane {
     this.attitude.setFromEuler(angles.set(this.pitch, this.yaw, 0, 'YXZ'))
     this.bank = this.spec.bank
     this.sync(0.14)
+    this.patrol = new Patrol(this)
   }
 
   fly(dt, mission) {
-    const { player, ground, time, wave } = mission
+    const { ground, time, wave } = mission
     const p = this.position,
       v = this.velocity
     this.age += dt
@@ -60,8 +74,9 @@ export class Enemy extends Plane {
     }
     if (time >= this.nextScan) {
       this.nextScan = time + 1 / 30
+      this.patrol.scan(this, mission)
       let floor = -Infinity
-      for (const seconds of [0, 0.4, 0.8, 1.2, 1.6]) {
+      for (const seconds of [0, 0.4, 0.8, 1.2, 1.6, 2, 2.4]) {
         floor = Math.max(floor, ground(p.x + v.x * seconds, -p.z - v.z * seconds))
       }
       this.command = this.pilot.decide({
@@ -71,8 +86,11 @@ export class Enemy extends Plane {
         slot: this.slot,
         position: p.toArray(),
         velocity: v.toArray(),
-        target: player.position.toArray(),
-        targetVelocity: player.velocity.toArray(),
+        target: this.patrol.goal(this, time).toArray(),
+        targetVelocity: this.patrol.contact ? this.patrol.velocity.toArray() : [0, 0, 0],
+        searching: !this.patrol.contact,
+        modern: this.definition.modern,
+        fired: time - this.lastAttack < 0.85,
         threat: this.threatUntil > time,
         floor,
       })
@@ -80,6 +98,15 @@ export class Enemy extends Plane {
 
     // Limit the change in direction even if a pilot has chosen a point behind it.
     const desired = this.desired.fromArray(this.command.direction)
+    // Fan out when two pilots converge on the same approach.
+    for (const other of mission.enemies) {
+      if (other === this || other.grounded || this.age < 2) continue
+      const distance = separation.subVectors(p, other.position).length()
+      if (distance < 210 && distance > 0) {
+        desired.addScaledVector(separation, ((1 - distance / 210) * 1.35) / distance)
+      }
+    }
+    desired.normalize()
     const headingError = Math.atan2(-desired.x, -desired.z) - this.yaw
     const turn = Math.atan2(Math.sin(headingError), Math.cos(headingError))
     const pitch = Math.asin(clamp(desired.y, -1, 1))

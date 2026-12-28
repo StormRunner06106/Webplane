@@ -33,6 +33,13 @@
     { "offset": [-86, 10, -191], "bank": 0.22, "health": 3, "speed": 68 }
   ],
   "enemyPaint": ["#f43525", "#ff5333", "#b82021"],
+  "patrol": {
+    "visualRange": 1050,
+    "radarRange": 2050,
+    "scanInterval": 0.18,
+    "acquireTime": 1.05,
+    "searchTime": 24
+  },
   "jet": {
     "speed": 98,
     "paint": ["#89a5bd", "#deedf3", "#435870"],
@@ -47,17 +54,17 @@
       "maxLoad": 8.5,
       "bankRate": 1.85
     },
-    "radarRange": 1400,
-    "lockRange": 1150,
+    "radarRange": 2300,
+    "lockRange": 1750,
     "lockAngle": 0.68,
-    "launchRanges": [1100, 740, 950, 580, 1250],
+    "launchRanges": [1640, 1250, 1480, 1040, 1730],
     "patrolOffset": [170, 85, -1780],
     "missileSpeed": 170,
     "missileReload": 2.6,
     "interceptorSpeed": 245,
     "interceptorReload": 5,
     "hostileSpeed": 170,
-    "hostileReload": 6.5,
+    "hostileReload": 9,
     "missileLife": 24,
     "seeker": {
       "turnRate": 0.35,

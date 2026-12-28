@@ -1,4 +1,4 @@
-const modes = ['form', 'pursue', 'attack', 'evade', 'regroup', 'climb']
+const modes = ['form', 'pursue', 'attack', 'evade', 'regroup', 'climb', 'patrol', 'extend']
 
 // Each instance has its own Rust pilot, including the current evasive maneuver.
 export function controller(module) {
@@ -10,8 +10,34 @@ export function controller(module) {
       },
     },
   }).exports
-  return ({ age, wave, slot, position, velocity, target, targetVelocity, threat, floor }) => {
-    decide(age, wave, slot, ...position, ...velocity, ...target, ...targetVelocity, threat, floor)
+  return ({
+    age,
+    wave,
+    slot,
+    position,
+    velocity,
+    target,
+    targetVelocity,
+    threat,
+    floor,
+    searching,
+    modern,
+    fired,
+  }) => {
+    decide(
+      age,
+      wave,
+      slot,
+      ...position,
+      ...velocity,
+      ...target,
+      ...targetVelocity,
+      threat,
+      floor,
+      searching,
+      modern,
+      fired
+    )
     return command
   }
 }
