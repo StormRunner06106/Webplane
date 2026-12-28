@@ -225,7 +225,7 @@ class Game {
   }
 
   draw() {
-    const { player, shake } = this.mission
+    const { player } = this.mission
     const p = player.position
     if (this.mode === 'ready' && !player.grounded) {
       player.bank = 0.043 * Math.sin(this.time * 1.24)
@@ -233,7 +233,7 @@ class Game {
     }
     player.animateEngine(this.time)
     for (const enemy of this.mission.enemies) enemy.animateEngine(this.time)
-    this.camera.follow(this.controls.side, this.time, shake)
+    this.camera.follow(this.controls.side)
     this.vapor(this.time, player)
     this.world.stream(-p.z, p.x, p.y)
     redraw(this.mission, this.camera, this.time)

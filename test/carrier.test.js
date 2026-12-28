@@ -11,7 +11,7 @@ import { stripAt } from '../src/sites.js'
 import { Valley } from '../src/world.js'
 
 const wasm = new WebAssembly.Module(readFileSync(new URL('../src/pilot.wasm', import.meta.url)))
-const neutral = { turn: 0, roll: 0, pitch: 0, throttle: 0 }
+const neutral = { turn: 0, pitch: 0, throttle: 0 }
 const takeoff = { ...neutral, pitch: 1, throttle: 1 }
 function flight(modern = false) {
   const scene = new Scene()

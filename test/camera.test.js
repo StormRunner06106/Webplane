@@ -11,8 +11,8 @@ test('the chase camera keeps the player framed and rotates the horizon through a
   const camera = new FlightCamera(p)
   camera.resize(16 / 9)
   for (let i = 1; i <= 720; i++) {
-    p.fly(1 / 90, { pitch: 1, turn: 0, roll: 0, throttle: 0 })
-    camera.follow(0, i / 90, 0)
+    p.fly(1 / 90, { pitch: 1, turn: 0, throttle: 0 })
+    camera.follow(0)
     const ndc = p.position.clone().project(camera)
     assert.ok(Math.abs(ndc.x) < 0.01 && ndc.y < -0.15 && ndc.y > -0.55)
     if (i === 350) assert.ok(new Vector3(0, 1, 0).applyQuaternion(camera.quaternion).y < -0.95)
@@ -24,7 +24,7 @@ test('side views follow the cockpit and never steer the plane', () => {
   const camera = new FlightCamera(p)
   const before = p.attitude.clone()
   for (const side of [-1, 1, 0]) {
-    camera.follow(side, 0, 0)
+    camera.follow(side)
     assert.ok(p.attitude.equals(before))
     assert.equal(camera.glass.visible, !side)
     const direction = camera.getWorldDirection(new Vector3())
@@ -32,6 +32,32 @@ test('side views follow the cockpit and never steer the plane', () => {
       assert.ok(direction.x * side > 0.98)
       assert.ok(camera.position.distanceTo(p.position) < 1.5)
     } else assert.ok(direction.z < -0.98)
+  }
+})
+
+test('the camera stays rigidly mounted through rolls, pulls and speed changes', () => {
+  for (const config of [definition, jetMission(definition)]) {
+    for (const aspect of [16 / 9, 390 / 844]) {
+      const p = new PlayerPlane(config)
+      const camera = new FlightCamera(p)
+      camera.resize(aspect)
+      const mount = () => {
+        camera.follow(0)
+        p.mesh.updateMatrixWorld()
+        return p.mesh.matrixWorld.clone().invert().multiply(camera.matrixWorld).elements
+      }
+      const initial = mount()
+      for (let i = 0; i < 900; i++) {
+        const turn = i < 420 ? 1 : i < 660 ? 0 : -1
+        const pitch = i < 420 ? 0 : i < 600 ? 1 : -1
+        p.fly(1 / 90, { turn, pitch, throttle: i < 420 ? -1 : 1 })
+        if (i === 205) {
+          assert.ok(new Vector3(0, 1, 0).applyQuaternion(camera.quaternion).y < -0.7)
+          camera.follow(1)
+        }
+        assert.ok(mount().every((value, k) => Math.abs(value - initial[k]) < 1e-9))
+      }
+    }
   }
 })
 
@@ -44,9 +70,9 @@ test('both wingtips stay in frame through slow rolling turns on desktop and phon
       camera.attachPlane(p)
       camera.resize(aspect)
       for (let i = 0; i < 500; i++) {
-        p.fly(1 / 90, { pitch: 0, turn: 1, roll: 0, throttle: -1 })
+        p.fly(1 / 90, { pitch: 0, turn: 1, throttle: -1 })
         if (i % 10) continue
-        camera.follow(0, i / 90, 0)
+        camera.follow(0)
         p.mesh.updateMatrixWorld()
         const vertices = p.mesh.geometry.attributes.position
         for (let j = 0; j < vertices.count; j++) {

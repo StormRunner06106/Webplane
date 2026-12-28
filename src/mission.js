@@ -70,7 +70,6 @@ export class Mission {
     this.time = this.remainder = 0
     this.nextWave = this.nextSpawn = this.nextShot = this.serial = 0
     this.nextAttack = this.nextMissile = this.rules.enemyFireDelay
-    this.shake = 0
     this.crash = ''
     this.message = ''
     this.noticeUntil = 0
@@ -101,7 +100,6 @@ export class Mission {
     if (player.protection > 0 || player.health === 0) return
     player.health--
     player.protection = this.rules.protection
-    this.shake = 0.42
     this.sound('boom')
     this.announce('Taking fire', 0.92)
   }
@@ -176,7 +174,7 @@ export class Mission {
     }
     p.bank = Math.atan2(Math.sin(p.bank), Math.cos(p.bank))
     p.climbing = false
-    p.turn = p.roll = p.pitch = p.bankRate = 0
+    p.turn = p.pitch = p.bankRate = 0
     this.announce(p.approach.strip === config.carrier ? 'Carrier approach' : 'Runway approach', 1.2)
   }
 
@@ -345,7 +343,6 @@ export class Mission {
       const lock = this.target(false)
       if (lock) lock.threatUntil = this.time + 0.75
       this.combat.fire(this.player, lock)
-      this.shake = Math.max(this.shake, 0.035)
       this.nextShot = this.time + this.rules.fireInterval
       if (--this.gunRounds === 0) this.reload.gun = this.rules.gunReload
       this.sound('shoot')
@@ -378,7 +375,6 @@ export class Mission {
     while (this.remainder >= step && this.player.health > 0) {
       this.remainder -= step
       this.time += step
-      this.shake = Math.max(0, this.shake - step)
       if (this.time >= this.noticeUntil) this.message = ''
       this.player.fly(step, input)
       this.checkLanding()

@@ -46,7 +46,7 @@ export function makeVapor(scene) {
         for (let k = 0; k < 2; k++) {
           offset
             .set(x + (2 * k - 1) * w, y, u * 11)
-            .applyQuaternion(plane.attitude)
+            .applyQuaternion(plane.airframe)
             .add(tip)
           data.setXYZ(i * 2 + k, offset.x, offset.y, offset.z)
         }

@@ -38,7 +38,7 @@ test('a wing strike on scenery ends the flight even with damage protection', () 
     )
     m.player.position.set(b.x - 5.6, b.top - 0.2, b.z)
     m.player.protection = 1
-    m.update(0.012, { turn: 0, roll: 0, pitch: 0, throttle: 0 })
+    m.update(0.012, { turn: 0, pitch: 0, throttle: 0 })
     assert.equal(m.player.health, 0)
     assert.ok(m.crash)
   }

@@ -17,7 +17,6 @@
     "acceleration": 32,
     "pitchRate": 1.05,
     "turnRate": 0.92,
-    "rollRate": 2.2,
     "bankRate": 1.55,
     "maxLoad": 5.2,
     "thrust": 20,

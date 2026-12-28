@@ -5,7 +5,7 @@ import { Vector3 } from 'three'
 import { PlayerPlane } from '../src/plane.js'
 import { jetMission } from '../src/mission.js'
 
-const neutral = { turn: 0, pitch: 0, roll: 0, throttle: 0, boost: false }
+const neutral = { turn: 0, pitch: 0, throttle: 0, boost: false }
 const up = new Vector3(0, 1, 0)
 function fly(plane, controls, seconds) {
   for (let i = 0; i < Math.round(seconds * 90); i++) {
@@ -72,12 +72,11 @@ test('throttle persists, brakes and boost stay bounded', () => {
   assert.equal(plane.speed, 68)
 })
 
-test('a half roll inverts the controls with the aircraft, without changing the heading', () => {
+test('pulling after a half roll with the right arrow takes the aircraft down', () => {
   const plane = new PlayerPlane(definition)
-  fly(plane, { roll: 1 }, Math.PI / definition.flight.rollRate)
-  fly(plane, {}, 1)
-  assert.ok(up.clone().applyQuaternion(plane.attitude).y < -0.99)
-  assert.ok(plane.forward.z < -0.99)
+  fly(plane, { turn: 1 }, 2.15)
+  fly(plane, {}, 0.25)
+  assert.ok(up.clone().applyQuaternion(plane.airframe).y < -0.99)
   fly(plane, { pitch: 1 }, 0.9)
   assert.ok(plane.velocity.y < -15)
 })

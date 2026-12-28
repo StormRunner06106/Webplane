@@ -6,8 +6,6 @@ const controls = new Set([
   'ArrowRight',
   'ArrowUp',
   'ArrowDown',
-  'KeyQ',
-  'KeyE',
   'KeyW',
   'KeyS',
   'KeyA',
@@ -88,7 +86,6 @@ export class Controls {
     return {
       pitch: MathUtils.clamp(axis('ArrowDown', 'ArrowUp') - this.stick.y, -1, 1),
       turn: MathUtils.clamp(axis('ArrowRight', 'ArrowLeft') + this.stick.x, -1, 1),
-      roll: axis('KeyE', 'KeyQ'),
       throttle: Number(touchBoost || this.keys.has('KeyW')) - Number(this.keys.has('KeyS')),
       boost: touchBoost || (!modern && shift),
       fire,

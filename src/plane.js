@@ -13,8 +13,8 @@ const horizontalRight = new Vector3()
 const gravity = 9.81
 export const gearHeight = 2.05
 
-// The nose is local -Z. Keep a chase reference separate from the banked
-// airframe so the player sees the wings roll while the horizon stays readable.
+// The nose is local -Z. Integrate the flight direction separately from
+// the bank so leveling the wings does not change the flight path.
 export class Plane {
   constructor(definition, spec, enemy) {
     this.definition = definition
@@ -45,7 +45,7 @@ export class Plane {
     this.climbing = false
     this.speed = speed
     this.throttle = 0
-    this.bank = this.pitch = this.turn = this.roll = this.bankRate = this.bankHold = 0
+    this.bank = this.pitch = this.turn = this.bankRate = this.bankHold = 0
     this.yaw = fromNorth ? Math.PI : 0
     this.attitude.setFromAxisAngle(yAxis, this.yaw)
     this.position.set(strip.x, strip.height + gearHeight, -strip.s - offset)
@@ -136,7 +136,7 @@ export class PlayerPlane extends Plane {
     this.position.fromArray(this.spec.position)
     this.attitude.fromArray(this.spec.rotation).normalize()
     this.speed = this.throttle = this.spec.speed
-    this.pitch = this.turn = this.roll = this.bank = this.bankRate = this.bankHold = 0
+    this.pitch = this.turn = this.bank = this.bankRate = this.bankHold = 0
     this.health = this.spec.health
     this.protection = 0
     this.grounded = this.climbing = this.gear.visible = this.shade.visible = false
@@ -180,7 +180,7 @@ export class PlayerPlane extends Plane {
       return
     }
     if (this.approach) {
-      if (input.turn || input.pitch || input.roll || input.throttle || input.boost) this.approach = null
+      if (input.turn || input.pitch || input.throttle || input.boost) this.approach = null
       else return this.followApproach(dt)
     }
     this.throttle = clamp(
@@ -191,7 +191,7 @@ export class PlayerPlane extends Plane {
     // Carry the throttle setting on release.
     const target = input.boost ? rules.boostSpeed : this.throttle
     if (this.climbing) {
-      if (input.turn || input.roll || input.pitch < -0.15) this.climbing = false
+      if (input.turn || input.pitch < -0.15) this.climbing = false
       else {
         this.climbOut(dt, target)
         return
@@ -199,7 +199,6 @@ export class PlayerPlane extends Plane {
     }
     this.pitch = damp(this.pitch, input.pitch, 3.4, dt)
     this.turn = damp(this.turn, input.turn, 3, dt)
-    this.roll = damp(this.roll, input.roll, 4, dt)
 
     // Let the pilot set a bank, then pull through the turn. Level only
     // after returning the stick to neutral, never during a pull or push.
@@ -215,12 +214,11 @@ export class PlayerPlane extends Plane {
     const pitch = this.pitch * rules.pitchRate
     const rate = Math.hypot(yaw, pitch)
     const scale = this.rateLimit / Math.max(this.rateLimit, rate)
-    // Pitch about the rolled wing axis. Remove only the display bank
-    // when recovering the chase reference for the next step.
+    // Pitch about the rolled wing axis, then factor the bank back out
+    // of the reference used for the next step.
     this.airframe
       .copy(this.attitude)
       .multiply(rotation.setFromAxisAngle(yAxis, -yaw * scale * dt))
-      .multiply(rotation.setFromAxisAngle(zAxis, -this.roll * rules.rollRate * dt))
       .multiply(rotation.setFromAxisAngle(zAxis, this.bank))
       .multiply(rotation.setFromAxisAngle(xAxis, pitch * scale * dt))
     this.attitude.copy(this.airframe).multiply(rotation.setFromAxisAngle(zAxis, -this.bank)).normalize()

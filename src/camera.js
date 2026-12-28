@@ -2,7 +2,6 @@ import * as THREE from 'three'
 
 const xAxis = new THREE.Vector3(1, 0, 0)
 const yAxis = new THREE.Vector3(0, 1, 0)
-const zAxis = new THREE.Vector3(0, 0, 1)
 const rotation = new THREE.Quaternion()
 
 // Eye-level canopy rails sit just inside the glass, locked to the airframe.
@@ -61,10 +60,12 @@ export class FlightCamera extends THREE.PerspectiveCamera {
     this.aspect = aspect
     const jet = this.plane.definition.modern
     this.back = Math.max(this.config.chaseDistance + (jet ? 2.7 : 0), (jet ? 15.6 : 14.4) / aspect)
+    const portrait = 1 - THREE.MathUtils.smoothstep(aspect, 0.5, 0.95)
+    this.lift = this.back * (this.config.heightRatio - 0.055 * portrait)
     this.updateProjectionMatrix()
   }
 
-  follow(side, time, shake) {
+  follow(side) {
     const plane = this.plane
     if (this.side !== side) {
       this.side = side
@@ -82,29 +83,11 @@ export class FlightCamera extends THREE.PerspectiveCamera {
         .multiply(rotation.setFromAxisAngle(yAxis, (-side * Math.PI) / 2))
         .multiply(rotation.setFromAxisAngle(xAxis, -0.105))
     } else {
-      // Follow the rotating flight frame even through the top of a loop.
-      // Let the nose lead a turn slightly and retain some visible wing bank.
-      // Leave room for the lower wingtip when rolling, even while the
-      // aircraft is coasting back to level after the stick is released.
-      const bank = Math.max(Math.abs(plane.turn), Math.sin(plane.bank) ** 2)
-      const portrait = 1 - THREE.MathUtils.smoothstep(this.aspect, 0.5, 0.95)
-      const back = this.back + (plane.speed - plane.spec.speed) * 0.018 + 1.6 * bank
-      const jitter = shake * Math.sin(time * 87)
-      const lift =
-        this.config.heightRatio -
-        Math.max(Math.max(0, plane.pitch) * 0.094, bank * 0.088) -
-        0.055 * portrait
-      this.quaternion.copy(plane.attitude).multiply(rotation.setFromAxisAngle(zAxis, -plane.turn * 0.22))
-      this.position
-        .set(
-          -plane.turn * back * 0.12 + jitter,
-          back * lift + 0.073 * Math.sin(time * 1.9) + jitter,
-          back
-        )
-        .applyQuaternion(this.quaternion)
-        .add(plane.position)
+      // The mount is fixed in model space. Bank, pitch and trim rotate
+      // both the offset and the lens with the visible aircraft.
+      this.position.set(0, this.lift, this.back).applyQuaternion(plane.mesh.quaternion).add(plane.position)
       this.quaternion
-        .multiply(rotation.setFromAxisAngle(yAxis, -plane.turn * 0.1))
+        .copy(plane.mesh.quaternion)
         .multiply(rotation.setFromAxisAngle(xAxis, this.config.chasePitch))
     }
     this.updateMatrixWorld()

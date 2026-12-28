@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { controller } from '../src/pilot-worker.js'
 
 const wasm = new WebAssembly.Module(readFileSync(new URL('../src/pilot.wasm', import.meta.url)))
-const input = { turn: 0, pitch: 0, roll: 0, throttle: 0, fire: false }
+const input = { turn: 0, pitch: 0, throttle: 0, fire: false }
 function setup() {
   const pilots = new Set()
   const mission = new Mission(
