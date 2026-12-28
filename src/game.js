@@ -33,13 +33,15 @@ class Game {
     this.camera = new FlightCamera(this.mission.player)
     this.controls = new Controls(this)
     this.input = this.controls.sample()
-    this.vapor = makeVapor(this.scene, this.mission.player)
-    this.propeller = this.mission.player.mesh.getObjectByName('propeller')
+    this.vapor = makeVapor(this.scene)
     setupHud(definition)
     elem('pause').onclick = () => this.pause()
     elem('audio').onclick = () => this.sound()
     elem('resume').onclick = () => this.resume()
     elem('restart').onclick = () => this.reset()
+    elem('classic').onclick = () => this.reset(false)
+    elem('modern').onclick = () => this.reset(true)
+    elem('switch').onclick = () => this.reset(!this.mission.modern)
     window.addEventListener('resize', () => this.resize())
     this.resize()
     this.last = performance.now()
@@ -67,17 +69,23 @@ class Game {
   begin() {
     if (this.mode === 'ready') {
       this.mode = 'flying'
+      elem('versions').hidden = true
       unlockAudio()
     }
   }
 
-  reset() {
+  reset(modern = this.mission.modern) {
     this.controls.clear()
     this.input = this.controls.sample()
-    this.mission.reset()
+    this.mission.reset(modern)
+    if (this.camera.plane !== this.mission.player) {
+      this.camera.attachPlane(this.mission.player)
+      setupHud(this.mission.definition)
+    }
     this.mode = 'ready'
     this.time = 0
     elem('overlay').hidden = true
+    elem('versions').hidden = false
     engine(0)
     this.draw()
     this.link.track(this, true)
@@ -130,7 +138,7 @@ class Game {
       this.input = this.controls.sample()
       this.mission.update(dt, this.input)
       if (!this.mission.player.health) this.dialog(true)
-      else engine(this.mission.player.speed)
+      else engine(this.mission.player.speed, this.mission.modern)
     }
     this.draw()
     this.link.track(this)
@@ -143,9 +151,10 @@ class Game {
       player.bank = 0.043 * Math.sin(this.time * 1.24)
       player.sync(0.052 + 0.009 * Math.sin(this.time * 1.9))
     }
-    this.propeller.rotation.z = this.time * 37
+    player.animateEngine(this.time)
+    for (const enemy of this.mission.enemies) enemy.animateEngine(this.time)
     this.camera.follow(this.controls.side, this.time, shake)
-    this.vapor(this.time)
+    this.vapor(this.time, player)
     this.world.stream(-p.z, p.x, p.y)
     redraw(this.mission, this.camera, this.time)
     this.renderer.render(this.scene, this.camera)

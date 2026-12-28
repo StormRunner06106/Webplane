@@ -21,6 +21,8 @@ def hold(page, key):
 
 def ready(page):
     expect(page.locator('#overlay')).to_be_hidden()
+    expect(page.locator('#classic')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('#radar')).to_be_hidden()
     expect(page.locator('#speed')).to_have_text('245')
     expect(page.locator('#alt')).to_have_text('104')
     expect(page.locator('#score')).to_have_text('000000')
@@ -32,6 +34,17 @@ def restart(page):
     page.locator('#pause').click()
     page.locator('#restart').click()
     ready(page)
+
+
+def jet_ready(page):
+    expect(page.locator('#modern')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('#radar')).to_be_visible()
+    expect(page.locator('#speed')).to_have_text('353')
+    expect(page.locator('.marker.tracking')).to_have_count(1)
+    expect(page.locator('#gun-status')).to_have_text('20')
+    expect(page.locator('#missile-status')).to_have_text('Ready')
+    expect(page.locator('#interceptor-status')).to_have_text('Ready')
+    expect(page.locator('#warning')).to_be_hidden()
 
 
 def keyboard(page):
@@ -71,16 +84,40 @@ def keyboard(page):
           return heading > 155 && heading < 205
         }""")
     restart(page)
+    with hold(page, 'ArrowDown'):
+        page.wait_for_function("Number(document.querySelector('#alt').textContent) < 95")
+    restart(page)
+
+    page.keyboard.press('2')
+    jet_ready(page)
+    page.keyboard.press('Space')
+    expect(page.locator('#missile-status')).not_to_have_text('Ready')
+    expect(page.locator('#score')).not_to_have_text('000000', timeout=10_000)
+    page.keyboard.press('Escape')
+    page.locator('#restart').click()
+    jet_ready(page)
+    page.keyboard.press('Shift')
+    expect(page.locator('#gun-status')).not_to_have_text('20')
+    expect(page.locator('#speed')).to_have_text('353')
+    expect(page.locator('#warning')).to_be_visible(timeout=60_000)
+    page.keyboard.press('Control')
+    expect(page.locator('#interceptor-status')).not_to_have_text('Ready')
+    expect(page.locator('#warning')).to_be_hidden()
+    expect(page.locator('#message')).to_have_text('Missile intercepted')
+    expect(page.locator('#lives .lost')).to_have_count(0)
+    page.keyboard.press('Escape')
+    page.locator('#switch').click()
+    ready(page)
 
 
 def touch(page):
     session = page.context.new_cdp_session(page)
 
-    def press(selector, condition, vertical=0.5):
+    def press(selector, condition, vertical=0.5, horizontal=0.5):
         button = page.locator(selector)
         expect(button).to_be_visible()
         box = button.bounding_box()
-        point = {'x': box['x'] + box['width'] / 2, 'y': box['y'] + box['height'] * vertical}
+        point = {'x': box['x'] + box['width'] * horizontal, 'y': box['y'] + box['height'] * vertical}
         session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [point]})
         try:
             page.wait_for_function(condition)
@@ -97,6 +134,24 @@ def touch(page):
     page.locator('#pause').tap()
     expect(page.locator('#overlay')).to_be_visible()
     page.locator('#restart').tap()
+    ready(page)
+    page.locator('#modern').tap()
+    jet_ready(page)
+    press('#fire', "Number(document.querySelector('#score').textContent) > 0")
+    press('#gun', "Number(document.querySelector('#gun-status').textContent) < 20")
+    press('#stick', "document.querySelector('#strip').getAttribute('aria-label') !== 'Heading 0°'", horizontal=0.8)
+    press('#stick', "Number(document.querySelector('#alt').textContent) < 101", vertical=0.8)
+    page.locator('#pause').tap()
+    page.locator('#restart').tap()
+    page.set_viewport_size({'width': 390, 'height': 844})
+    jet_ready(page)
+    page.locator('#gun').tap()
+    expect(page.locator('#warning')).to_be_visible(timeout=60_000)
+    page.locator('#intercept').tap()
+    expect(page.locator('#intercept-status')).not_to_have_text('Ready')
+    expect(page.locator('#warning')).to_be_hidden()
+    page.locator('#pause').tap()
+    page.locator('#switch').tap()
     ready(page)
 
 

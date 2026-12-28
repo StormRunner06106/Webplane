@@ -160,7 +160,8 @@ export class Mission {
       }
     }
     if (
-      !enemy.command.fire || this.combat.incoming ||
+      !enemy.command.fire ||
+      this.combat.incoming ||
       this.time < this.nextAttack ||
       this.time - enemy.lastAttack < this.rules.enemyCooldown
     )

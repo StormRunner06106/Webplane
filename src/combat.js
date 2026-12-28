@@ -1,4 +1,12 @@
-import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from 'three'
+import {
+  BoxGeometry,
+  CylinderGeometry,
+  IcosahedronGeometry,
+  Mesh,
+  MeshBasicMaterial,
+  Quaternion,
+  Vector3,
+} from 'three'
 
 const tracer = new BoxGeometry(0.13, 0.13, 4.75)
 const spark = new IcosahedronGeometry(1, 0)
@@ -43,7 +51,8 @@ export class Combat {
   }
 
   nearestThreat(player) {
-    let nearest = null, distance = Infinity
+    let nearest = null,
+      distance = Infinity
     for (const shot of this.rounds) {
       if (shot.kind !== 'hostile' || shot.target !== player || shot.ttl <= 0) continue
       const d = player.position.distanceToSquared(shot.position)
@@ -71,9 +80,16 @@ export class Combat {
     mesh.quaternion.setFromUnitVectors(nose, direction)
     this.scene.add(mesh)
     const shot = {
-      id: this.nextId++, kind, target, hostile, mesh, position: mesh.position,
-      ttl: jet.missileLife, velocity: direction.clone().multiplyScalar(speed),
-      speed, turnRate: hostile ? 0.92 : interceptor ? 5 : 2.3,
+      id: this.nextId++,
+      kind,
+      target,
+      hostile,
+      mesh,
+      position: mesh.position,
+      ttl: jet.missileLife,
+      velocity: direction.clone().multiplyScalar(speed),
+      speed,
+      turnRate: hostile ? 0.92 : interceptor ? 5 : 2.3,
     }
     // The interceptor draws the seeker away, including on a rear approach.
     if (interceptor) target.target = shot
@@ -127,7 +143,14 @@ export class Combat {
       }
       this.scene.add(mesh)
       const velocity = impact.clone().sub(muzzle).normalize().multiplyScalar(speed)
-      this.rounds.push({ id: this.nextId++, kind: 'gun', mesh, hostile, velocity, ttl: hostile ? 2.8 : 1.35 })
+      this.rounds.push({
+        id: this.nextId++,
+        kind: 'gun',
+        mesh,
+        hostile,
+        velocity,
+        ttl: hostile ? 2.8 : 1.35,
+      })
     }
   }
 

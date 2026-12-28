@@ -15,18 +15,26 @@ const controls = new Set([
   'Space',
   'ShiftLeft',
   'ShiftRight',
+  'ControlLeft',
+  'ControlRight',
 ])
 
 export class Controls {
   keys = new Set()
   stick = { x: 0, y: 0 }
-  tapped = false
+  tapped = new Set()
 
   constructor(game) {
     this.game = game
     window.addEventListener('keydown', (event) => {
-      if (event.altKey || event.metaKey || event.ctrlKey) return
+      if (event.altKey || event.metaKey) return
       const code = event.code
+      if (event.ctrlKey && (!game.mission.modern || !controls.has(code))) return
+      if (code.startsWith('Control') && !game.mission.modern) return
+      if (game.mode === 'ready' && (code === 'Digit1' || code === 'Digit2')) {
+        if (!event.repeat) game.reset(code === 'Digit2')
+        return
+      }
       if (code === 'Escape' || code === 'KeyP') {
         event.preventDefault()
         if (!event.repeat) game.pause()
@@ -39,7 +47,7 @@ export class Controls {
       }
       if (!controls.has(code)) return
       event.preventDefault()
-      this.press(code)
+      if (!event.repeat) this.press(code)
     })
     window.addEventListener('keyup', (e) => this.keys.delete(e.code))
     const suspend = () => {
@@ -55,7 +63,7 @@ export class Controls {
 
   press(code) {
     this.keys.add(code)
-    if (code === 'Space') this.tapped = true
+    this.tapped.add(code)
     if (code !== 'KeyA' && code !== 'KeyD') this.game.begin()
   }
 
@@ -66,22 +74,28 @@ export class Controls {
   sample() {
     const axis = (positive, negative) =>
       Number(this.keys.has(positive)) - Number(this.keys.has(negative))
-    const fire = this.tapped || this.keys.has('Space')
+    const modern = this.game.mission.modern
+    const active = (code) => this.tapped.has(code) || this.keys.has(code)
+    const fire = active('Space')
+    const shift = active('ShiftLeft') || active('ShiftRight')
+    const intercept = modern && (active('ControlLeft') || active('ControlRight'))
     const touchBoost = this.keys.has('TouchBoost')
-    this.tapped = false
+    this.tapped.clear()
     return {
       pitch: MathUtils.clamp(axis('ArrowUp', 'ArrowDown') + this.stick.y, -1, 1),
       turn: MathUtils.clamp(axis('ArrowRight', 'ArrowLeft') + this.stick.x, -1, 1),
       roll: axis('KeyE', 'KeyQ'),
       throttle: Number(touchBoost || this.keys.has('KeyW')) - Number(this.keys.has('KeyS')),
-      boost: touchBoost || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
+      boost: touchBoost || (!modern && shift),
       fire,
+      gun: modern && shift,
+      intercept,
     }
   }
 
   clear() {
     this.keys.clear()
-    this.tapped = false
+    this.tapped.clear()
     this.releaseStick()
   }
 
@@ -93,6 +107,8 @@ export class Controls {
   bindTouch() {
     for (const [id, action] of [
       ['fire', 'Space'],
+      ['gun', 'ShiftLeft'],
+      ['intercept', 'ControlLeft'],
       ['boost', 'TouchBoost'],
       ['brake', 'KeyS'],
       ['view', null],

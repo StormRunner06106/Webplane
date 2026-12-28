@@ -4,6 +4,7 @@ import definition from '../backend/mission.json' with { type: 'json' }
 import { Vector3 } from 'three'
 import { PlayerPlane } from '../src/plane.js'
 import { FlightCamera } from '../src/camera.js'
+import { jetMission } from '../src/mission.js'
 
 test('the chase camera keeps the player framed and rotates the horizon through a loop', () => {
   const p = new PlayerPlane(definition)
@@ -31,5 +32,28 @@ test('side views follow the cockpit and never steer the plane', () => {
       assert.ok(direction.x * side > 0.98)
       assert.ok(camera.position.distanceTo(p.position) < 1.5)
     } else assert.ok(direction.z < -0.98)
+  }
+})
+
+test('both wingtips stay in frame through slow rolling turns on desktop and phone', () => {
+  const camera = new FlightCamera(new PlayerPlane(definition))
+  const point = new Vector3()
+  for (const config of [definition, jetMission(definition)]) {
+    for (const aspect of [16 / 9, 390 / 844]) {
+      const p = new PlayerPlane(config)
+      camera.attachPlane(p)
+      camera.resize(aspect)
+      for (let i = 0; i < 500; i++) {
+        p.fly(1 / 90, { pitch: 0, turn: 1, roll: 0, throttle: -1 })
+        if (i % 10) continue
+        camera.follow(0, i / 90, 0)
+        p.mesh.updateMatrixWorld()
+        const vertices = p.mesh.geometry.attributes.position
+        for (let j = 0; j < vertices.count; j++) {
+          point.fromBufferAttribute(vertices, j).applyMatrix4(p.mesh.matrixWorld).project(camera)
+          assert.ok(Math.abs(point.x) < 1 && Math.abs(point.y) < 1)
+        }
+      }
+    }
   }
 })

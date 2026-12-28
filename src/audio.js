@@ -1,5 +1,5 @@
 // A small Web Audio engine for the propeller, gun reports, and impacts.
-let ctx, master, motor, rumble, noise, rotor
+let ctx, master, motor, rumble, noise, rotor, volume
 let on = true
 export function unlockAudio() {
   if (!on || !window.AudioContext) return
@@ -29,7 +29,7 @@ export function unlockAudio() {
   rotor = ctx.createOscillator()
   rotor.type = 'triangle'
   rotor.frequency.value = 71
-  const volume = ctx.createGain()
+  volume = ctx.createGain()
   volume.gain.value = 0.14
   rotor.connect(volume).connect(motor)
   rotor.start()
@@ -40,12 +40,13 @@ export function toggleAudio() {
   if (ctx) master.gain.setTargetAtTime(on ? 0.65 : 0, ctx.currentTime, 0.02)
   return on
 }
-export function engine(speed) {
+export function engine(speed, jet = false) {
   if (!ctx) return
   const t = ctx.currentTime
   motor.gain.setTargetAtTime(speed ? 0.38 : 0, t, 0.12)
-  rotor.frequency.setTargetAtTime(18 + speed * 0.85, t, 0.1)
-  rumble.frequency.setTargetAtTime(100 + speed * 3.75, t, 0.1)
+  volume.gain.setTargetAtTime(jet ? 0.025 : 0.14, t, 0.1)
+  rotor.frequency.setTargetAtTime(jet ? 380 + speed * 2 : 18 + speed * 0.85, t, 0.1)
+  rumble.frequency.setTargetAtTime(jet ? 440 + speed * 6 : 100 + speed * 3.75, t, 0.1)
 }
 export function report(type) {
   if (!on || !ctx) return

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 // Short, translucent ribbons follow the wingtips as the plane banks.
-export function makeVapor(scene, plane) {
+export function makeVapor(scene) {
   const count = 20
   const ribbons = []
   const material = new THREE.MeshBasicMaterial({
@@ -31,12 +31,11 @@ export function makeVapor(scene, plane) {
 
   const tip = new THREE.Vector3()
   const offset = new THREE.Vector3()
-  return function vapor(t) {
+  return function vapor(t, plane) {
     for (const { data, side } of ribbons) {
-      tip
-        .set(5.79 * side, 0.365, 0.45)
-        .applyQuaternion(plane.mesh.quaternion)
-        .add(plane.position)
+      if (plane.definition.modern) tip.set(5.72 * side, 0.06, 2.55)
+      else tip.set(5.79 * side, 0.365, 0.45)
+      tip.applyQuaternion(plane.mesh.quaternion).add(plane.position)
       for (let i = 0; i < count; i++) {
         const u = i / (count - 1)
         const x = side * u * 0.58 + plane.turn * u * u * 1.12

@@ -158,6 +158,22 @@ function incoming() {
   return m
 }
 
+test('switching versions replaces every airframe and disposes the previous squadron', () => {
+  const { mission: m, pilots } = setup()
+  for (const modern of [true, false, true]) {
+    const previous = [m.player, ...m.enemies]
+    m.reset(modern)
+    assert.ok(previous.every((p) => !p.mesh.parent))
+    assert.equal(pilots.size, m.enemies.length)
+    for (const p of [m.player, ...m.enemies]) {
+      assert.equal(!!p.propeller, !modern)
+      assert.equal(!!p.exhaust, modern)
+      p.animateEngine(1)
+      assert.ok(modern ? p.exhaust.scale.z > 0 : p.propeller.rotation.z !== 0)
+    }
+  }
+})
+
 test('a rear missile is drawn to the interceptor until impact, with no player damage', () => {
   const m = incoming()
   const [threat] = m.combat.rounds

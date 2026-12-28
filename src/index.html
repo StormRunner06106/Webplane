@@ -15,6 +15,9 @@
       <canvas id="view" aria-label="A yellow fighter flying through an alpine valley"></canvas>
       <div id="vignette"></div>
       <div id="damage"></div>
+      <div id="warning" role="alert" hidden>
+        <strong>Missile inbound <span>Ctrl</span></strong>
+      </div>
       <div id="targets"></div>
       <div id="hud">
         <header>
@@ -37,6 +40,21 @@
           </div>
         </header>
         <div id="compass"><canvas id="strip" width="820" height="108"></canvas></div>
+        <div id="versions" class="glass" role="group" aria-label="Choose aircraft">
+          <button id="classic" title="Classic propeller fighter (1)">
+            <svg viewBox="0 0 32 28" aria-hidden="true">
+              <path d="M14 5q2-5 4 0l1 4 11 1v4l-11 1-1 7 4 1v3l-6-1-6 1v-3l4-1-1-7-11-1v-4l11-1Z" />
+              <path d="M8 2h16v1H8z" />
+            </svg>
+            Classic
+          </button>
+          <button id="modern" title="Modern jet fighter (2)">
+            <svg viewBox="0 0 32 28" aria-hidden="true">
+              <path d="m16 1 3 7 2 2 10 8v2l-11-2v3l4 4v2l-8-2-8 2v-2l4-4v-3L1 20v-2l10-8 2-2Z" />
+            </svg>
+            Modern
+          </button>
+        </div>
         <div id="look" class="glass" hidden></div>
         <nav>
           <div class="score"><span>SCORE</span><strong id="score">000000</strong></div>
@@ -57,7 +75,11 @@
           </button>
         </nav>
         <div id="weapons" class="glass">
+          <div class="modern-only"><kbd>Space</kbd>Missile<strong id="missile-status"></strong></div>
           <div><kbd id="gun-key">Space</kbd>Gun<strong id="gun-status"></strong></div>
+          <div class="modern-only">
+            <kbd>Ctrl</kbd>Intercept<strong id="interceptor-status"></strong>
+          </div>
         </div>
         <svg
           id="aim"
@@ -98,12 +120,20 @@
           <div class="keys"><kbd>W</kbd><kbd>S</kbd></div>
           Speed <i></i>
           <div class="keys"><kbd>A</kbd><kbd>D</kbd></div>
-          Look <i></i><kbd>Space</kbd> Fire
+          Look <i></i><kbd>Space</kbd> <span id="primary-hint">Fire</span>
         </div>
         <div id="message" role="status"></div>
         <div id="touch">
           <div id="stick" aria-label="Steer"><div></div></div>
-          <button id="fire" aria-label="Fire guns">Fire<small id="fire-status"></small></button>
+          <button id="fire" aria-label="Fire guns">
+            <span id="primary">Fire</span><small id="fire-status"></small>
+          </button>
+          <button id="gun" class="modern-only" aria-label="Fire guns">
+            Gun<small id="touch-gun-status"></small>
+          </button>
+          <button id="intercept" class="modern-only" aria-label="Launch guided interceptor">
+            Defend<small id="intercept-status"></small>
+          </button>
           <button id="boost" aria-label="Boost speed">Boost</button>
           <button id="brake" aria-label="Reduce speed">Brake</button>
         </div>
@@ -114,20 +144,27 @@
           <h1 id="title">Flight paused</h1>
           <p id="result"></p>
           <div class="instructions">
-            <div><span>Pitch / turn</span><b>↑ ↓ / ← →</b></div>
+            <div><span>Pitch / rolling turn</span><b>↑ ↓ / ← →</b></div>
             <div><span>Roll left / right</span><b>Q / E</b></div>
             <div><span>Speed up / slow down</span><b>W / S</b></div>
             <div><span>Look left / right</span><b>Hold A / D</b></div>
-            <div><span>Fire guns</span><b>Space</b></div>
-            <div><span>Boost speed</span><b>Shift</b></div>
+            <div class="modern-only"><span>Fire missile</span><b>Space</b></div>
+            <div><span>Machine gun</span><b id="gun-help">Space</b></div>
+            <div class="modern-only"><span>Guided interceptor</span><b>Ctrl</b></div>
+            <div class="classic-only"><span>Boost speed</span><b>Shift</b></div>
             <div><span>Pause / sound</span><b>Esc / M</b></div>
           </div>
           <p class="touch-help">
-            Drag the stick to fly. Hold either side of the sky to look out of the cockpit. Hold Fire to
-            shoot, Boost to accelerate, or Brake to slow down.
+            Drag the stick to fly. Hold either side of the sky to look over a wing. Use Boost and Brake
+            to change speed.
+            <span class="classic-only">Hold Fire for the machine gun.</span>
+            <span class="modern-only"
+              >Use Missile or Gun to attack. Tap Defend to intercept an incoming missile.</span
+            >
           </p>
           <button id="resume">Resume flight</button>
           <button id="restart">Restart</button>
+          <button id="switch">Switch to Modern</button>
         </section>
       </div>
       <noscript>Enable JavaScript to fly Skystrike.</noscript>

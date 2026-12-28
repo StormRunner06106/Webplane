@@ -17,7 +17,9 @@ export class Plane {
     this.definition = definition
     this.spec = spec
     this.topSpeed = definition.flight.boostSpeed + (enemy ? 21 : 0)
-    this.mesh = makePlane(enemy, enemy ? definition.enemyPaint : spec.paint)
+    this.mesh = makePlane(enemy, enemy ? definition.enemyPaint : spec.paint, definition.modern)
+    this.propeller = this.mesh.getObjectByName('propeller')
+    this.exhaust = this.mesh.getObjectByName('exhaust')
     this.position = this.mesh.position
     this.velocity = new Vector3()
     this.forward = new Vector3()
@@ -29,12 +31,22 @@ export class Plane {
     this.sync()
   }
 
+  animateEngine(time) {
+    if (this.propeller) this.propeller.rotation.z = time * 37
+    if (this.exhaust)
+      this.exhaust.scale.z = 0.14 + (this.speed / this.topSpeed) ** 3 + 0.04 * Math.sin(time * 52)
+  }
+
   sync(trim = 0, dt = 0) {
     this.forward.set(0, 0, -1).applyQuaternion(this.attitude)
     // Keep the flight path behind the nose during a maneuver. Only spawning
     // and terrain recovery align the two instantaneously.
     if (!dt) this.velocity.copy(this.forward).multiplyScalar(this.speed)
-    else this.velocity.normalize().lerp(this.forward, 1 - Math.exp(-5.5 * dt)).setLength(this.speed)
+    else
+      this.velocity
+        .normalize()
+        .lerp(this.forward, 1 - Math.exp(-5.5 * dt))
+        .setLength(this.speed)
     if (Math.hypot(this.forward.x, this.forward.z) > 0.001) {
       this.heading = MathUtils.radToDeg(Math.atan2(this.forward.x, -this.forward.z))
     }

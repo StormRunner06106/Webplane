@@ -12,6 +12,21 @@ const full = 2 * Math.PI
 const projected = new Vector3()
 const symbols = []
 export function setupHud(definition) {
+  const modern = !!definition.modern
+  elem('game').classList.toggle('modern', modern)
+  elem('classic').setAttribute('aria-pressed', !modern)
+  elem('modern').setAttribute('aria-pressed', modern)
+  elem('view').setAttribute(
+    'aria-label',
+    modern ? 'Jet fighter in an alpine valley' : 'Propeller fighter in an alpine valley'
+  )
+  elem('radar').hidden = !modern
+  elem('fire').setAttribute('aria-label', modern ? 'Fire missile' : 'Fire guns')
+  label('primary', modern ? 'Missile' : 'Fire')
+  label('primary-hint', modern ? 'Missile' : 'Fire')
+  label('gun-help', modern ? 'Shift' : 'Space')
+  label('gun-key', modern ? 'Shift' : 'Space')
+  label('switch', modern ? 'Switch to Classic' : 'Switch to Modern')
   elem('lives').innerHTML =
     '<svg viewBox="0 0 28 28" fill="currentColor"><path d="M12.2 4Q14-1 15.8 4l.64 6L27 16v3l-10.7-3-.6 6 3.7 2.7V27L14 25.8 8.6 27v-2.3l3.7-2.7-.6-6L1 19v-3l10.56-6Z"/></svg>'.repeat(
       definition.player.health
@@ -57,7 +72,7 @@ function circle(r, stroke, fill, line = 1.8, x = 0, y = 0) {
     ctx.stroke()
   }
 }
-function radar(enemies, player, t) {
+function radar({ enemies, player, combat, definition }, lock, t) {
   ctx.setTransform(1, 0, 0, 1, 180, 180)
   ctx.clearRect(-180, -180, 360, 360)
   circle(173, '#ffffffb8', '#08253ac9', 3)
@@ -89,15 +104,25 @@ function radar(enemies, player, t) {
   const c = Math.cos(azimuth),
     s = Math.sin(azimuth)
   ctx.fillText('N', -133 * s, -133 * c + 9)
-  for (const e of enemies) {
-    const dx = e.position.x - player.position.x,
-      dz = e.position.z - player.position.z
+  function contact(position, locked, hostile) {
+    const dx = position.x - player.position.x,
+      dz = position.z - player.position.z
     const a = dx * c + dz * s,
       b = dz * c - dx * s
-    const f = 108 / Math.max(player.definition.hud.radarRange, Math.hypot(a, b))
+    const range = definition.jet.radarRange
+    if (position.distanceToSquared(player.position) > range * range) return
+    // Expand the center of the scope so close contacts remain distinct.
+    const f = 150 / Math.sqrt(range * Math.max(36, Math.hypot(a, b)))
+    if (hostile) {
+      circle(12, '#ff402f', '#ffeee6', 5, a * f, b * f)
+      return
+    }
+    if (locked) circle(15, '#ffda3b', null, 3, a * f, b * f)
     circle(9, null, '#fa463d55', 0, a * f, b * f)
-    circle(6.4, '#ffd5c3', '#ff423b', 1.25, a * f, b * f)
+    circle(7.8, '#ffd5c3', '#ff423b', 1.6, a * f, b * f)
   }
+  for (const e of enemies) contact(e.position, e === lock, false)
+  for (const r of combat.rounds) if (r.kind === 'hostile') contact(r.position, false, true)
   ctx.beginPath()
   ctx.moveTo(0, -20)
   ctx.lineTo(14, 16)
@@ -112,22 +137,26 @@ function label(id, content) {
   if (elem(id).textContent !== content) elem(id).textContent = content
 }
 
-function weaponStatus(mission, weapon, touch) {
+function weaponStatus(mission, weapon, touch, value = touch) {
   const remaining = mission.reload[weapon]
-  const status = remaining > 0 ? (Math.ceil(remaining * 10) / 10).toFixed(1) + 's'
-    : weapon === 'gun' ? String(mission.gunRounds) : 'Ready'
+  const status =
+    remaining > 0
+      ? (Math.ceil(remaining * 10) / 10).toFixed(1) + 's'
+      : weapon === 'gun'
+        ? String(mission.gunRounds)
+        : 'Ready'
   label(weapon + '-status', status)
-  label(touch + '-status', status)
+  label(value + '-status', status)
   elem(weapon + '-status').classList.toggle('charging', remaining > 0)
   elem(touch).classList.toggle('charging', remaining > 0)
 }
 
-function marker(i, enemy, camera) {
+function marker(i, enemy, camera, locked) {
   if (!symbols[i]) {
     const div = document.createElement('div')
     div.className = 'marker'
     div.innerHTML =
-      '<svg viewBox="0 0 28 18"><path d="M2 2 14 8 26 2v6l-12 7L2 8Z" fill="#ff382f" stroke="#fff" stroke-width="1.35" stroke-linejoin="round"/></svg>'
+      '<svg viewBox="0 0 28 18"><path d="M2 2 14 8 26 2v6l-12 7L2 8Z" fill="#ff382f" stroke="#fff" stroke-width="1.35" stroke-linejoin="round"/></svg><span></span>'
     elem('targets').appendChild(div)
     symbols.push(div)
   }
@@ -151,6 +180,13 @@ function marker(i, enemy, camera) {
     my = Math.sin(bearing) * innerHeight * 0.355
   }
   symbol.classList.toggle('offscreen', out)
+  symbol.classList.toggle('tracking', locked && !out)
+  if (locked && !out) {
+    my = y
+    symbol.style.setProperty('--width', Math.min(170, Math.max(46, size * 2.4)) + 'px')
+    symbol.lastElementChild.textContent =
+      Math.round(enemy.position.distanceTo(camera.plane.position)) + ' m'
+  }
   symbol.style.transform =
     'translate(-50%,-50%) translate(' +
     (innerWidth / 2 + mx) +
@@ -169,7 +205,12 @@ export function redraw(mission, camera, time) {
   label('wave', 'Wave ' + String(mission.wave).padStart(2, '0'))
   label('count', mission.kills + ' / ' + mission.quota)
   label('message', mission.message)
-  weaponStatus(mission, 'gun', 'fire')
+  if (mission.modern) {
+    weaponStatus(mission, 'missile', 'fire')
+    weaponStatus(mission, 'gun', 'gun', 'touch-gun')
+    weaponStatus(mission, 'interceptor', 'intercept')
+  } else weaponStatus(mission, 'gun', 'fire')
+  elem('warning').hidden = !mission.combat.incoming
   elem('damage').style.opacity = Math.min(
     0.8,
     Math.max(0, (player.protection - mission.rules.protection + 0.65) * 1.3)
@@ -179,10 +220,12 @@ export function redraw(mission, camera, time) {
   elem('lives').setAttribute('aria-label', player.health + ' lives')
   elem('strip').setAttribute('aria-label', 'Heading ' + ((Math.round(player.heading) + 360) % 360) + '°')
   drawCompass(player.heading)
-  radar(enemies, player, time)
-  enemies.forEach((enemy, i) => marker(i, enemy, camera))
+  const lock = mission.target()
+  if (mission.modern) radar(mission, lock, time)
+  enemies.forEach((enemy, i) => marker(i, enemy, camera, mission.modern && enemy === lock))
   while (symbols.length > enemies.length) symbols.pop().remove()
   const side = camera.side
+  elem('versions').style.visibility = side ? 'hidden' : ''
   elem('look').hidden = !side
   elem('aim').style.display = side ? 'none' : 'block'
   elem('hints').classList.toggle(
@@ -197,6 +240,6 @@ export function redraw(mission, camera, time) {
       .project(camera)
     elem('aim').style.left = 50 + 50 * projected.x + '%'
     elem('aim').style.top = 50 - 50 * projected.y + '%'
-    elem('aim').classList.toggle('locked', mission.time > 0 && !!mission.target())
+    elem('aim').classList.toggle('locked', (mission.modern || mission.time > 0) && !!lock)
   }
 }

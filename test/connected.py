@@ -139,6 +139,14 @@ def exercise(page, url, mission):
     page.locator('#restart').press('Enter')
     reset = tracked('restart', lambda s: s['status'] == 'ready' and s['seq'] > paused['seq'])
     check_spawn(reset)
+    assert reset['aircraft'] == 'classic'
+    page.locator('#modern').click()
+    jet = tracked('jet selection', lambda s: s['aircraft'] == 'modern')
+    assert jet['player']['speed'] == mission['jet']['speed']
+    assert jet['player']['position'] == mission['player']['position']
+    page.keyboard.press('Space')
+    launched = tracked('missile launch', lambda s: s['weapons']['reload']['missile'] > 0)
+    assert any(r['kind'] == 'missile' for r in launched['rounds'])
 
 
 if __name__ == '__main__':

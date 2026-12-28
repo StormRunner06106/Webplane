@@ -336,7 +336,9 @@ nav svg {
   top: calc(var(--top) + 58px);
   padding: 5px 11px;
   border-radius: 9px;
-  font: 700 15px/1 Condensed, sans-serif;
+  font:
+    700 15px/1 Condensed,
+    sans-serif;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -364,10 +366,6 @@ nav svg {
 }
 #touch small {
   font-size: 11px;
-}
-#touch .charging {
-  background: #172b44cf;
-  color: #ffd596;
 }
 @media (pointer: coarse) {
   #weapons {
@@ -831,5 +829,264 @@ section button:hover {
   }
   #result {
     margin: 4px 0 10px;
+  }
+}
+
+#game.modern .classic-only,
+#game:not(.modern) .modern-only {
+  display: none;
+}
+#versions {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--top) + var(--safe-top) + clamp(52px, 5.2vw, 64px));
+  transform: translateX(-50%);
+  display: flex;
+  padding: 4px;
+  border-radius: 10px;
+  gap: 3px;
+}
+#versions button {
+  gap: 7px;
+  background: transparent;
+  border-radius: 6px;
+  text-transform: uppercase;
+  font:
+    700 16px/1 Condensed,
+    sans-serif;
+  letter-spacing: 0.04em;
+  padding: 8px 14px;
+}
+#versions svg {
+  width: 23px;
+  fill: currentColor;
+}
+#versions button:hover {
+  background: #ffffff29;
+}
+#versions button[aria-pressed='true'] {
+  background: var(--gold);
+  color: #0a253b;
+}
+#switch {
+  background: transparent;
+  color: var(--gold);
+  margin-top: 6px;
+  font-size: 14px;
+}
+#switch:hover {
+  background: #ffffff10;
+}
+.marker span,
+.marker.tracking svg {
+  display: none;
+}
+.marker.tracking {
+  width: var(--width);
+  height: calc(var(--width) * 0.56);
+  border: 2px solid #ffdf4f;
+  border-radius: 4px;
+  filter: drop-shadow(0 1px 2px #3526129c);
+  color: #ffdf4f;
+}
+.marker.tracking span {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 1px 6px 3px;
+  border-radius: 4px 4px 0 0;
+  background: #132b40dc;
+  font:
+    700 14px/1 Condensed,
+    sans-serif;
+}
+#warning {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 4px solid #ff2a28;
+  box-shadow: inset 0 0 5vmin 1.8vmin #ff1612bd;
+}
+#warning strong {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--top) + var(--safe-top) + 62px);
+  padding: 7px 12px;
+  background: #bd1515ee;
+  border: 1px solid #ffd2ca;
+  border-radius: 6px;
+  text-transform: uppercase;
+  font:
+    700 18px/1 Condensed,
+    sans-serif;
+  letter-spacing: 0.065em;
+  white-space: nowrap;
+}
+#warning span {
+  margin-left: 6px;
+  background: white;
+  color: #a10d0d;
+  font-size: 14px;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+@media (max-width: 860px), (max-height: 610px) {
+  #versions button {
+    font-size: 14px;
+    padding: 7px 10px;
+  }
+  #versions svg {
+    width: 18px;
+  }
+  #weapons {
+    top: calc(var(--top) + 50px);
+    transform: scale(0.86);
+    transform-origin: top right;
+  }
+}
+@media (max-width: 670px) {
+  #versions {
+    top: calc(var(--top) + var(--safe-top) + 38px);
+    left: auto;
+    right: var(--edge);
+    transform: none;
+    border-radius: 8px;
+    padding: 2px;
+  }
+  #versions button {
+    font-size: 13px;
+    padding: 7px 6px;
+    gap: 4px;
+  }
+  #versions svg {
+    width: 15px;
+  }
+  #weapons {
+    top: calc(var(--top) + 80px);
+  }
+  #warning strong {
+    font-size: 15px;
+    top: calc(var(--top) + var(--safe-top) + 42px);
+    left: auto;
+    right: var(--edge);
+    transform: none;
+  }
+  #warning span {
+    font-size: 11px;
+  }
+}
+@media (pointer: coarse) {
+  #warning span {
+    display: none;
+  }
+  #touch #gun,
+  #touch #intercept {
+    width: 60px;
+    height: 60px;
+    font-size: 14px;
+    right: 106px;
+    bottom: 23px;
+  }
+  #touch #intercept {
+    bottom: 92px;
+    border-color: #8affeb;
+    background: #073743bd;
+  }
+  #warning:not([hidden]) ~ #hud #intercept:not(.charging) {
+    background: #b61a18ed;
+    border: 3px solid white;
+  }
+  #touch button.charging,
+  #touch #intercept.charging {
+    background: #172b44cf;
+    color: #ffd596;
+  }
+}
+@media (pointer: coarse) and (max-width: 670px) {
+  #radar {
+    margin-top: 14px;
+  }
+}
+@media (max-width: 440px) {
+  #link {
+    font-size: 0;
+    padding-left: 6px;
+    gap: 0;
+    margin-left: 0;
+  }
+}
+@media (max-height: 460px) and (min-width: 671px) {
+  #hud:has(#versions:not([hidden])) #compass {
+    visibility: hidden;
+  }
+  #versions {
+    top: calc(var(--top) + var(--safe-top));
+  }
+}
+@media (pointer: coarse) and (min-width: 501px) {
+  .modern #boost,
+  .modern #brake {
+    right: auto;
+    bottom: 23px;
+    left: 146px;
+  }
+  .modern #brake {
+    left: 214px;
+  }
+}
+@media (pointer: coarse) and (max-height: 560px) and (min-width: 501px) {
+  .modern #boost {
+    left: 124px;
+  }
+  .modern #brake {
+    left: 186px;
+  }
+  #touch #intercept {
+    right: 175px;
+    bottom: 23px;
+  }
+  #touch #gun,
+  #touch #intercept {
+    width: 56px;
+    height: 56px;
+    font-size: 13px;
+  }
+  #touch #gun {
+    right: 100px;
+  }
+  #touch #fire {
+    font-size: 14px;
+  }
+}
+@media (pointer: coarse) and (max-width: 500px) {
+  .modern #touch {
+    --pad: clamp(46px, 14vw, 56px);
+    --gap: clamp(7px, 2.4vw, 12px);
+    --primary: clamp(64px, 19vw, 76px);
+    --column: calc(var(--primary) + 2 * var(--gap));
+  }
+  .modern #touch #fire {
+    width: var(--primary);
+    height: var(--primary);
+    right: var(--gap);
+    bottom: calc(12px + var(--pad) - var(--primary) / 2);
+    font-size: 14px;
+  }
+  .modern #touch button:not(#fire) {
+    width: var(--pad);
+    height: var(--pad);
+    font-size: 12px;
+    right: var(--column);
+    bottom: 12px;
+  }
+  .modern #touch :is(#brake, #boost):not(#fire) {
+    right: calc(var(--column) + var(--pad) + var(--gap));
+  }
+  .modern #touch :is(#boost, #intercept):not(#fire) {
+    bottom: calc(12px + var(--pad) + var(--gap));
   }
 }

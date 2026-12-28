@@ -52,6 +52,8 @@ def check(browser, touch):
             game.locator('#restart').tap()
             page.set_viewport_size({'width': 1080, 'height': 1652})
             expect(game.locator('#view')).to_have_css('height', '1620px')
+            game.locator('#modern').tap()
+            expect(game.locator('#radar')).to_be_visible()
             for upper, lower in [('.mission', '#lives'), ('#pause', '#radar')]:
                 panel = game.locator(upper).bounding_box()
                 gauge = game.locator(lower).bounding_box()

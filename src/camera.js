@@ -40,19 +40,25 @@ function cockpit() {
 export class FlightCamera extends THREE.PerspectiveCamera {
   constructor(plane) {
     super(plane.definition.camera.chaseFov, 1, 0.05, 4000)
+    this.rails = cockpit()
+    this.attachPlane(plane)
+  }
+
+  attachPlane(plane) {
     this.config = plane.definition.camera
     this.plane = plane
     this.glass = plane.mesh.getObjectByName('canopy')
-    this.rails = cockpit()
     plane.mesh.add(this.rails)
     this.rails.visible = false
     this.side = 0
-    this.resize(1)
+    this.fov = this.config.chaseFov
+    this.resize(this.aspect)
   }
 
   resize(aspect) {
     this.aspect = aspect
-    this.back = Math.max(this.config.chaseDistance, 14.4 / aspect)
+    const jet = this.plane.definition.modern
+    this.back = Math.max(this.config.chaseDistance + (jet ? 2.7 : 0), (jet ? 15.6 : 14.4) / aspect)
     this.updateProjectionMatrix()
   }
 
@@ -75,10 +81,16 @@ export class FlightCamera extends THREE.PerspectiveCamera {
     } else {
       // Follow the rotating flight frame even through the top of a loop.
       // Let the nose lead a turn slightly and retain some visible wing bank.
-      const back = this.back + (plane.speed - plane.spec.speed) * 0.018
+      // Leave room for the lower wingtip when rolling, even while the
+      // aircraft is coasting back to level after the stick is released.
+      const bank = Math.max(Math.abs(plane.turn), Math.sin(plane.bank) ** 2)
+      const portrait = 1 - THREE.MathUtils.smoothstep(this.aspect, 0.5, 0.95)
+      const back = this.back + (plane.speed - plane.spec.speed) * 0.018 + 1.6 * bank
       const jitter = shake * Math.sin(time * 87)
       const lift =
-        this.config.heightRatio - Math.max(0, plane.pitch) * 0.094 - 0.035 * Math.abs(plane.turn)
+        this.config.heightRatio -
+        Math.max(Math.max(0, plane.pitch) * 0.094, bank * 0.088) -
+        0.055 * portrait
       this.quaternion.copy(plane.attitude).multiply(rotation.setFromAxisAngle(zAxis, -plane.turn * 0.22))
       this.position
         .set(

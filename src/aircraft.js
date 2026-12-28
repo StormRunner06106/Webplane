@@ -14,9 +14,8 @@ const coated = new THREE.MeshPhongMaterial({
 })
 
 // Aircraft use local -Z as the nose. Bake the static pieces into one mesh.
-function airframe(foe, paint) {
+function geometryKit() {
   const pieces = []
-  const [gold, highlight, shadow] = paint
 
   function add(geo, color, x = 0, y = 0, z = 0, ry = 0, rx = 0) {
     const g = geo.index ? geo.toNonIndexed() : geo
@@ -40,11 +39,11 @@ function airframe(foe, paint) {
     add(new THREE.BoxGeometry(w, h, d), color, x, y, z, ry, rx)
   }
   // Each cross section is [station, half width, half height, vertical offset].
-  function hull(sections, color, steps = 14) {
+  function hull(sections, color, steps = 14, offset = 0) {
     const rings = sections.map(([z, w, h, y = 0]) =>
       Array.from({ length: steps }, (_, i) => {
         const a = ((i + 0.5) * Math.PI * 2) / steps
-        return [Math.sin(a) * w, Math.cos(a) * h + y, z]
+        return [offset + Math.sin(a) * w, Math.cos(a) * h + y, z]
       })
     )
     for (let j = 1; j < rings.length; j++) {
@@ -58,6 +57,18 @@ function airframe(foe, paint) {
     poly(rings[0].slice().reverse(), Array.isArray(color) ? color[0] : color)
     poly(rings.at(-1), Array.isArray(color) ? color.at(-1) : color)
   }
+  function finish(glass) {
+    const body = mergeGeometries(pieces)
+    const canopy = glass.length ? mergeGeometries(glass) : null
+    for (const geo of [...pieces, ...glass]) geo.dispose()
+    return { body, canopy }
+  }
+  return { pieces, poly, box, hull, finish }
+}
+
+function airframe(foe, paint) {
+  const { pieces, poly, box, hull, finish } = geometryKit()
+  const [gold, highlight, shadow] = paint
 
   hull(
     [
@@ -163,33 +174,6 @@ function airframe(foe, paint) {
     for (const u of [1.65, 2.5, 3.86, 5.42]) stripe(u, u + 0.018, 0.76, 1, navy)
     for (const u of [1.65, 3.86]) stripe(u, u + 0.013, 0.12, 0.754, shadow)
 
-    if (!foe) {
-      // Painted star roundels on both upper wing surfaces.
-      const decal = (a, r) => {
-        const u = 2.98 + Math.cos(a) * r
-        return [side * u, -0.049 + 0.077 * u - 0.026 * Math.sin(a) * r, -0.22 + Math.sin(a) * r]
-      }
-      poly(
-        Array.from({ length: 24 }, (_, i) => decal((i * Math.PI) / 12, 0.605)),
-        navy
-      )
-      const paint = (a, r) => {
-        const p = decal(a, r)
-        p[1] += 0.009
-        return p
-      }
-      for (let j = 0; j < 10; j++) {
-        const angle = -Math.PI / 2 + (j * Math.PI) / 5
-        poly(
-          [
-            paint(0, 0),
-            paint(angle, j % 2 ? 0.213 : 0.511),
-            paint(angle + Math.PI / 5, j % 2 ? 0.511 : 0.213),
-          ],
-          ivory
-        )
-      }
-    }
     box(side * 5.807, 0.368, -0.094, 0.092, 0.092, 0.22, side < 0 ? 0xff3023 : 0x18eda5)
     for (const u of [1.45, 1.95]) {
       box(side * u, 0.01, -1.6, 0.118, 0.126, 0.83, navy)
@@ -232,12 +216,144 @@ function airframe(foe, paint) {
     }
   }
   box(0, 1.65, 3.88, 0.119, 0.054, 0.585, navy)
-  const result = {
-    body: mergeGeometries(pieces),
-    canopy: foe ? null : mergeGeometries(glassPieces),
+  return finish(glassPieces)
+}
+
+function jet(foe, paint) {
+  const { pieces, poly, box, hull, finish } = geometryKit()
+  const [body, light, dark] = paint
+  const trim = foe ? ivory : 0xffb415
+  hull(
+    [
+      [-6.65, 0.045, 0.045],
+      [-5.25, 0.48, 0.37],
+      [-4.9, 0.55, 0.42],
+      [-3.2, 0.72, 0.59],
+      [-1.6, 0.85, 0.71],
+      [0.25, 1.1, 0.76],
+      [1.8, 1.2, 0.65],
+      [3.65, 0.68, 0.38],
+      [4.45, 0.14, 0.16],
+    ],
+    [navy, dark, light, body, light, body, dark, navy],
+    10
+  )
+  hull(
+    [
+      [0, 0.49, 0.48, 0.54],
+      [1.1, 0.4, 0.38, 0.48],
+      [2.5, 0.32, 0.23, 0.4],
+      [3.85, 0.16, 0.08, 0.25],
+    ],
+    [body, light, dark],
+    8
+  )
+  const glassStart = pieces.length
+  hull(
+    [
+      [-3.74, 0.25, 0.12, 0.48],
+      [-2.95, 0.49, 0.55, 0.58],
+      [-2.5, 0.54, 0.68, 0.63],
+      [-1.28, 0.55, 0.74, 0.65],
+      [-1.18, 0.56, 0.75, 0.65],
+      [-0.32, 0.51, 0.63, 0.65],
+      [0.5, 0.44, 0.3, 0.67],
+    ],
+    [0x27719a, 0x80dcf3, 0x164476, navy, 0x236189, 0x0a213d],
+    12
+  )
+  const glass = foe ? [] : pieces.splice(glassStart)
+
+  for (const s of [-1, 1]) {
+    // Twin intakes, engine nacelles, and stepped exhaust nozzles.
+    hull(
+      [
+        [-2.24, 0.47, 0.39, -0.16],
+        [-2.1, 0.56, 0.47, -0.16],
+        [-0.6, 0.63, 0.59, -0.06],
+        [1, 0.68, 0.68],
+        [3.3, 0.64, 0.65],
+        [3.55, 0.62, 0.63],
+        [3.69, 0.61, 0.62],
+        [4.12, 0.57, 0.57],
+        [4.63, 0.5, 0.5],
+        [4.68, 0.42, 0.42],
+      ],
+      [rubber, dark, body, body, dark, silver, navy, 0x394456, rubber],
+      12,
+      s * 0.85
+    )
+    // Each panel runs from leading edge (v = 0) to trailing edge (v = 1).
+    function panel(point, a, b, c, d, color, lift = 0) {
+      poly([point(a, c, lift), point(b, c, lift), point(b, d, lift), point(a, d, lift)], color)
+    }
+    const wing = (x, v, h) => [
+      x * s,
+      0.22 - x * 0.021 - v * 0.08 + h,
+      THREE.MathUtils.lerp(-3.48 + x * 0.87, 2.65 - x * 0.095, v),
+    ]
+    const tail = (x, v, h) => [
+      x * s,
+      0.14 - x * 0.065 + h,
+      THREE.MathUtils.lerp(1.75 + x * 0.72, 5.28 - x * 0.18, v),
+    ]
+    for (const [surface, tip] of [
+      [wing, 5.72],
+      [tail, 3.55],
+    ]) {
+      panel(surface, 0.75, tip, 0, 1, body)
+      panel(surface, 0.75, tip, 0, 1, dark, -0.13)
+      panel(surface, 0.75, tip, 0, 0.09, light, 0.008)
+      panel(surface, 0.75, tip, 0.74, 0.765, navy, 0.009)
+      panel(surface, 0.75, tip, 0.765, 1, dark, 0.009)
+      for (const v of [0, 1]) {
+        poly(
+          [surface(0.75, v, 0), surface(tip, v, 0), surface(tip, v, -0.13), surface(0.75, v, -0.13)],
+          dark
+        )
+      }
+      poly(
+        [surface(tip, 0, 0), surface(tip, 1, 0), surface(tip, 1, -0.13), surface(tip, 0, -0.13)],
+        navy
+      )
+      panel(surface, tip - 0.48, tip, 0, 1, navy, 0.015)
+      panel(surface, tip - 0.47, tip - 0.26, 0, 1, trim, 0.023)
+    }
+    panel(wing, 1.48, 2.15, 0.09, 0.74, dark, 0.01)
+    panel(wing, 3.9, 3.94, 0.09, 1, dark, 0.01)
+    // Canted vertical stabilizers and split rudders.
+    const fin = (y, v, h) => [
+      s * (1.08 + y * 0.39 + h),
+      y,
+      THREE.MathUtils.lerp(0.63 + y * 0.93, 4.04 + y * 0.04, v),
+    ]
+    for (const h of [-0.063, 0.063]) {
+      panel(fin, 0.28, 1.81, 0, 1, body, h)
+      panel(fin, 1.81, 2.18, 0, 1, navy, h)
+      panel(fin, 2.18, 2.4, 0, 1, trim, h)
+      panel(fin, 0.28, 1.81, 0.7, 1, dark, h * 1.2)
+    }
+    for (const v of [0, 1]) {
+      poly([fin(0.28, v, -0.063), fin(2.4, v, -0.063), fin(2.4, v, 0.063), fin(0.28, v, 0.063)], dark)
+    }
+    poly([fin(2.4, 0, -0.063), fin(2.4, 1, -0.063), fin(2.4, 1, 0.063), fin(2.4, 0, 0.063)], trim)
+    box(s * 5.72, 0, 1.62, 0.13, 0.15, 1.98, navy)
+    box(s * 5.72, 0.06, 2.53, 0.15, 0.12, 0.16, s < 0 ? 0xff3023 : 0x18eda5)
+    box(s * 3.68, -0.12, 0.72, 0.13, 0.45, 1.35, dark)
+    hull(
+      [
+        [-0.98, 0.025, 0.025, -0.35],
+        [-0.54, 0.13, 0.13, -0.35],
+        [1.82, 0.13, 0.13, -0.35],
+        [2.1, 0.12, 0.12, -0.35],
+      ],
+      [navy, ivory, dark],
+      8,
+      3.68 * s
+    )
+    box(s * 3.68, -0.35, 1.87, 0.63, 0.05, 0.36, silver)
   }
-  for (const geo of [...pieces, ...glassPieces]) geo.dispose()
-  return result
+  return finish(glass)
 }
 
 const bodies = new Map()
@@ -248,24 +364,48 @@ const blur = new THREE.MeshBasicMaterial({
   side: THREE.DoubleSide,
   depthWrite: false,
 })
-export function makePlane(foe, paint) {
-  const key = [foe, ...paint].join(':')
-  if (!bodies.has(key)) bodies.set(key, airframe(foe, paint))
+const propDisc = new THREE.RingGeometry(0.39, 1.78, 48)
+const propBlade = new THREE.RingGeometry(0.45, 1.77, 12, 1, 0, 0.58)
+const flame = new THREE.CylinderGeometry(0.015, 0.39, 1.6, 12).rotateX(Math.PI / 2).translate(0, 0, 0.8)
+const glow = new THREE.MeshBasicMaterial({
+  color: 0xff852a,
+  transparent: true,
+  opacity: 0.82,
+  depthWrite: false,
+})
+const core = new THREE.MeshBasicMaterial({ color: 0xfff5ba })
+
+export function makePlane(foe, paint, modern = false) {
+  const key = [modern, foe, ...paint].join(':')
+  if (!bodies.has(key)) bodies.set(key, modern ? jet(foe, paint) : airframe(foe, paint))
   const { body, canopy } = bodies.get(key)
   const plane = new THREE.Mesh(body, coated)
-  if (!foe) {
+  if (modern) {
+    const engines = new THREE.Group()
+    engines.name = 'exhaust'
+    engines.position.z = 4.69
+    for (const s of [-1, 1]) {
+      const nozzle = new THREE.Mesh(flame, glow)
+      nozzle.position.x = s * 0.85
+      const center = new THREE.Mesh(flame, core)
+      center.scale.set(0.74, 0.74, 1.13)
+      nozzle.add(center)
+      engines.add(nozzle)
+    }
+    plane.add(engines)
+  } else {
     const prop = new THREE.Group()
     prop.name = 'propeller'
     prop.position.z = -3.21
-    prop.add(new THREE.Mesh(new THREE.RingGeometry(0.39, 1.78, 48), blur))
+    prop.add(new THREE.Mesh(propDisc, blur))
     for (let i = 0; i < 3; i++) {
-      const arc = new THREE.Mesh(
-        new THREE.RingGeometry(0.45, 1.77, 12, 1, (i * 2 * Math.PI) / 3, 0.58),
-        blur
-      )
+      const arc = new THREE.Mesh(propBlade, blur)
+      arc.rotation.z = (i * 2 * Math.PI) / 3
       prop.add(arc)
     }
     plane.add(prop)
+  }
+  if (!foe) {
     const window = new THREE.Mesh(canopy, coated)
     window.name = 'canopy'
     plane.add(window)
