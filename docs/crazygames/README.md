@@ -8,7 +8,7 @@ Chase enemy fighters through an alpine river valley. Pull a loop, roll past inco
 
 Choose Classic for a yellow propeller fighter or Modern for a jet. Hold **W + Down** to take off from the aircraft carrier, then release as you climb. Enemy fighters launch from nearby airstrips. Shoot down five to clear the first wave. In Classic, a yellow crosshair means the guns lead the target. In Modern, use the radar to find enemies and wait for a yellow box to lock a missile onto a jet.
 
-Red screen edges warn you of an incoming missile. Hold a hard turn to shake it, duck behind a ridge or launch a guided interceptor. Enemies can shake your missiles too. Try firing at closer range or as they straighten out. Watch the weapon timers before your next attack.
+Red screen edges warn you of an incoming missile. Watch its exhaust trail and turn across its path, duck behind a ridge or launch a guided interceptor. A late turn can still get you hit. Take your own shots head-on or from behind an enemy. Watch the weapon timers before your next attack.
 
 You start with three lives. Each wave you clear earns 500 bonus points and restores one missing life. A dive gives you speed, but you'll need room to pull up. If an enemy slips past, look out over either wing before you bank into pursuit.
 

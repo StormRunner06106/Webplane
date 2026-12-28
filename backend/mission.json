@@ -52,19 +52,17 @@
     "lockAngle": 0.68,
     "launchRanges": [1100, 740, 950, 580, 1250],
     "patrolOffset": [170, 85, -1780],
-    "missileSpeed": 265,
+    "missileSpeed": 170,
     "missileReload": 2.6,
-    "interceptorSpeed": 320,
+    "interceptorSpeed": 245,
     "interceptorReload": 5,
-    "hostileSpeed": 224,
+    "hostileSpeed": 170,
     "hostileReload": 6.5,
-    "missileLife": 14,
+    "missileLife": 24,
     "seeker": {
-      "turnRate": 0.55,
-      "viewAngle": 0.78,
-      "courseMemory": 1.2,
-      "breakAngle": 0.42,
-      "grace": 0.26
+      "turnRate": 0.35,
+      "viewAngle": 0.94,
+      "grace": 0.46
     }
   },
   "waves": {

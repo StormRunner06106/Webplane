@@ -7,6 +7,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three'
+import { MissileTrail } from './trail.js'
 
 const tracer = new BoxGeometry(0.13, 0.13, 4.75)
 const spark = new IcosahedronGeometry(1, 0)
@@ -21,7 +22,6 @@ const nose = new Vector3(0, 0, 1)
 const steering = new Quaternion()
 const direction = new Vector3()
 const course = new Vector3()
-const targetCourse = new Vector3()
 const relative = new Vector3(),
   impact = new Vector3(),
   muzzle = new Vector3()
@@ -38,25 +38,12 @@ export function lead(origin, target, speed, out) {
   return out.copy(target.position).addScaledVector(v, t)
 }
 
-// Track the target's recent direction of travel. A roll in place or a
-// throttle change alone cannot shake a missile. A sustained hard turn can.
-function lostTrack(shot, alignment, dt) {
-  const { seeker, track, target } = shot
-  targetCourse.copy(target.velocity).normalize()
-  const turning =
-    track.lengthSq() > 0 &&
-    targetCourse.lengthSq() > 0 &&
-    track.dot(targetCourse) < Math.cos(seeker.breakAngle)
-  track.lerp(targetCourse, 1 - Math.exp(-dt / seeker.courseMemory)).normalize()
-  const outside = alignment < Math.cos(seeker.viewAngle)
-  shot.lostTime = outside || turning ? shot.lostTime + dt : 0
-  return shot.lostTime >= seeker.grace
-}
-
 export class Combat {
   nextId = 0
   rounds = []
   particles = []
+  trails = new Set()
+  time = 0
   constructor(scene, rules) {
     this.rules = rules
     this.scene = scene
@@ -95,7 +82,11 @@ export class Combat {
     mesh.position.addScaledVector(direction, 3)
     mesh.quaternion.setFromUnitVectors(nose, direction)
     this.scene.add(mesh)
+    const trail = new MissileTrail(kind)
+    this.scene.add(trail)
+    this.trails.add(trail)
     const shot = {
+      trail,
       id: this.nextId++,
       kind,
       target,
@@ -107,7 +98,6 @@ export class Combat {
       speed,
       turnRate: interceptor ? 5 : jet.seeker.turnRate,
       seeker: jet.seeker,
-      track: target.velocity.clone().normalize(),
       lostTime: 0,
     }
     // The interceptor draws the seeker away, including on a rear approach.
@@ -120,7 +110,6 @@ export class Combat {
       const lock = mission.target(true, shot)
       if (lock && lock !== shot.target) {
         shot.target = lock
-        shot.track.copy(lock.velocity).normalize()
         shot.lostTime = 0
       }
     }
@@ -133,11 +122,17 @@ export class Combat {
     direction.subVectors(target.position, position).normalize()
     course.copy(shot.velocity).normalize()
     if (kind === 'missile' || (kind === 'hostile' && !target.kind)) {
-      if (lostTrack(shot, direction.dot(course), dt)) {
+      // A turning aircraft can still be on a collision course. Only lose
+      // sight when it actually leaves the missile's view. Even then the
+      // round can coast into a nearby aircraft before the lock times out.
+      const visible = course.dot(direction) >= Math.cos(shot.seeker.viewAngle)
+      shot.lostTime = visible ? 0 : shot.lostTime + dt
+      if (shot.lostTime >= shot.seeker.grace) {
         shot.ttl = 0
         if (!mission.message) mission.announce(shot.hostile ? 'Missile evaded' : 'Missile lost lock', 1)
         return
       }
+      if (!visible) return
       lead(position, target, shot.speed, direction).sub(position).normalize()
     }
     // Rotate about the shortest arc from the *current* course. A seeker
@@ -202,6 +197,7 @@ export class Combat {
   }
 
   advance(dt, mission) {
+    this.time += dt
     for (let i = this.rounds.length - 1; i >= 0; i--) {
       const shot = this.rounds[i]
       const point = shot.mesh.position
@@ -209,7 +205,12 @@ export class Combat {
       if (shot.target && shot.ttl > 0) this.guide(shot, dt, mission)
       if (shot.ttl > 0) {
         point.addScaledVector(shot.velocity, dt)
-        if (point.y <= mission.ground(point.x, -point.z) || mission.world?.obstacle(point)) shot.ttl = 0
+        shot.trail?.emit(point, this.time)
+        if (point.y <= mission.ground(point.x, -point.z) || mission.world?.obstacle(point)) {
+          shot.ttl = 0
+          if (shot.kind === 'hostile' && !this.incoming && !mission.message)
+            mission.announce('Missile evaded', 1)
+        }
       }
       // Physics steps are at most 1/90 s. Even at closing speed a round
       // crosses less than the collision diameter in one step.
@@ -233,6 +234,13 @@ export class Combat {
         this.rounds.splice(i, 1)
       }
     }
+    for (const trail of this.trails) {
+      trail.material.uniforms.time.value = this.time
+      if (this.time >= trail.end) {
+        trail.dispose()
+        this.trails.delete(trail)
+      }
+    }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i]
       p.life -= dt
@@ -249,6 +257,9 @@ export class Combat {
     }
   }
   clear() {
+    for (const trail of this.trails) trail.dispose()
+    this.trails.clear()
+    this.time = 0
     for (const p of [...this.particles, ...this.rounds]) p.mesh.removeFromParent()
     this.particles.length = this.rounds.length = 0
   }

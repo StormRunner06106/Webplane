@@ -46,7 +46,7 @@ A hard landing or a collision with water, terrain, trees, the carrier tower or o
 
 **Modern** has jets, a 1,400-meter radar and guided missiles. The yellow box marks the enemy predicted to be closest to your aim at interception. Space needs a lock. The missile updates its aim as aircraft move and can switch to a better target if it still has room to turn. Each launch takes 2.6 seconds to recharge.
 
-Both sides can evade guided missiles. A missile follows a sharp change of course briefly, then loses lock if the turn continues or the target leaves its field of view. Close the range or wait for the enemy to straighten out before firing. When the red border warns you of an incoming missile, make a hard turn or pull up, duck behind a ridge, or press Ctrl to draw it away with a guided interceptor. The interceptor recharges in five seconds and fires only when a threat is present.
+Both sides fire 170 m/s missiles, just above the jet's 155 m/s maximum boost speed. White exhaust trails show the path they have flown. A missile can follow a turn if it stays lined up. A sharp change across its path can make it overshoot, but a last-second turn may still leave you in its path. When the red border warns you of an incoming missile, use terrain for cover or press Ctrl to draw it away with a guided interceptor. The interceptor recharges in five seconds and fires only when a threat is present.
 
 On a touchscreen, drag the stick to fly, hold either side of the scenery to look over that wing, and use **Boost** and **Brake** for speed. Use **Fire** in Classic or **Missile**, **Gun** and **Defend** in Modern. Clearing a wave earns 500 bonus points and restores one missing life.
 
