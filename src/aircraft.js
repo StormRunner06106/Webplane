@@ -97,6 +97,7 @@ function airframe(foe) {
     rubber
   )
   // Glass bubble and curved, raised canopy frames.
+  const firstGlassPiece = pieces.length
   const glass = [
     [-1.85, 0.41, 0.27, 0.53],
     [-1.15, 0.568, 0.6, 0.645],
@@ -123,6 +124,7 @@ function airframe(foe) {
     )
   }
   box(0, 1.315, -0.36, 0.062, 0.045, 0.95, navy)
+  const glassPieces = foe ? [] : pieces.splice(firstGlassPiece)
   box(0, 0.79, 1.43, 0.045, 0.49, 0.068, navy, 0, 0.15)
 
   for (const side of [-1, 1]) {
@@ -232,8 +234,11 @@ function airframe(foe) {
     }
   }
   box(0, 1.65, 3.88, 0.119, 0.054, 0.585, navy)
-  const result = mergeGeometries(pieces)
-  for (const geo of pieces) geo.dispose()
+  const result = {
+    body: mergeGeometries(pieces),
+    canopy: foe ? null : mergeGeometries(glassPieces),
+  }
+  for (const geo of [...pieces, ...glassPieces]) geo.dispose()
   return result
 }
 
@@ -247,9 +252,11 @@ const blur = new THREE.MeshBasicMaterial({
 })
 export function makePlane(foe = false) {
   if (!bodies.has(foe)) bodies.set(foe, airframe(foe))
-  const plane = new THREE.Mesh(bodies.get(foe), coated)
+  const { body, canopy } = bodies.get(foe)
+  const plane = new THREE.Mesh(body, coated)
   if (!foe) {
     const prop = new THREE.Group()
+    prop.name = 'propeller'
     prop.position.z = -3.21
     prop.add(new THREE.Mesh(new THREE.RingGeometry(0.39, 1.78, 48), blur))
     for (let i = 0; i < 3; i++) {
@@ -260,6 +267,9 @@ export function makePlane(foe = false) {
       prop.add(arc)
     }
     plane.add(prop)
+    const window = new THREE.Mesh(canopy, coated)
+    window.name = 'canopy'
+    plane.add(window)
   }
   return plane
 }
