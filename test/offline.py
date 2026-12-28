@@ -75,7 +75,7 @@ def keyboard(page):
     restart(page)
 
     # A continuous pull must come back down on the far side of the loop.
-    with hold(page, 'ArrowUp'):
+    with hold(page, 'ArrowDown'):
         page.wait_for_function("Number(document.querySelector('#alt').textContent) > 165")
         page.wait_for_function("Number(document.querySelector('#alt').textContent) < 120")
     restart(page)
@@ -86,7 +86,7 @@ def keyboard(page):
           return heading > 155 && heading < 205
         }""")
     restart(page)
-    with hold(page, 'ArrowDown'):
+    with hold(page, 'ArrowUp'):
         page.wait_for_function("Number(document.querySelector('#alt').textContent) < 95")
     page.keyboard.press('Escape')
     page.locator('#restart').click()
@@ -132,7 +132,7 @@ def touch(page):
     press('#view', "document.querySelector('#look').textContent === 'Right view' && !document.querySelector('#look').hidden")
     expect(page.locator('#look')).to_be_hidden()
     press('#fire', "Number(document.querySelector('#score').textContent) > 0")
-    press('#stick', "Number(document.querySelector('#alt').textContent) > 108", vertical=0.23)
+    press('#stick', "Number(document.querySelector('#alt').textContent) > 108", vertical=0.77)
     press('#boost', "Number(document.querySelector('#speed').textContent) > 310")
     press('#brake', "Number(document.querySelector('#speed').textContent) < 230")
     page.set_viewport_size({'width': 844, 'height': 390})
@@ -145,7 +145,7 @@ def touch(page):
     press('#fire', "Number(document.querySelector('#score').textContent) > 0")
     press('#gun', "Number(document.querySelector('#gun-status').textContent) < 20")
     press('#stick', "document.querySelector('#strip').getAttribute('aria-label') !== 'Heading 0°'", horizontal=0.8)
-    press('#stick', "Number(document.querySelector('#alt').textContent) < 101", vertical=0.8)
+    press('#stick', "Number(document.querySelector('#alt').textContent) < 101", vertical=0.2)
     page.locator('#pause').tap()
     page.locator('#restart').tap()
     page.set_viewport_size({'width': 390, 'height': 844})

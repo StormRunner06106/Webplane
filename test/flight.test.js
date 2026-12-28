@@ -14,6 +14,17 @@ function fly(plane, controls, seconds) {
   }
 }
 
+test('a pull follows the banked wing axis, including inverted flight', () => {
+  for (const bank of [-Math.PI / 4, Math.PI / 4, Math.PI / 2, Math.PI]) {
+    const plane = new PlayerPlane(definition)
+    plane.bank = bank
+    fly(plane, { pitch: 1 }, 0.7)
+    const climb = plane.velocity.clone().setZ(0).normalize()
+    assert.ok(Math.abs(climb.x + Math.sin(bank)) < 0.001)
+    assert.ok(Math.abs(climb.y - Math.cos(bank)) < 0.001)
+  }
+})
+
 for (const direction of [-1, 1]) {
   test('vertical loop through inversion, pitch ' + direction, () => {
     const plane = new PlayerPlane(definition)

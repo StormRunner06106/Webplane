@@ -22,7 +22,7 @@ Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. The g
 
 | Action | Classic | Modern |
 | --- | --- | --- |
-| Pitch up or down, hold for a loop | ↑ / ↓ | ↑ / ↓ |
+| Pull up or dive, hold for a loop | ↓ / ↑ | ↓ / ↑ |
 | Turn and roll continuously | ← / → | ← / → |
 | Roll around the nose | Q / E | Q / E |
 | Increase or decrease throttle | W / S | W / S |
@@ -38,7 +38,7 @@ The plane carries momentum through control changes. Slow down to turn more tight
 
 **Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 20 paired shots per magazine and a 2.4-second automatic reload.
 
-**Modern** has jets, a 520-meter radar and missiles. A yellow box shows the locked target and its distance. Missiles home on that target or fly straight when fired without a lock. Each launch takes 2.6 seconds to recharge. A red screen border warns of incoming missiles. Put terrain between you and the missile, break its lock with a hard turn, or press Ctrl to draw it away with a guided interceptor. The interceptor recharges in five seconds and fires only when a threat is present.
+**Modern** has jets, a 1,400-meter radar and guided missiles. The yellow box marks the enemy predicted to be closest to your aim at interception. Space needs a lock. The missile updates its aim as aircraft move and can switch to a better target if it still has room to turn. Each launch takes 2.6 seconds to recharge. A red screen border warns of incoming missiles. Put terrain between you and the missile, break its lock with a hard turn, or press Ctrl to draw it away with a guided interceptor. The interceptor recharges in five seconds and fires only when a threat is present.
 
 On a touchscreen, drag the stick to fly, hold either side of the scenery to look over that wing, and use **Boost** and **Brake** for speed. Use **Fire** in Classic or **Missile**, **Gun** and **Defend** in Modern. Clearing a wave earns 500 bonus points and restores one missing life.
 

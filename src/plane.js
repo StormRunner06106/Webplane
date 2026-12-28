@@ -10,8 +10,8 @@ const localPitch = new Quaternion()
 const horizontalRight = new Vector3()
 const gravity = 9.81
 
-// The nose is local -Z. The flight frame is independent of decorative trim and
-// coordinated bank so a banked turn doesn't force the nose into the ground.
+// The nose is local -Z. Keep a chase reference separate from the banked
+// airframe so the player sees the wings roll while the horizon stays readable.
 export class Plane {
   constructor(definition, spec, enemy) {
     this.definition = definition
@@ -24,6 +24,7 @@ export class Plane {
     this.velocity = new Vector3()
     this.forward = new Vector3()
     this.attitude = new Quaternion()
+    this.airframe = new Quaternion()
     this.bank = 0
     this.speed = spec.speed
     this.heading = 0
@@ -50,10 +51,8 @@ export class Plane {
     if (Math.hypot(this.forward.x, this.forward.z) > 0.001) {
       this.heading = MathUtils.radToDeg(Math.atan2(this.forward.x, -this.forward.z))
     }
-    this.mesh.quaternion
-      .copy(this.attitude)
-      .multiply(rotation.setFromAxisAngle(zAxis, this.bank))
-      .multiply(localPitch.setFromAxisAngle(xAxis, trim))
+    this.airframe.copy(this.attitude).multiply(rotation.setFromAxisAngle(zAxis, this.bank))
+    this.mesh.quaternion.copy(this.airframe).multiply(localPitch.setFromAxisAngle(xAxis, trim))
   }
 
   get rateLimit() {
@@ -88,7 +87,7 @@ export class PlayerPlane extends Plane {
     this.position.fromArray(this.spec.position)
     this.attitude.fromArray(this.spec.rotation).normalize()
     this.speed = this.throttle = this.spec.speed
-    this.pitch = this.turn = this.roll = this.bank = this.bankRate = 0
+    this.pitch = this.turn = this.roll = this.bank = this.bankRate = this.bankHold = 0
     this.health = this.spec.health
     this.protection = 0
     this.sync(0.052)
@@ -108,24 +107,29 @@ export class PlayerPlane extends Plane {
     this.turn = damp(this.turn, input.turn, 3, dt)
     this.roll = damp(this.roll, input.roll, 4, dt)
 
-    // Holding the stick rolls continuously. On release, level along the
-    // shortest arc, keeping angular momentum as the controls reverse.
+    // Let the pilot set a bank, then pull through the turn. Level only
+    // after returning the stick to neutral, never during a pull or push.
+    this.bankHold = input.turn || input.pitch ? 0.55 : Math.max(0, this.bankHold - dt)
     const level = Math.atan2(-Math.sin(this.bank), Math.cos(this.bank))
-    const desiredRate = input.turn ? -input.turn * rules.bankRate : clamp(level * 2.6, -2, 2)
-    this.bankRate = damp(this.bankRate, desiredRate, 4.5, dt)
+    const desiredRate = this.bankHold ? -input.turn * rules.bankRate : clamp(level * 2.6, -2, 2)
+    this.bankRate = damp(this.bankRate, desiredRate, !input.turn && this.bankHold ? 12 : 4.5, dt)
     this.bank += this.bankRate * dt
 
     // Integrate about the aircraft's own axes. There is no Euler pitch limit,
     // horizon snap or world-up lookAt singularity when the nose goes vertical.
-    const yaw = this.turn * rules.turnRate
+    const yaw = this.turn * rules.turnRate * (1 - Math.abs(this.pitch))
     const pitch = this.pitch * rules.pitchRate
     const rate = Math.hypot(yaw, pitch)
     const scale = this.rateLimit / Math.max(this.rateLimit, rate)
-    this.attitude
+    // Pitch about the rolled wing axis. Remove only the display bank
+    // when recovering the chase reference for the next step.
+    this.airframe
+      .copy(this.attitude)
       .multiply(rotation.setFromAxisAngle(yAxis, -yaw * scale * dt))
-      .multiply(rotation.setFromAxisAngle(xAxis, pitch * scale * dt))
       .multiply(rotation.setFromAxisAngle(zAxis, -this.roll * rules.rollRate * dt))
-      .normalize()
+      .multiply(rotation.setFromAxisAngle(zAxis, this.bank))
+      .multiply(rotation.setFromAxisAngle(xAxis, pitch * scale * dt))
+    this.attitude.copy(this.airframe).multiply(rotation.setFromAxisAngle(zAxis, -this.bank)).normalize()
     // Ease an unattended climb back toward the horizon above the valley.
     // An active pull or push always keeps full authority for loops.
     if (this.position.y > rules.levelAbove && this.forward.y > 0 && !input.pitch) {

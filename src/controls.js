@@ -85,7 +85,7 @@ export class Controls {
     const touchBoost = this.keys.has('TouchBoost')
     this.tapped.clear()
     return {
-      pitch: MathUtils.clamp(axis('ArrowUp', 'ArrowDown') + this.stick.y, -1, 1),
+      pitch: MathUtils.clamp(axis('ArrowDown', 'ArrowUp') - this.stick.y, -1, 1),
       turn: MathUtils.clamp(axis('ArrowRight', 'ArrowLeft') + this.stick.x, -1, 1),
       roll: axis('KeyE', 'KeyQ'),
       throttle: Number(touchBoost || this.keys.has('KeyW')) - Number(this.keys.has('KeyS')),

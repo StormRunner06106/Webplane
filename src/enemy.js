@@ -18,14 +18,15 @@ export class Enemy extends Plane {
   }
 
   form(player, aspect, ground, opening = false) {
-    const [x, y, z] = this.spec.offset
+    const patrol = this.definition.modern && opening && this.slot === 1
+    const [x, y, z] = patrol ? this.definition.jet.patrolOffset : this.spec.offset
     this.position
       .set(x * Math.min(1, aspect), y, z - (opening ? 0 : this.definition.waves.reinforcementDepth))
       .applyQuaternion(player.attitude)
       .add(player.position)
     this.position.y = Math.max(this.position.y, ground(this.position.x, -this.position.z) + 32)
     this.speed = this.spec.speed
-    this.yaw = -MathUtils.degToRad(player.heading)
+    this.yaw = -MathUtils.degToRad(player.heading) + (patrol ? Math.PI : 0)
     this.pitch = Math.asin(clamp(player.forward.y, -1, 1))
     this.yawRate = this.pitchRate = 0
     this.attitude.setFromEuler(angles.set(this.pitch, this.yaw, 0, 'YXZ'))

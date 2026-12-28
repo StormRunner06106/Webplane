@@ -158,6 +158,36 @@ function incoming() {
   return m
 }
 
+test('a missile predicts crossings and can acquire a better reachable target after launch', () => {
+  const { mission: m } = setup()
+  m.reset(true)
+  const [a, b, c] = m.enemies
+  a.position.set(0, 104, -500)
+  a.velocity.set(70, 0, 0)
+  b.position.set(-100, 104, -500)
+  b.velocity.set(53, 0, 0)
+  c.position.set(10, 104, 150)
+  assert.equal(m.target(), b)
+  m.combat.launch(m.player, b, 'missile')
+  const [shot] = m.combat.rounds
+  a.velocity.setScalar(0)
+  b.velocity.setScalar(0)
+  m.combat.advance(1 / 90, m)
+  assert.equal(shot.target, a)
+  for (const enemy of m.enemies) enemy.position.z = 100
+  m.update(0.02, { ...input, fire: true })
+  assert.equal(m.reload.missile, 0)
+})
+
+test('the approaching jet fires from beyond the old radar limit', () => {
+  const { mission: m } = setup()
+  m.reset(true)
+  m.update(5.1, input)
+  const incoming = m.combat.rounds.find((r) => r.kind === 'hostile')
+  assert.ok(incoming.position.distanceTo(m.player.position) > 600)
+  assert.equal(incoming.target, m.player)
+})
+
 test('switching versions replaces every airframe and disposes the previous squadron', () => {
   const { mission: m, pilots } = setup()
   for (const modern of [true, false, true]) {

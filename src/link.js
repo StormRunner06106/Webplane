@@ -8,7 +8,7 @@ export const offlineMission = { ...embedded, world: landscape }
 function aircraft(plane) {
   return {
     position: plane.position.toArray(),
-    rotation: plane.attitude.toArray(),
+    rotation: plane.airframe.toArray(),
     modelRotation: plane.mesh.quaternion.toArray(),
     velocity: plane.velocity.toArray(),
     speed: plane.speed,

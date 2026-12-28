@@ -126,9 +126,9 @@ def exercise(page, url, mission):
     faster = tracked('acceleration', lambda s: s['player']['speed'] > 79)
     page.keyboard.up('w')
     assert faster['player']['throttle'] > initial['player']['throttle']
-    page.keyboard.down('ArrowUp')
+    page.keyboard.down('ArrowDown')
     climb = tracked('climb', lambda s: s['player']['position'][1] > 140)
-    page.keyboard.up('ArrowUp')
+    page.keyboard.up('ArrowDown')
     assert climb['player']['velocity'][1] > 0
     assert climb['player']['rotation'] != initial['player']['rotation']
 

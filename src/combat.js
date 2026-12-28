@@ -97,6 +97,10 @@ export class Combat {
   }
 
   guide(shot, dt, mission) {
+    if (shot.kind === 'missile') {
+      const lock = mission.target(true, shot)
+      if (lock) shot.target = lock
+    }
     const { target, mesh, position, kind } = shot
     if (!target) return
     if (target.health === 0 || target.ttl <= 0) {
@@ -108,6 +112,9 @@ export class Combat {
     if (direction.dot(shot.velocity) < -0.15 * shot.speed) {
       shot.ttl = 0
       return
+    }
+    if (kind === 'missile' || (kind === 'hostile' && !target.kind)) {
+      lead(position, target, shot.speed, direction).sub(position).normalize()
     }
     // Rotate about the shortest arc from the *current* course. A seeker
     // can face aft without a discontinuity at the model's negative Z axis.

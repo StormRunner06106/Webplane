@@ -43,16 +43,18 @@
       "maxLoad": 8.5,
       "bankRate": 1.85
     },
-    "radarRange": 520,
-    "lockRange": 460,
-    "lockAngle": 0.2,
+    "radarRange": 1400,
+    "lockRange": 1150,
+    "lockAngle": 0.68,
+    "launchRanges": [1100, 740, 950, 580, 1250],
+    "patrolOffset": [170, 85, -1780],
     "missileSpeed": 265,
     "missileReload": 2.6,
     "interceptorSpeed": 320,
     "interceptorReload": 5,
-    "hostileSpeed": 174,
+    "hostileSpeed": 224,
     "hostileReload": 6.5,
-    "missileLife": 6
+    "missileLife": 14
   },
   "waves": {
     "start": 1,

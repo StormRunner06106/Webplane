@@ -4,6 +4,7 @@ import { Enemy } from './enemy.js'
 import { PlayerPlane } from './plane.js'
 
 const delta = new Vector3()
+const predicted = new Vector3()
 const step = 1 / 90
 
 export function jetMission(base) {
@@ -128,8 +129,9 @@ export class Mission {
     if (this.time >= this.nextSpawn) while (this.enemies.length < limit) this.spawn()
   }
 
-  // The reticle and the guns both follow the nose, including in side views.
-  target(missile = this.modern) {
+  // Compare where each contact will be when the missile reaches it. A
+  // launched missile can change targets only while it has room to turn.
+  target(missile = this.modern, shot = null) {
     const { lockAngle, lockRange } = missile ? this.definition.jet : this.rules
     let nearest = null,
       best = lockAngle
@@ -137,9 +139,26 @@ export class Mission {
       delta.subVectors(enemy.position, this.player.position)
       const range = delta.length()
       if (range > lockRange || range < 1) continue
-      const angle = delta.angleTo(this.player.forward)
-      const error = angle / Math.max(1, 66 / range)
-      if (error < best && angle < 0.24) {
+      let error
+      if (missile) {
+        const origin = shot ? shot.position : this.player.position
+        lead(origin, enemy, this.definition.jet.missileSpeed, predicted)
+        if (shot) {
+          delta.subVectors(predicted, origin)
+          const remaining = delta.length() / shot.speed
+          if (
+            remaining > shot.ttl ||
+            delta.angleTo(shot.velocity) > Math.min(1.4, remaining * shot.turnRate * 0.65)
+          )
+            continue
+        }
+        error = delta.subVectors(predicted, this.player.position).angleTo(this.player.forward)
+      } else {
+        const angle = delta.angleTo(this.player.forward)
+        if (angle >= 0.24) continue
+        error = angle / Math.max(1, 66 / range)
+      }
+      if (error < best) {
         best = error
         nearest = enemy
       }
@@ -152,10 +171,16 @@ export class Mission {
     const jet = this.definition.jet
     if (this.modern && this.time >= this.nextMissile && enemy.age > 2) {
       const range = p.distanceTo(this.player.position)
-      const bearing = delta.subVectors(this.player.position, p).normalize()
-      const closingSpeed = jet.hostileSpeed - this.player.velocity.dot(bearing)
+      const bearing = lead(p, this.player, jet.hostileSpeed, delta).sub(p)
+      const travel = bearing.length() / jet.hostileSpeed
+      const reach = jet.launchRanges[enemy.slot % jet.launchRanges.length]
       // Give the pilot time to react even on a head-on pass.
-      if (range < jet.radarRange && range > closingSpeed * 1.25 && bearing.dot(enemy.forward) > 0.87) {
+      if (
+        range < reach &&
+        travel > 1.25 &&
+        travel < jet.missileLife &&
+        bearing.angleTo(enemy.forward) < jet.lockAngle
+      ) {
         this.combat.launch(enemy, this.player, 'hostile')
         this.nextMissile = this.time + jet.hostileReload
         this.nextAttack = this.time + 4
@@ -197,10 +222,12 @@ export class Mission {
     }
     if (this.modern && primary && !this.reload.missile) {
       const lock = this.target()
-      if (lock) lock.threatUntil = this.time + 1
-      this.combat.launch(this.player, lock, 'missile')
-      this.reload.missile = jet.missileReload
-      this.sound('launch')
+      if (lock) {
+        lock.threatUntil = this.time + 1
+        this.combat.launch(this.player, lock, 'missile')
+        this.reload.missile = jet.missileReload
+        this.sound('launch')
+      } else if (!this.message) this.announce('No missile lock', 0.8)
     }
     if (this.modern && (input.intercept || this.pending.intercept) && !this.reload.interceptor) {
       const threat = this.combat.nearestThreat(this.player)
