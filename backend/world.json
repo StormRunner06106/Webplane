@@ -1,0 +1,90 @@
+{
+  "seed": 0,
+  "valleySpacing": 1200,
+  "river": {
+    "seed": 431,
+    "offsetX": -4,
+    "neighborOffset": 583,
+    "bends": [
+      { "amplitude": 31, "frequency": 0.029, "origin": 92 },
+      { "amplitude": 17, "frequency": 0.012, "origin": 0 }
+    ],
+    "halfWidth": 24,
+    "widthWaves": [
+      { "amplitude": 4, "frequency": 0.026, "phase": 1.5707963267948966 },
+      { "amplitude": 2, "frequency": 0.071, "phase": 0 }
+    ]
+  },
+  "terrain": {
+    "seed": 9817,
+    "heightScale": 1,
+    "crestStart": 320,
+    "crestHeight": 183,
+    "crestVariation": [53, 26],
+    "grassBands": [6, 15, 29, 46],
+    "rockLine": 83,
+    "snowLine": 167
+  },
+  "forest": {
+    "seed": 103,
+    "density": 1,
+    "heightRange": [3.85, 11.35],
+    "treeLine": 74
+  },
+  "sky": {
+    "seed": 732,
+    "fogDensity": 0.00154,
+    "sunDirection": [-0.82, 1, -0.46],
+    "sunIntensity": 2.37,
+    "ambientIntensity": 1.91,
+    "horizonHeight": 365
+  },
+  "mountains": {
+    "far": {
+      "count": 19, "spacing": 243, "distance": 1710,
+      "height": [235, 407], "radius": [370, 550]
+    },
+    "near": {
+      "heights": [314, 403, 290, 387, 291, 222, 178, 269, 348, 264, 394, 286, 320],
+      "spacing": 227, "offsetX": 42, "distance": [1250, 1350], "radius": [280, 450]
+    },
+    "ring": {
+      "farDistance": 1620, "nearDistance": 1300,
+      "farHeight": [250, 440], "nearHeight": [185, 400],
+      "farRadius": 500, "nearRadius": 350
+    }
+  },
+  "clouds": {
+    "formations": [
+      { "x": -642, "height": 244, "forward": 925, "radius": 127 },
+      { "x": 482, "height": 262, "forward": 984, "radius": 114 },
+      { "x": -279, "height": 263, "forward": 1007, "radius": 50 }
+    ],
+    "far": { "count": 9, "width": 3250, "height": [264, 374], "distance": [1450, 1660], "radius": [55, 165] },
+    "ring": { "density": 0.34, "distance": 1120, "height": [290, 440], "radius": [60, 197] },
+    "overhead": { "count": 16, "height": [760, 1230], "distance": [260, 1245], "radius": [96, 286] }
+  },
+  "colors": {
+    "shore": "#ffdf9c",
+    "river": ["#7be8d6", "#26c8ce", "#10accc", "#0799c1", "#089ec8", "#12b2cd", "#26c9cf", "#7ae6d6"],
+    "ripples": ["#43d5e4", "#c4ffff"],
+    "grass": ["#a0cd55", "#82c14a", "#50aa55", "#409957", "#337b61"],
+    "rock": ["#576b77", "#828683"],
+    "boulders": ["#92a5a4", "#788784"],
+    "snow": "#eefbff",
+    "pines": ["#167151", "#1d8151", "#0b5b4e", "#7aaf39"],
+    "distantPines": "#216f50",
+    "trunk": "#533b29",
+    "shadow": "#307554",
+    "peaks": ["#96b7cd", "#7399b5", "#7097b6"],
+    "distantPeaks": ["#9fc4db", "#89b4d2"],
+    "snowcaps": ["#fffef3", "#d9eaf6", "#aacbe2"],
+    "clouds": ["#b4d2ed", "#cbe3f4", "#e0eff6", "#fffef5"],
+    "haze": "#c1e2f0",
+    "horizon": "#c2f0fe",
+    "zenith": "#0884e3",
+    "sun": "#ffefcf",
+    "ambientSky": "#fff9ee",
+    "ambientGround": "#8395b1"
+  }
+}
