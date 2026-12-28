@@ -64,5 +64,6 @@ For browser checks, install Playwright with `python -m pip install playwright` a
 ```sh
 python test/connected.py
 python test/offline.py
+python test/embed.py
 python ai/check_workers.py
 ```
