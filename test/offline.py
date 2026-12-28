@@ -112,11 +112,10 @@ def keyboard(page):
     restart(page)
     takeoff(page)
     with hold(page, 'ArrowRight'):
-        page.wait_for_function("""() => {
-          const label = document.querySelector('#strip').getAttribute('aria-label')
-          const heading = parseInt(label.split(' ')[1], 10)
-          return heading > 155 && heading < 205
-        }""")
+        page.wait_for_function("parseInt(document.querySelector('#strip').getAttribute('aria-description').split(' ')[1]) >= 35")
+        expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
+    with hold(page, 'ArrowDown'):
+        page.wait_for_function("parseInt(document.querySelector('#strip').getAttribute('aria-label').split(' ')[1]) > 10")
     restart(page)
     takeoff(page)
     with hold(page, 'ArrowUp'):
@@ -204,7 +203,8 @@ def touch(page):
     launch()
     press('#fire', "document.querySelector('#missile-status').textContent !== 'Ready'")
     press('#gun', "Number(document.querySelector('#gun-status').textContent) < 20")
-    press('#stick', "document.querySelector('#strip').getAttribute('aria-label') !== 'Heading 0°'", horizontal=0.8)
+    press('#stick', "parseInt(document.querySelector('#strip').getAttribute('aria-description').split(' ')[1]) >= 15", horizontal=0.8)
+    expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
     press('#stick', "Number(document.querySelector('#alt').textContent) < 47", vertical=0.2)
     # A low-altitude dive continues into the ground after the stick is released.
     expect(page.locator('#title')).to_have_text('Flight over', timeout=15_000)

@@ -113,6 +113,12 @@ export class Plane {
     return (this.definition.flight.maxLoad * gravity) / Math.max(1, this.speed)
   }
 
+  get roll() {
+    // Bank against the real horizon, even after a loop or banked pull.
+    const { x, y, z, w } = this.airframe
+    return Math.atan2(-2 * (x * y + z * w), 1 - 2 * (x * x + z * z))
+  }
+
   advance(dt, trim, targetSpeed, load) {
     const rules = this.definition.flight
     // Remove last frame's loss of lift before integrating the next flight
@@ -236,20 +242,12 @@ export class PlayerPlane extends Plane {
     this.bankRate = damp(this.bankRate, desiredRate, !input.turn && this.bankHold ? 12 : 4.5, dt)
     this.bank += this.bankRate * dt
 
-    // Integrate about the aircraft's own axes. There is no Euler pitch limit,
-    // horizon snap or world-up lookAt singularity when the nose goes vertical.
-    const yaw = this.turn * rules.turnRate * (1 - Math.abs(this.pitch))
-    const pitch = this.pitch * rules.pitchRate
-    const rate = Math.hypot(yaw, pitch)
-    const scale = this.rateLimit / Math.max(this.rateLimit, rate)
-    // Pitch about the rolled wing axis, then factor the bank back out
-    // of the reference used for the next step.
-    this.airframe
-      .copy(this.attitude)
-      .multiply(rotation.setFromAxisAngle(yAxis, -yaw * scale * dt))
-      .multiply(rotation.setFromAxisAngle(zAxis, this.bank))
-      .multiply(rotation.setFromAxisAngle(xAxis, pitch * scale * dt))
-    this.attitude.copy(this.airframe).multiply(rotation.setFromAxisAngle(zAxis, -this.bank)).normalize()
+    // Roll only rotates the wings around the flight axis. Pulling or
+    // pushing rotates the nose about the new wing axis, including inverted.
+    const limit = this.rateLimit
+    const pitch = clamp(this.pitch * rules.pitchRate, -limit, limit)
+    horizontalRight.set(Math.cos(this.bank), Math.sin(this.bank), 0)
+    this.attitude.multiply(rotation.setFromAxisAngle(horizontalRight, pitch * dt)).normalize()
     // Ease an unattended climb back toward the horizon above the valley.
     // An active pull or push always keeps full authority for loops.
     if (this.position.y > rules.levelAbove && this.forward.y > 0 && !input.pitch) {
@@ -259,6 +257,6 @@ export class PlayerPlane extends Plane {
       const correction = Math.min(1.25, this.forward.y * 3) * level * dt
       this.attitude.premultiply(rotation.setFromAxisAngle(horizontalRight, -correction))
     }
-    this.advance(dt, 0.052 + 0.045 * this.pitch, target, (rate * scale) / this.rateLimit)
+    this.advance(dt, 0.052 + 0.045 * this.pitch, target, pitch / limit)
   }
 }

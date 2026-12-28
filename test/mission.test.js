@@ -302,7 +302,8 @@ test('distance and timing decide whether the same hard turn works', () => {
     m.combat.launch(e, p, 'hostile')
     const [shot] = m.combat.rounds
     for (let i = 0; i < 90 * 15 && m.combat.incoming; i++) {
-      p.fly(1 / 90, { ...input, turn: i >= delay * 90 ? 1 : 0 })
+      if (i === delay * 90) p.bank = -Math.PI / 2
+      p.fly(1 / 90, { ...input, pitch: i >= delay * 90 ? 1 : 0 })
       m.combat.advance(1 / 90, m)
     }
     assert.ok(!m.combat.incoming && !shot.mesh.parent)

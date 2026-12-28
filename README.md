@@ -25,7 +25,7 @@ Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You s
 | Action | Classic | Modern |
 | --- | --- | --- |
 | Pull up or dive, hold for a loop | ↓ / ↑ | ↓ / ↑ |
-| Turn and roll continuously | ← / → | ← / → |
+| Roll left or right | ← / → | ← / → |
 | Increase or decrease throttle | W / S | W / S |
 | Toggle landing assist | L | L |
 | Switch between cockpit and chase views | C | C |
@@ -39,7 +39,7 @@ Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You s
 
 **Camera** starts in chase view. Press **C** or tap the camera icon to sit in the cockpit. Classic has analog dials and Modern has digital readouts. Both show airspeed, altitude, an artificial horizon, landing gear and hull condition. Look over either wing and release to return to your chosen view.
 
-Both views rotate with the aircraft. Hold **←** or **→** for continuous rolling turns and watch the horizon rotate. Release **→** at a 45° right bank and immediately pull **↓** to climb diagonally to the right. Centering the controls levels the wings. The plane carries momentum through control changes. Slow down to turn more tightly or pull out of a dive in less space. Climbing trades speed for height.
+Both views rotate with the aircraft. Hold **←** or **→** to roll while flying straight. To turn, bank toward the turn and pull **↓**. At 45° of right bank you climb diagonally right. At 90° you turn right along the horizon. On touch, move the stick sideways to roll, then pull it down. Centering the controls eases the roll back. The plane carries momentum through control changes. Slow down to turn more tightly or pull out of a dive in less space. Climbing trades speed for height.
 
 **Speed** is shown in meters per second and tops out at 150. Hold **S** or **Brake**, then release near 10 m/s for a tight turn. An orange reading warns of lost lift. Make sure you have altitude to spare and accelerate before reaching zero. Zero airspeed ends the flight unless the wheels are on the ground.
 

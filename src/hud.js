@@ -262,6 +262,7 @@ export function redraw(mission, camera, time) {
     elem('lives').children[i].classList.toggle('lost', player.health <= i)
   elem('lives').setAttribute('aria-label', player.health + ' lives')
   elem('strip').setAttribute('aria-label', 'Heading ' + ((Math.round(player.heading) + 360) % 360) + '°')
+  elem('strip').setAttribute('aria-description', 'Bank ' + Math.round((player.roll * 180) / Math.PI) + '°')
   drawCompass(player.heading)
   const lock = ground ? null : mission.target()
   if (mission.modern) radar(mission, lock, time)

@@ -42,19 +42,28 @@ for (const direction of [-1, 1]) {
     assert.ok(up.clone().applyQuaternion(plane.attitude).y > 0.99)
   })
 
-  test('continuous banked turns, direction ' + direction, () => {
+  test('continuous rolls hold heading and position across the track, direction ' + direction, () => {
     const plane = new PlayerPlane(definition)
     fly(plane, { turn: direction }, 2.25)
     assert.ok(up.clone().applyQuaternion(plane.mesh.quaternion).y < -0.98)
     fly(plane, { turn: direction }, 2.02)
     assert.ok(up.clone().applyQuaternion(plane.mesh.quaternion).y > 0.98)
-    assert.ok(plane.position.x * direction > 95)
-    assert.ok(plane.forward.z > 0.99)
+    assert.equal(plane.position.x, 0)
+    assert.equal(plane.heading, 0)
     fly(plane, { turn: direction }, 4.02)
     assert.ok(plane.forward.z < -0.99)
     assert.ok(-direction * plane.bank > 12)
     fly(plane, {}, 2)
     assert.ok(Math.cos(plane.bank) > 0.999)
+    assert.equal(plane.position.x, 0)
+    assert.equal(plane.speed, plane.spec.speed)
+    const jet = new PlayerPlane(jetMission(definition))
+    fly(jet, { turn: direction }, 0.54)
+    fly(jet, {}, 0.24)
+    assert.ok(jet.roll * direction > 0.65)
+    assert.equal(jet.heading, 0)
+    fly(jet, { pitch: 1 }, 1)
+    assert.ok(jet.heading * direction > 15 && jet.velocity.y > 15)
   })
 }
 
@@ -81,9 +90,10 @@ test('braking down to 10 m/s permits very tight turns at the cost of altitude', 
     for (let i = 0; i < 900 && p.speed > 10; i++) fly(p, { throttle: -1 }, 1 / 90)
     assert.ok(Math.abs(p.speed - 10) < 0.1)
     const y = p.position.y
-    fly(p, { turn: 1 }, 1.5)
+    p.bank = -Math.PI / 2
+    fly(p, { pitch: 1 }, 1.5)
     const before = p.forward.clone()
-    fly(p, { turn: 1 }, 0.2)
+    fly(p, { pitch: 1 }, 0.2)
     assert.ok(Math.abs(p.speed - 10) < 0.2)
     assert.ok(0.2 * p.speed / before.angleTo(p.forward) < 12)
     assert.ok(p.position.y < y - 6)
@@ -111,15 +121,19 @@ test('a long climb levels off but leaves room for an inverted pass', () => {
   assert.ok(up.clone().applyQuaternion(plane.attitude).y < -0.99)
 })
 
-test('reversing the stick preserves turn momentum and the flight path lags the nose', () => {
+test('reversing the stick preserves roll momentum and the flight path lags a banked pull', () => {
   const plane = new PlayerPlane(definition)
   fly(plane, { turn: 1 }, 1)
-  const heading = plane.heading
-  assert.ok(plane.velocity.x / plane.speed < plane.forward.x - 0.05)
-  fly(plane, { turn: -1 }, 0.15)
-  assert.ok(plane.heading > heading)
+  const roll = plane.roll
+  fly(plane, { turn: -1 }, 0.12)
+  assert.ok(plane.roll > roll)
   fly(plane, { turn: -1 }, 0.8)
-  assert.ok(plane.heading < heading)
+  assert.ok(plane.roll < roll)
+  assert.equal(plane.velocity.x, 0)
+  plane.bank = -Math.PI / 2
+  plane.bankRate = 0
+  fly(plane, { pitch: 1 }, 0.7)
+  assert.ok(plane.velocity.x / plane.speed < plane.forward.x - 0.05)
 })
 
 test('climbing spends airspeed and diving gains it', () => {
@@ -137,9 +151,10 @@ for (const axis of ['turn', 'pitch']) {
       const jet = new PlayerPlane(jetMission(definition))
       jet.throttle = jet.speed = speed
       jet.sync()
-      fly(jet, { [axis]: 1 }, 1.2)
+      if (axis === 'turn') jet.bank = -Math.PI / 2
+      fly(jet, { pitch: 1 }, 1.2)
       const before = jet.velocity.clone()
-      fly(jet, { [axis]: 1 }, 0.1)
+      fly(jet, { pitch: 1 }, 0.1)
       return (0.1 * jet.speed) / before.angleTo(jet.velocity)
     }
     assert.ok(radius(130) > 2 * radius(65))

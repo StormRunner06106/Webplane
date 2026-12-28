@@ -14,7 +14,7 @@ You start with three lives. Each wave you clear earns 500 bonus points and resto
 
 ## Controls
 
-- **Down** pulls up and **Up** dives. Hold either for a loop. Bank with **Left** or **Right** and pull to climb in the direction of the bank.
+- **Down** pulls up and **Up** dives. Hold either for a loop. **Left** and **Right** roll the wings while you fly straight. Bank and pull down to turn.
 - **L** toggles landing assist when lined up with the carrier or a runway. Hard landings and scenery collisions end the flight.
 - **W / S** increase or decrease speed up to 150 m/s. Slow down for tighter turns. When the speed turns orange, you lose altitude. Reaching zero in flight ends the run.
 - Press **C** or tap the camera icon to switch between cockpit and chase views. Hold **A / D** to look out over the left or right wing.
