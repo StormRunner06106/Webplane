@@ -85,6 +85,8 @@ def keyboard(page):
     page.locator('#resume').click()
     expect(page.locator('#overlay')).to_be_hidden()
     restart(page)
+    page.keyboard.press('c')
+    expect(page.locator('#camera')).to_have_attribute('aria-pressed', 'true')
     takeoff(page)
 
     for key, label in [('a', 'Left view'), ('d', 'Right view')]:
@@ -95,6 +97,9 @@ def keyboard(page):
             expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
         expect(page.locator('#aim')).to_be_visible()
         expect(page.locator('#look')).to_be_hidden()
+    expect(page.locator('#camera')).to_have_attribute('aria-pressed', 'true')
+    page.keyboard.press('c')
+    expect(page.locator('#camera')).to_have_attribute('aria-pressed', 'false')
 
     with hold(page, 'w'):
         page.wait_for_function("Number(document.querySelector('#speed').textContent) > 85")
@@ -142,7 +147,9 @@ def keyboard(page):
     page.keyboard.press('2')
     takeoff(page)
     expect(page.locator('#warning')).to_be_visible(timeout=60_000)
-    with hold(page, 'ArrowLeft'):
+    # Wait for the missile to close, then break upward above the valley walls.
+    page.wait_for_function("parseInt(document.querySelector('#threat-range').textContent, 10) <= 530")
+    with hold(page, 'ArrowDown'):
         expect(page.locator('#message')).to_have_text('Missile evaded', timeout=20_000)
     expect(page.locator('#warning')).to_be_hidden()
     expect(page.locator('#lives .lost')).to_have_count(0)
@@ -177,6 +184,8 @@ def touch(page):
         expect(page.locator('#launch')).to_be_hidden(timeout=45_000)
         expect(page.locator('#land')).to_be_visible()
 
+    page.locator('#camera').tap()
+    expect(page.locator('#camera')).to_have_attribute('aria-pressed', 'true')
     launch()
     press('#view', "document.querySelector('#look').textContent === 'Right view' && !document.querySelector('#look').hidden")
     expect(page.locator('#look')).to_be_hidden()
@@ -191,6 +200,7 @@ def touch(page):
     expect(page.locator('#versions')).to_be_visible()
     page.locator('#modern').tap()
     jet_ready(page)
+    expect(page.locator('#camera')).to_have_attribute('aria-pressed', 'false')
     launch()
     press('#fire', "document.querySelector('#missile-status').textContent !== 'Ready'")
     press('#gun', "Number(document.querySelector('#gun-status').textContent) < 20")

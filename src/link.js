@@ -39,6 +39,7 @@ export function snapshot(game, seq) {
       position: camera.position.toArray(),
       rotation: camera.quaternion.toArray(),
       side: camera.side,
+      inside: camera.inside,
       fov: camera.fov,
     },
     controls: { ...game.input, look: controls.side },

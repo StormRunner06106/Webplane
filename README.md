@@ -28,6 +28,7 @@ Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You s
 | Turn and roll continuously | ← / → | ← / → |
 | Increase or decrease throttle | W / S | W / S |
 | Toggle landing assist | L | L |
+| Switch between cockpit and chase views | C | C |
 | Look out over the left or right wing | Hold A / D | Hold A / D |
 | Machine gun | Space | Shift |
 | Missile | — | Space |
@@ -36,7 +37,9 @@ Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You s
 | Pause or resume | Esc or P | Esc or P |
 | Toggle sound | M | M |
 
-The chase camera is fixed to the aircraft. Hold **←** or **→** for continuous rolling turns and watch the horizon rotate. Release **→** at a 45° right bank and immediately pull **↓** to climb diagonally to the right. Centering the controls levels the wings. The plane carries momentum through control changes. Slow down to turn more tightly or pull out of a dive in less space. Climbing trades speed for height.
+**Camera** starts in chase view. Press **C** or tap the camera icon to sit in the cockpit. Classic has analog dials and Modern has digital readouts. Both show airspeed, altitude, an artificial horizon, landing gear and hull condition. Look over either wing and release to return to your chosen view.
+
+Both views rotate with the aircraft. Hold **←** or **→** for continuous rolling turns and watch the horizon rotate. Release **→** at a 45° right bank and immediately pull **↓** to climb diagonally to the right. Centering the controls levels the wings. The plane carries momentum through control changes. Slow down to turn more tightly or pull out of a dive in less space. Climbing trades speed for height.
 
 **Speed** is shown in meters per second and tops out at 150. Hold **S** or **Brake**, then release near 10 m/s for a tight turn. An orange reading warns of lost lift. Make sure you have altitude to spare and accelerate before reaching zero. Zero airspeed ends the flight unless the wheels are on the ground.
 
@@ -48,7 +51,7 @@ A hard landing or a collision with water, terrain, trees, the carrier tower or o
 
 **Modern** has jets, a 2,300-meter radar and guided missiles. The yellow box marks the enemy predicted to be closest to your aim at interception. Space needs a lock within 1,750 meters. The missile updates its aim as aircraft move and can switch to a better target if it still has room to turn. Each launch takes 2.6 seconds to recharge.
 
-Both sides fire 170 m/s missiles, just above the jet's 150 m/s top speed. White exhaust trails show the path they have flown. A missile can follow a turn if it stays lined up. A sharp change across its path can make it overshoot, but a last-second turn may still leave you in its path. When the red border warns you of an incoming missile, use terrain for cover or press Ctrl to draw it away with a guided interceptor. The interceptor recharges in five seconds and fires only when a threat is present.
+Both sides fire 170 m/s missiles, just above the jet's 150 m/s top speed. White exhaust trails show the path they have flown. The red warning shows the distance to the nearest incoming missile. A missile can follow a turn if it stays lined up. A sharp change across its path can make it overshoot, but a last-second turn may still leave you in its path. Use terrain for cover or press Ctrl to draw it away with a guided interceptor. The interceptor recharges in five seconds and fires only when a threat is present.
 
 On a touchscreen, drag the stick to fly, hold either side of the scenery to look over that wing, and use **Boost** and **Brake** for speed. Use **Fire** in Classic or **Missile**, **Gun** and **Defend** in Modern. Clearing a wave earns 500 bonus points and restores one missing life.
 

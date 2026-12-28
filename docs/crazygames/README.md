@@ -6,7 +6,7 @@ Chase enemy fighters through an alpine river valley. Pull a loop, roll past inco
 
 ## How to play
 
-Choose Classic for a yellow propeller fighter or Modern for a jet. Hold **W + Down** to take off from the aircraft carrier, then release as you climb. Enemy fighters launch from nearby airstrips. Shoot down five to clear the first wave. In Classic, a yellow crosshair means the guns lead the target. In Modern, use the radar to find enemies and wait for a yellow box to lock a missile onto a jet.
+Choose Classic for a yellow propeller fighter or Modern for a jet. Hold **W + Down** to take off from the aircraft carrier, then release as you climb. Enemy fighters launch from airstrips over 3 km away and search the valleys for you. Shoot down five to clear the first wave. In Classic, a yellow crosshair means the guns lead the target. In Modern, use the radar to find enemies and wait for a yellow box to lock a missile onto a jet.
 
 Red screen edges warn you of an incoming missile. Watch its exhaust trail and turn across its path, duck behind a ridge or launch a guided interceptor. A late turn can still get you hit. Take your own shots head-on or from behind an enemy. Watch the weapon timers before your next attack.
 
@@ -17,7 +17,7 @@ You start with three lives. Each wave you clear earns 500 bonus points and resto
 - **Down** pulls up and **Up** dives. Hold either for a loop. Bank with **Left** or **Right** and pull to climb in the direction of the bank.
 - **L** toggles landing assist when lined up with the carrier or a runway. Hard landings and scenery collisions end the flight.
 - **W / S** increase or decrease speed up to 150 m/s. Slow down for tighter turns. When the speed turns orange, you lose altitude. Reaching zero in flight ends the run.
-- **A / D** look out over the left or right wing while held.
+- Press **C** or tap the camera icon to switch between cockpit and chase views. Hold **A / D** to look out over the left or right wing.
 - In Classic, **Space** fires the guns and **Shift** boosts speed.
 - In Modern, **Space** fires a missile, **Shift** fires the guns and **Ctrl** intercepts incoming missiles.
 - **P** pauses or resumes. **M** toggles sound.

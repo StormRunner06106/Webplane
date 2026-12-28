@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { instruments } from './instruments.js'
 
 const xAxis = new THREE.Vector3(1, 0, 0)
 const yAxis = new THREE.Vector3(0, 1, 0)
@@ -40,6 +41,8 @@ export class FlightCamera extends THREE.PerspectiveCamera {
   constructor(plane) {
     super(plane.definition.camera.chaseFov, 1, 0.45, 4000)
     this.rails = cockpit()
+    this.panel = instruments()
+    this.eye = new THREE.Vector3()
     this.attachPlane(plane)
   }
 
@@ -48,7 +51,12 @@ export class FlightCamera extends THREE.PerspectiveCamera {
     this.plane = plane
     this.glass = plane.mesh.getObjectByName('canopy')
     this.glass.visible = true
-    plane.mesh.add(this.rails)
+    this.eye.fromArray(this.config.eye)
+    if (plane.definition.modern) this.eye.z -= 1.3
+    this.rails.position.z = this.eye.z - this.config.eye[2]
+    this.panel.position.copy(this.eye)
+    plane.mesh.add(this.rails, this.panel)
+    this.panel.visible = this.inside = false
     this.rails.visible = false
     this.side = 0
     this.near = 0.45
@@ -62,22 +70,25 @@ export class FlightCamera extends THREE.PerspectiveCamera {
     this.back = Math.max(this.config.chaseDistance + (jet ? 2.7 : 0), (jet ? 15.6 : 14.4) / aspect)
     const portrait = 1 - THREE.MathUtils.smoothstep(aspect, 0.5, 0.95)
     this.lift = this.back * (this.config.heightRatio - 0.055 * portrait)
+    this.panel.resize(aspect)
     this.updateProjectionMatrix()
   }
 
-  follow(side) {
+  follow(side, inside = this.inside) {
     const plane = this.plane
-    if (this.side !== side) {
+    if (this.side !== side || this.inside !== inside) {
       this.side = side
-      this.near = side ? 0.05 : 0.45
-      this.fov = side ? this.config.cockpitFov : this.config.chaseFov
+      this.inside = inside
+      this.near = side || inside ? 0.05 : 0.45
+      this.fov = side || inside ? this.config.cockpitFov : this.config.chaseFov
       this.updateProjectionMatrix()
-      this.glass.visible = !side
+      this.glass.visible = !side && !inside
       this.rails.visible = !!side
+      this.panel.visible = inside && !side
     }
-    if (side) {
-      // Look out over the actual wing. Only the exterior canopy is hidden.
-      this.position.fromArray(this.config.eye).applyQuaternion(plane.mesh.quaternion).add(plane.position)
+    if (side || inside) {
+      if (this.panel.visible) this.panel.draw?.(plane)
+      this.position.copy(this.eye).applyQuaternion(plane.mesh.quaternion).add(plane.position)
       this.quaternion
         .copy(plane.mesh.quaternion)
         .multiply(rotation.setFromAxisAngle(yAxis, (-side * Math.PI) / 2))
@@ -85,7 +96,10 @@ export class FlightCamera extends THREE.PerspectiveCamera {
     } else {
       // The mount is fixed in model space. Bank, pitch and trim rotate
       // both the offset and the lens with the visible aircraft.
-      this.position.set(0, this.lift, this.back).applyQuaternion(plane.mesh.quaternion).add(plane.position)
+      this.position
+        .set(0, this.lift, this.back)
+        .applyQuaternion(plane.mesh.quaternion)
+        .add(plane.position)
       this.quaternion
         .copy(plane.mesh.quaternion)
         .multiply(rotation.setFromAxisAngle(xAxis, this.config.chasePitch))

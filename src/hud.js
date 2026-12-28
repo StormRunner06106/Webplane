@@ -196,6 +196,8 @@ function marker(i, enemy, camera, locked) {
 
 export function redraw(mission, camera, time) {
   const { player, enemies } = mission
+  elem('hud').classList.toggle('inside', camera.inside)
+  elem('camera').setAttribute('aria-pressed', String(camera.inside))
   const ground = player.grounded
   const launching = ground || player.climbing
   elem('launch').hidden = !launching || !!camera.side
@@ -244,7 +246,14 @@ export function redraw(mission, camera, time) {
     weaponStatus(mission, 'gun', 'gun', 'touch-gun')
     weaponStatus(mission, 'interceptor', 'intercept')
   } else weaponStatus(mission, 'gun', 'fire')
-  elem('warning').hidden = !mission.combat.incoming
+  const warning = elem('warning')
+  warning.hidden = !mission.combat.incoming
+  if (!warning.hidden) {
+    const threat = mission.combat.nearestThreat(player)
+    const range = threat ? Math.round(threat.position.distanceTo(player.position)) + ' m' : 'diverted'
+    label('threat-range', range)
+    warning.classList.toggle('diverted', !threat)
+  }
   elem('damage').style.opacity = Math.min(
     0.8,
     Math.max(0, (player.protection - mission.rules.protection + 0.65) * 1.3)

@@ -75,6 +75,7 @@ class Game {
     this.controls = new Controls(this)
     this.vapor = makeVapor(this.aircraft)
     elem('pause').onclick = () => this.pause()
+    elem('camera').onclick = () => this.switchCamera()
     elem('audio').onclick = () => this.sound()
     elem('resume').onclick = () => this.resume()
     elem('restart').onclick = () => this.select()
@@ -172,6 +173,13 @@ class Game {
   pause() {
     if (this.mode === 'paused') this.resume()
     else if (this.active) this.dialog(false)
+  }
+
+  switchCamera() {
+    if (!this.active) return
+    this.camera.follow(this.controls.side, !this.camera.inside)
+    this.draw()
+    this.link.track(this, true)
   }
 
   dialog(dead) {

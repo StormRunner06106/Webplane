@@ -86,6 +86,7 @@ def exercise(page, url, mission):
         player, waves = mission['player'], mission['waves']
         assert 'players' not in state
         assert state['time'] == 0 and state['score'] == waves['initialScore']
+        assert not state['camera']['inside']
         assert state['wave'] == waves['start'] and state['kills'] == 0
         for key in ('position', 'speed', 'health'):
             assert state['player'][key] == player[key]
@@ -105,6 +106,9 @@ def exercise(page, url, mission):
     initial = tracked('mission ready', lambda s: s['status'] == 'ready')
     expect(page.locator('#link')).to_have_text('Tracking')
     check_spawn(initial)
+    page.keyboard.press('c')
+    cockpit = tracked('cockpit view', lambda s: s['camera']['inside'])
+    assert cockpit['status'] == 'ready' and cockpit['camera']['fov'] == mission['camera']['cockpitFov']
 
     page.keyboard.down('Space')
     fired = tracked('gunfire', lambda s: s['status'] == 'flying' and s['rounds'])
@@ -121,7 +125,7 @@ def exercise(page, url, mission):
         tracked(label, lambda s: s['camera']['side'] == side)
         expect(page.locator('#look')).to_have_text(label)
         page.keyboard.up(key)
-        tracked('chase view', lambda s: s['camera']['side'] == 0)
+        tracked('return to cockpit', lambda s: s['camera']['side'] == 0 and s['camera']['inside'])
 
     page.keyboard.down('w')
     faster = tracked('acceleration', lambda s: s['player']['speed'] > 79)

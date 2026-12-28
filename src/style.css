@@ -228,6 +228,37 @@ nav button:hover {
 nav svg {
   width: 25px;
 }
+#camera[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+@media (pointer: fine) and (min-width: 671px) {
+  .inside #land {
+    left: var(--edge);
+    bottom: calc(var(--top) + 158px);
+    transform: none;
+  }
+}
+@media (max-width: 420px) {
+  #hud nav {
+    gap: 4px;
+  }
+  #hud .score {
+    margin-right: 0;
+  }
+}
+@media (max-width: 355px) {
+  #hud .brand {
+    font-size: 19px;
+  }
+  #hud nav button {
+    width: 30px;
+    height: 32px;
+  }
+  #hud .score strong {
+    font-size: 17px;
+  }
+}
 #audio:not(.muted) #sound-off,
 .muted #sound-on {
   display: none;
@@ -622,7 +653,7 @@ section button:hover {
 }
 @media (max-width: 760px) {
   #compass {
-    width: min(324px, 100vw - 400px);
+    width: min(324px, 100vw - 480px);
     mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
   }
   #hints {
@@ -978,6 +1009,9 @@ section button:hover {
     sans-serif;
   letter-spacing: 0.065em;
   white-space: nowrap;
+}
+#warning.diverted span {
+  display: none;
 }
 #warning span {
   margin-left: 6px;

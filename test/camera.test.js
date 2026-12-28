@@ -35,6 +35,33 @@ test('side views follow the cockpit and never steer the plane', () => {
   }
 })
 
+test('cockpit sits at the pilot eye, follows rolls and survives a side glance', () => {
+  const camera = new FlightCamera(new PlayerPlane(definition))
+  for (const config of [definition, jetMission(definition)]) {
+    const plane = new PlayerPlane(config)
+    camera.attachPlane(plane)
+    assert.equal(camera.inside, false)
+    camera.follow(0, true)
+    for (let i = 0; i < 250; i++) {
+      plane.fly(1 / 90, { turn: 1, pitch: 0, throttle: 0 })
+      camera.follow(0)
+      const offset = camera.position
+        .clone()
+        .sub(plane.position)
+        .applyQuaternion(plane.mesh.quaternion.clone().invert())
+      assert.ok(offset.distanceTo(camera.eye) < 1e-8)
+      assert.ok(camera.getWorldDirection(new Vector3()).dot(plane.forward) > 0.98)
+      assert.ok(camera.panel.visible && !camera.glass.visible)
+    }
+    camera.follow(1)
+    assert.ok(camera.rails.visible && !camera.panel.visible)
+    camera.follow(0)
+    assert.ok(camera.inside && camera.panel.visible)
+    camera.follow(0, false)
+    assert.ok(!camera.panel.visible && camera.glass.visible)
+  }
+})
+
 test('the camera stays rigidly mounted through rolls, pulls and speed changes', () => {
   for (const config of [definition, jetMission(definition)]) {
     for (const aspect of [16 / 9, 390 / 844]) {

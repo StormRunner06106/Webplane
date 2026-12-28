@@ -16,7 +16,7 @@
       <div id="vignette"></div>
       <div id="damage"></div>
       <div id="warning" role="alert" hidden>
-        <strong>Missile inbound <span>Ctrl</span></strong>
+        <strong>Missile <b id="threat-range" aria-hidden="true"></b> <span>Ctrl</span></strong>
       </div>
       <div id="versions" hidden>
         <div class="brand">SKY<span>STRIKE</span></div>
@@ -63,6 +63,12 @@
         <div id="look" class="glass" hidden></div>
         <nav>
           <div class="score"><span>SCORE</span><strong id="score">000000</strong></div>
+          <button id="camera" class="glass" title="Toggle cockpit view (C)" aria-label="Cockpit view" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+          </button>
           <button id="audio" class="glass" title="Toggle sound (M)" aria-label="Mute sound">
             <svg viewBox="0 0 24 24" fill="currentColor">
               <path d="M3 9v6a1 1 0 0 0 1 1h3l5 4V4L7 8H4a1 1 0 0 0-1 1" />
@@ -160,6 +166,7 @@
             <div><span>Rolling turn</span><b>← / →</b></div>
             <div><span>Speed up / slow down</span><b>W / S</b></div>
             <div><span>Look left / right</span><b>Hold A / D</b></div>
+            <div><span>Cockpit / chase view</span><b>C</b></div>
             <div class="modern-only"><span>Fire missile</span><b>Space</b></div>
             <div><span>Machine gun</span><b id="gun-help">Space</b></div>
             <div class="modern-only"><span>Guided interceptor</span><b>Ctrl</b></div>
@@ -168,7 +175,7 @@
           </div>
           <p class="touch-help">
             Hold Boost and pull the stick down to take off. Push up to dive. Tap Land when lined up with
-            a runway or the carrier. Use Boost and Brake to change speed.
+            a runway or the carrier. Use Boost and Brake to change speed. Tap the camera for cockpit view.
             <span class="classic-only">Hold Fire for the machine gun.</span>
             <span class="modern-only"
               >Use Missile or Gun to attack. Tap Defend to intercept an incoming missile.</span
