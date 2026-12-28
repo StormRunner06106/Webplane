@@ -1,7 +1,7 @@
 use crate::{tracking::Tracker, Result};
 use serde_json::{json, Value};
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -148,7 +148,16 @@ fn read_request(stream: &mut TcpStream) -> Result<Option<Request>> {
     let mut buffer = [0; 16384];
     let mut len = 0;
     while len < buffer.len() {
-        let n = stream.read(&mut buffer[len..])?;
+        // Browsers sometimes open spare connections without sending a request.
+        let n = match stream.read(&mut buffer[len..]) {
+            Err(err)
+                if len == 0
+                    && matches!(err.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock) =>
+            {
+                return Ok(None);
+            }
+            result => result?,
+        };
         if n == 0 {
             return Ok(None);
         }
