@@ -46,7 +46,16 @@ export function jetMission(base) {
 export class Mission {
   enemies = []
   aspect = 1
-  constructor(scene, definition, createPilot, ground, sound = () => {}, modern = false, world = null, testFlight = false) {
+  constructor(
+    scene,
+    definition,
+    createPilot,
+    ground,
+    sound = () => {},
+    modern = false,
+    world = null,
+    testFlight = false
+  ) {
     this.world = world
     this.base = definition
     this.waves = definition.waves
@@ -177,7 +186,8 @@ export class Mission {
         height > Math.min(75, (range + strip.length) * 0.14) ||
         Math.abs(p.forward.x) > 0.4 ||
         Math.abs(p.position.x - strip.x) > strip.width / 2 + 24
-      ) continue
+      )
+        continue
       if (!this.landingGuide || range < this.landingGuide.range)
         this.landingGuide = { strip, range, height, issue: landingIssue(p, strip) }
     }
@@ -298,7 +308,10 @@ export class Mission {
       this.wave++
       this.kills = 0
       this.quota = Math.min(this.waves.maxQuota, this.quota + 1)
-      this.player.health = Math.min(this.definition.player.health, this.player.health + this.waves.repair)
+      this.player.health = Math.min(
+        this.definition.player.health,
+        this.player.health + this.waves.repair
+      )
       this.announce('Wave ' + String(this.wave).padStart(2, '0'), 1.4)
       this.nextAttack = this.nextMissile = this.time + 4
       this.nextSpawn = 0
@@ -416,7 +429,7 @@ export class Mission {
     }
     if (this.modern && primary && !this.reload.missile) {
       const lock = this.target()
-      if (lock || this.testFlight) {
+      if (lock || this.testFlight || this.player.forward.y < -0.05) {
         if (lock) lock.threatUntil = this.time + 1
         this.combat.launch(this.player, lock, 'missile')
         this.reload.missile = jet.missileReload

@@ -8,6 +8,7 @@ import {
   Vector3,
 } from 'three'
 import { MissileTrail } from './trail.js'
+import { Impacts } from './impacts.js'
 
 const tracer = new BoxGeometry(0.13, 0.13, 4.75)
 const spark = new IcosahedronGeometry(1, 0)
@@ -22,6 +23,7 @@ const nose = new Vector3(0, 0, 1)
 const steering = new Quaternion()
 const direction = new Vector3()
 const course = new Vector3()
+const surfaceNormal = new Vector3()
 const relative = new Vector3(),
   impact = new Vector3(),
   muzzle = new Vector3()
@@ -43,6 +45,8 @@ export class Combat {
   rounds = []
   particles = []
   trails = new Set()
+  impacts = null
+  nextImpactSound = 0
   time = 0
   constructor(scene, rules) {
     this.rules = rules
@@ -174,7 +178,7 @@ export class Combat {
         mesh,
         hostile,
         velocity,
-        ttl: hostile ? 2.8 : 1.35,
+        ttl: hostile ? 2.8 : velocity.y < -1 ? 3.5 : 1.35,
       })
     }
   }
@@ -196,6 +200,48 @@ export class Combat {
     }
   }
 
+  moveShot(shot, dt, mission) {
+    const point = shot.mesh.position
+    const floor = mission.ground
+    // A tracer travels almost four meters per tick. Probe the segment so
+    // the burst stays on the near side of slopes and narrow structures.
+    const steps = Math.ceil(shot.velocity.length() * dt)
+    for (let i = 0; i < steps; i++) {
+      point.addScaledVector(shot.velocity, dt / steps)
+      const x = point.x,
+        s = -point.z
+      const height = floor(x, s)
+      const object = mission.world?.obstacle(point, 0.12)
+      if (!object && point.y > height) continue
+      const surface = object ? 'object' : height === 0 ? 'water' : 'land'
+      surfaceNormal.set(0, 1, 0)
+      if (!object) {
+        point.y = height
+        if (surface === 'land') {
+          surfaceNormal
+            .set(floor(x - 0.5, s) - floor(x + 0.5, s), 1, floor(x, s + 0.5) - floor(x, s - 0.5))
+            .normalize()
+        }
+      } else point.addScaledVector(shot.velocity, -dt / steps)
+      if (!this.impacts) {
+        this.impacts = new Impacts()
+        this.scene.add(this.impacts)
+      }
+      const heavy = shot.kind !== 'gun'
+      this.impacts.burst(point, this.time, heavy, surface, surfaceNormal)
+      if (heavy || this.time >= this.nextImpactSound) {
+        const distance = point.distanceTo(mission.player.position)
+        mission.sound(
+          heavy ? 'boom' : surface === 'water' ? 'splash' : 'impact',
+          1 / (1 + distance / 160)
+        )
+        this.nextImpactSound = this.time + 0.09
+      }
+      return true
+    }
+    return false
+  }
+
   advance(dt, mission) {
     this.time += dt
     for (let i = this.rounds.length - 1; i >= 0; i--) {
@@ -203,10 +249,10 @@ export class Combat {
       const point = shot.mesh.position
       shot.ttl -= dt
       if (shot.target && shot.ttl > 0) this.guide(shot, dt, mission)
+      const struckSurface = shot.ttl > 0 && this.moveShot(shot, dt, mission)
       if (shot.ttl > 0) {
-        point.addScaledVector(shot.velocity, dt)
         shot.trail?.emit(point, this.time)
-        if (point.y <= mission.ground(point.x, -point.z) || mission.world?.obstacle(point)) {
+        if (struckSurface) {
           shot.ttl = 0
           if (shot.kind === 'hostile' && !this.incoming && !mission.message)
             mission.announce('Missile evaded', 1)
@@ -216,7 +262,9 @@ export class Combat {
       // crosses less than the collision diameter in one step.
       if (shot.ttl > 0 && shot.hostile) {
         if (point.distanceToSquared(mission.player.position) < this.rules.playerRadius ** 2) {
-          mission.damage(shot.kind === 'hostile' ? this.rules.enemyMissileDamage : this.rules.enemyGunDamage)
+          mission.damage(
+            shot.kind === 'hostile' ? this.rules.enemyMissileDamage : this.rules.enemyGunDamage
+          )
           shot.ttl = 0
         }
       } else if (shot.ttl > 0 && shot.kind !== 'interceptor') {
@@ -229,9 +277,16 @@ export class Combat {
         }
       }
       if (shot.ttl <= 0) {
-        if (shot.kind !== 'gun') this.explode(shot, 8)
+        if (!struckSurface && shot.kind !== 'gun') this.explode(shot, 8)
         shot.mesh.removeFromParent()
         this.rounds.splice(i, 1)
+      }
+    }
+    if (this.impacts) {
+      this.impacts.material.uniforms.time.value = this.time
+      if (this.time >= this.impacts.end) {
+        this.impacts.dispose()
+        this.impacts = null
       }
     }
     for (const trail of this.trails) {
@@ -257,6 +312,9 @@ export class Combat {
     }
   }
   clear() {
+    this.impacts?.dispose()
+    this.impacts = null
+    this.nextImpactSound = 0
     for (const trail of this.trails) trail.dispose()
     this.trails.clear()
     this.time = 0

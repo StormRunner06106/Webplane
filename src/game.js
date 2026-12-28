@@ -200,9 +200,11 @@ class Game {
     elem('overlay').hidden = false
     elem('title').textContent = dead ? 'Flight over' : 'Flight paused'
     const cause = this.mission.crash ? this.mission.crashDescription + ' · ' : ''
-    elem('result').textContent = cause + (this.testFlight
-      ? 'Test flight'
-      : 'Wave ' + this.mission.wave + '   ·   ' + this.mission.score + ' points')
+    elem('result').textContent =
+      cause +
+      (this.testFlight
+        ? 'Test flight'
+        : 'Wave ' + this.mission.wave + '   ·   ' + this.mission.score + ' points')
     elem('resume').textContent = dead ? 'Fly again' : 'Resume flight'
     elem('restart').hidden = dead
     elem('resume').focus({ preventScroll: true })

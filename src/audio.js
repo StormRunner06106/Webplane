@@ -48,20 +48,22 @@ export function engine(speed, jet = false) {
   rotor.frequency.setTargetAtTime(jet ? 380 + speed * 2 : 18 + speed * 0.85, t, 0.1)
   rumble.frequency.setTargetAtTime(jet ? 440 + speed * 6 : 100 + speed * 3.75, t, 0.1)
 }
-export function report(type) {
+export function report(type, volumeScale = 1) {
   if (!on || !ctx) return
   const heavy = type === 'boom'
   const launch = type === 'launch'
+  const splash = type === 'splash'
+  const impact = type === 'impact' || splash
   const t = ctx.currentTime,
-    duration = heavy ? 0.85 : launch ? 0.62 : 0.13
+    duration = heavy ? 0.85 : launch ? 0.62 : splash ? 0.38 : 0.13
   const src = ctx.createBufferSource()
   src.buffer = noise
   const filter = ctx.createBiquadFilter()
   filter.type = 'lowpass'
-  filter.frequency.setValueAtTime(heavy ? 2300 : launch ? 650 : 3600, t)
+  filter.frequency.setValueAtTime(heavy ? 2300 : launch ? 650 : impact ? 1350 : 3600, t)
   filter.frequency.exponentialRampToValueAtTime(heavy ? 64 : launch ? 4800 : 175, t + duration)
   const gain = ctx.createGain()
-  gain.gain.setValueAtTime(heavy ? 0.92 : 0.34, t)
+  gain.gain.setValueAtTime((heavy ? 0.92 : impact ? 0.24 : 0.34) * volumeScale, t)
   gain.gain.exponentialRampToValueAtTime(0.001, t + duration)
   src.connect(filter).connect(gain).connect(master)
   src.start(t)

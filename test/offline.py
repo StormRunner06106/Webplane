@@ -53,10 +53,10 @@ def jet_ready(page):
     expect(page.locator('#warning')).to_be_hidden()
 
 
-def takeoff(page):
+def takeoff(page, enemies=3):
     with hold(page, 'ArrowDown'), hold(page, 'w'):
         page.wait_for_function("Number(document.querySelector('#alt').textContent) > 17")
-    expect(page.locator('.marker')).to_have_count(3)
+    expect(page.locator('.marker')).to_have_count(enemies)
     expect(page.locator('#launch')).to_be_hidden(timeout=45_000)
     expect(page.locator('#land')).to_be_visible()
 
@@ -221,6 +221,32 @@ def touch(page):
     ready(page)
 
 
+def practice(page):
+    switch = page.locator('#test-flight')
+    expect(switch).to_have_attribute('aria-checked', 'true')
+    page.keyboard.press('2')
+    expect(page.locator('#wave')).to_have_text('Test flight')
+    expect(page.locator('.score')).to_be_hidden()
+    takeoff(page, enemies=0)
+    page.keyboard.press('Space')
+    page.keyboard.press('Control')
+    expect(page.locator('#missile-status')).not_to_have_text('Ready')
+    expect(page.locator('#interceptor-status')).not_to_have_text('Ready')
+    assert not page.workers
+    page.keyboard.press('Escape')
+    page.locator('#restart').click()
+    expect(switch).to_have_attribute('aria-checked', 'true')
+    page.locator('#classic').click()
+    assert not page.workers
+    page.keyboard.press('Escape')
+    page.locator('#restart').click()
+    page.keyboard.press('t')
+    expect(switch).to_have_attribute('aria-checked', 'false')
+    page.keyboard.press('1')
+    ready(page)
+    assert page.workers
+
+
 def check(browser, exercise, width, height):
     page = browser.new_page(
         offline=True, has_touch=exercise is touch, viewport={'width': width, 'height': height}
@@ -231,7 +257,7 @@ def check(browser, exercise, width, height):
     page.on('websocket', lambda ws: sockets.append(ws.url))
     page.on('pageerror', lambda error: errors.append(str(error)))
     try:
-        page.goto(GAME)
+        page.goto(GAME + ('?mode=test' if exercise is practice else ''))
         expect(page.locator('#versions')).to_be_visible()
         page.keyboard.press('Space')
         page.keyboard.press('ArrowUp')
@@ -239,10 +265,14 @@ def check(browser, exercise, width, height):
         expect(page.locator('.marker')).to_have_count(0)
         assert not page.workers, 'Pilots must wait for aircraft selection'
         if exercise is touch:
+            page.locator('#test-flight').tap()
+            expect(page.locator('#test-flight')).to_have_attribute('aria-checked', 'true')
+            page.locator('#test-flight').tap()
             page.locator('#classic').tap()
-        else:
+        elif exercise is keyboard:
             page.keyboard.press('1')
-        ready(page)
+        if exercise is not practice:
+            ready(page)
         exercise(page)
     finally:
         page.close()
@@ -260,4 +290,5 @@ if __name__ == '__main__':
         )
         check(browser, keyboard, 1100, 680)
         check(browser, touch, 390, 844)
+        check(browser, practice, 844, 390)
         browser.close()

@@ -6,6 +6,8 @@ Chase enemy fighters through an alpine river valley. Pull a loop, roll past inco
 
 ## How to play
 
+For practice, switch on **Test flight** before choosing an aircraft. Both planes can fly without enemies. Jet missiles and interceptors fire straight ahead in this mode. Aim down to see dust and sparks on land or spray and ripples on water.
+
 Choose Classic for a yellow propeller fighter or Modern for a jet. Hold **W + Down** to take off from the aircraft carrier, then release as you climb. Enemy fighters launch from airstrips over 3 km away and search the valleys for you. Shoot down five to clear the first wave. In Classic, a yellow crosshair means the guns lead the target. In Modern, use the radar to find enemies and wait for a yellow box to lock a missile onto a jet.
 
 Red screen edges warn you of an incoming missile. Watch its exhaust trail and turn across its path, duck behind a ridge or launch a guided interceptor. A late turn can still get you hit. Take your own shots head-on or from behind an enemy. Watch the weapon timers before your next attack.
