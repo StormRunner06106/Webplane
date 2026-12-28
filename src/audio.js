@@ -50,14 +50,15 @@ export function engine(speed) {
 export function report(type) {
   if (!on || !ctx) return
   const heavy = type === 'boom'
+  const launch = type === 'launch'
   const t = ctx.currentTime,
-    duration = heavy ? 0.85 : 0.13
+    duration = heavy ? 0.85 : launch ? 0.62 : 0.13
   const src = ctx.createBufferSource()
   src.buffer = noise
   const filter = ctx.createBiquadFilter()
   filter.type = 'lowpass'
-  filter.frequency.setValueAtTime(heavy ? 2300 : 3600, t)
-  filter.frequency.exponentialRampToValueAtTime(heavy ? 64 : 175, t + duration)
+  filter.frequency.setValueAtTime(heavy ? 2300 : launch ? 650 : 3600, t)
+  filter.frequency.exponentialRampToValueAtTime(heavy ? 64 : launch ? 4800 : 175, t + duration)
   const gain = ctx.createGain()
   gain.gain.setValueAtTime(heavy ? 0.92 : 0.34, t)
   gain.gain.exponentialRampToValueAtTime(0.001, t + duration)

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import definition from '../backend/mission.json' with { type: 'json' }
 import { Vector3 } from 'three'
 import { PlayerPlane } from '../src/plane.js'
+import { jetMission } from '../src/mission.js'
 
 const neutral = { turn: 0, pitch: 0, roll: 0, throttle: 0, boost: false }
 const up = new Vector3(0, 1, 0)
@@ -99,3 +100,18 @@ test('climbing spends airspeed and diving gains it', () => {
     assert.ok(Math.abs(plane.velocity.length() - plane.speed) < 1e-6)
   }
 })
+
+for (const axis of ['turn', 'pitch']) {
+  test('a faster jet follows a wider ' + axis + ' arc', () => {
+    function radius(speed) {
+      const jet = new PlayerPlane(jetMission(definition))
+      jet.throttle = jet.speed = speed
+      jet.sync()
+      fly(jet, { [axis]: 1 }, 1.2)
+      const before = jet.velocity.clone()
+      fly(jet, { [axis]: 1 }, 0.1)
+      return (0.1 * jet.speed) / before.angleTo(jet.velocity)
+    }
+    assert.ok(radius(130) > 2 * radius(65))
+  })
+}

@@ -330,6 +330,50 @@ nav svg {
   bottom: var(--top);
   filter: drop-shadow(0 3px 6px #06162940);
 }
+#weapons {
+  position: absolute;
+  right: var(--edge);
+  top: calc(var(--top) + 58px);
+  padding: 5px 11px;
+  border-radius: 9px;
+  font: 700 15px/1 Condensed, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+#weapons div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 49px auto 36px;
+  gap: 8px;
+  padding: 4px 0;
+}
+#weapons kbd {
+  font-size: 11px;
+  padding: 0;
+  line-height: 18px;
+}
+#weapons strong {
+  color: var(--gold);
+  text-align: right;
+}
+#weapons .charging {
+  color: #ffac90;
+}
+#touch button {
+  flex-direction: column;
+}
+#touch small {
+  font-size: 11px;
+}
+#touch .charging {
+  background: #172b44cf;
+  color: #ffd596;
+}
+@media (pointer: coarse) {
+  #weapons {
+    display: none;
+  }
+}
 #hints {
   left: 50%;
   transform: translateX(-50%);

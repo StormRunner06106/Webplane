@@ -103,3 +103,103 @@ test('a pilot reversing its command must first unwind its current turn', () => {
   mission.update(1, input)
   assert.ok(enemy.heading < heading)
 })
+
+test('Classic has a finite gun magazine, reloads, and ignores both jet triggers', () => {
+  const { mission: m } = setup()
+  m.update(0.1, { ...input, gun: true, intercept: true })
+  assert.equal(m.combat.rounds.length, 0)
+  m.update(2.3, { ...input, fire: true })
+  assert.equal(m.gunRounds, 0)
+  assert.ok(m.reload.gun > 2)
+  const count = m.combat.nextId
+  m.update(1.9, { ...input, fire: true })
+  assert.equal(m.combat.nextId, count)
+  m.update(0.5, { ...input, fire: true })
+  assert.ok(m.gunRounds > 0 && m.gunRounds < m.rules.gunCapacity)
+  assert.ok(m.combat.rounds.every((r) => r.kind === 'gun'))
+})
+
+test('jet missiles track a lock and recharge independently of guns and defense', () => {
+  const { mission: m } = setup()
+  m.reset(true)
+  const target = m.target()
+  assert.ok(target)
+  m.update(0.02, { ...input, fire: true, intercept: true })
+  const [missile] = m.combat.rounds
+  assert.equal(missile.kind, 'missile')
+  assert.equal(missile.target, target)
+  assert.ok(m.reload.missile > 2)
+  assert.equal(m.reload.interceptor, 0)
+  m.update(0.3, { ...input, gun: true, fire: true })
+  assert.ok(m.combat.rounds.some((r) => r.kind === 'gun'))
+  assert.ok(missile.velocity.y > 0)
+  m.update(1, { ...input, fire: true })
+  assert.equal(target.health, 0)
+  assert.ok(m.score > 0)
+  assert.ok(!m.combat.rounds.some((r) => r.kind === 'missile'))
+  m.update(1.4, { ...input, fire: true })
+  assert.ok(m.reload.missile > 2)
+  m.reset(false)
+  assert.equal(m.player.speed, definition.player.speed)
+  assert.equal(m.reload.missile, 0)
+  assert.equal(m.combat.rounds.length, 0)
+})
+
+function incoming() {
+  const { mission: m } = setup()
+  m.reset(true)
+  const e = m.enemies[0]
+  e.position.copy(m.player.position)
+  e.position.z += 200
+  e.age = 4
+  m.time = 6
+  m.attack(e)
+  assert.ok(m.combat.incoming)
+  return m
+}
+
+test('a rear missile is drawn to the interceptor until impact, with no player damage', () => {
+  const m = incoming()
+  const [threat] = m.combat.rounds
+  m.update(0.02, { ...input, intercept: true })
+  assert.equal(threat.target.kind, 'interceptor')
+  assert.equal(threat.target.target, threat)
+  assert.ok(m.combat.incoming)
+  m.update(0.6, input)
+  assert.ok(!m.combat.incoming)
+  assert.ok(m.reload.interceptor > 4)
+  assert.equal(m.message, 'Missile intercepted')
+  assert.equal(m.player.health, 3)
+  m.reset()
+  assert.ok(m.modern)
+  assert.equal(m.reload.interceptor, 0)
+  assert.ok(!m.combat.incoming)
+})
+
+test('a ridge stops a pursuing missile and the alert lasts until the final threat is gone', () => {
+  const m = incoming()
+  const [first] = m.combat.rounds
+  m.enemies[0].position.z += 120
+  m.combat.launch(m.enemies[0], m.player, 'hostile')
+  m.ground = (x, s) => s < -98 && s > -112 ? 180 : 0
+  for (let i = 0; i < 55; i++) m.combat.advance(1 / 90, m)
+  assert.ok(!first.mesh.parent)
+  assert.ok(m.combat.incoming)
+  for (let i = 0; i < 60; i++) m.combat.advance(1 / 90, m)
+  assert.ok(!m.combat.incoming)
+  assert.equal(m.player.health, 3)
+})
+
+test('an unopposed missile can hit, and expired seekers and resets clear the alert', () => {
+  const m = incoming()
+  m.update(2.8, input)
+  assert.equal(m.player.health, 2)
+  assert.ok(!m.combat.incoming)
+  m.combat.launch(m.enemies[0], m.player, 'hostile')
+  m.combat.rounds.at(-1).ttl = 0.001
+  m.update(0.02, input)
+  assert.ok(!m.combat.incoming)
+  m.combat.launch(m.enemies[0], m.player, 'hostile')
+  m.reset()
+  assert.ok(!m.combat.incoming)
+})

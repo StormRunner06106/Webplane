@@ -112,6 +112,16 @@ function label(id, content) {
   if (elem(id).textContent !== content) elem(id).textContent = content
 }
 
+function weaponStatus(mission, weapon, touch) {
+  const remaining = mission.reload[weapon]
+  const status = remaining > 0 ? (Math.ceil(remaining * 10) / 10).toFixed(1) + 's'
+    : weapon === 'gun' ? String(mission.gunRounds) : 'Ready'
+  label(weapon + '-status', status)
+  label(touch + '-status', status)
+  elem(weapon + '-status').classList.toggle('charging', remaining > 0)
+  elem(touch).classList.toggle('charging', remaining > 0)
+}
+
 function marker(i, enemy, camera) {
   if (!symbols[i]) {
     const div = document.createElement('div')
@@ -159,6 +169,7 @@ export function redraw(mission, camera, time) {
   label('wave', 'Wave ' + String(mission.wave).padStart(2, '0'))
   label('count', mission.kills + ' / ' + mission.quota)
   label('message', mission.message)
+  weaponStatus(mission, 'gun', 'fire')
   elem('damage').style.opacity = Math.min(
     0.8,
     Math.max(0, (player.protection - mission.rules.protection + 0.65) * 1.3)

@@ -1,4 +1,4 @@
-import { BoxGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, Vector3 } from 'three'
+import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from 'three'
 
 const tracer = new BoxGeometry(0.13, 0.13, 4.75)
 const spark = new IcosahedronGeometry(1, 0)
@@ -6,6 +6,13 @@ const white = new MeshBasicMaterial({ color: 0xfff5b6 })
 const red = new MeshBasicMaterial({ color: 0xff3814 })
 const gold = new MeshBasicMaterial({ color: 0xffb638 })
 const smoke = new MeshBasicMaterial({ color: 0x485261 })
+const rocket = new CylinderGeometry(0.09, 0.24, 3.4, 8).rotateX(Math.PI / 2)
+const exhaust = new CylinderGeometry(0.26, 0.025, 6, 8).rotateX(Math.PI / 2)
+const cyan = new MeshBasicMaterial({ color: 0x55ffed })
+const nose = new Vector3(0, 0, 1)
+const steering = new Quaternion()
+const direction = new Vector3()
+const course = new Vector3()
 const relative = new Vector3(),
   impact = new Vector3(),
   muzzle = new Vector3()
@@ -31,6 +38,74 @@ export class Combat {
     this.scene = scene
   }
 
+  get incoming() {
+    return this.rounds.some((r) => r.kind === 'hostile' && r.ttl > 0)
+  }
+
+  nearestThreat(player) {
+    let nearest = null, distance = Infinity
+    for (const shot of this.rounds) {
+      if (shot.kind !== 'hostile' || shot.target !== player || shot.ttl <= 0) continue
+      const d = player.position.distanceToSquared(shot.position)
+      if (d < distance) {
+        distance = d
+        nearest = shot
+      }
+    }
+    return nearest
+  }
+
+  launch(plane, target, kind) {
+    const interceptor = kind === 'interceptor'
+    const hostile = kind === 'hostile'
+    const jet = plane.definition.jet
+    const speed = jet[kind + 'Speed']
+    const mesh = new Mesh(rocket, hostile ? red : white)
+    const plume = new Mesh(exhaust, hostile ? red : interceptor ? cyan : gold)
+    plume.position.z = -4.6
+    mesh.add(plume)
+    mesh.position.copy(plane.position)
+    direction.copy(plane.forward)
+    if (interceptor) direction.subVectors(target.position, plane.position).normalize()
+    mesh.position.addScaledVector(direction, 3)
+    mesh.quaternion.setFromUnitVectors(nose, direction)
+    this.scene.add(mesh)
+    const shot = {
+      id: this.nextId++, kind, target, hostile, mesh, position: mesh.position,
+      ttl: jet.missileLife, velocity: direction.clone().multiplyScalar(speed),
+      speed, turnRate: hostile ? 0.92 : interceptor ? 5 : 2.3,
+    }
+    // The interceptor draws the seeker away, including on a rear approach.
+    if (interceptor) target.target = shot
+    this.rounds.push(shot)
+  }
+
+  guide(shot, dt, mission) {
+    const { target, mesh, position, kind } = shot
+    if (!target) return
+    if (target.health === 0 || target.ttl <= 0) {
+      shot.ttl = 0
+      return
+    }
+    direction.subVectors(target.position, position).normalize()
+    // A hard break can defeat the seeker's limited field of view.
+    if (direction.dot(shot.velocity) < -0.15 * shot.speed) {
+      shot.ttl = 0
+      return
+    }
+    // Rotate about the shortest arc from the *current* course. A seeker
+    // can face aft without a discontinuity at the model's negative Z axis.
+    course.copy(shot.velocity).normalize()
+    steering.setFromUnitVectors(course, direction).multiply(mesh.quaternion)
+    mesh.quaternion.rotateTowards(steering, shot.turnRate * dt)
+    shot.velocity.copy(nose).applyQuaternion(mesh.quaternion).multiplyScalar(shot.speed)
+    if (kind === 'interceptor' && position.distanceToSquared(target.position) < 8 ** 2) {
+      shot.ttl = target.ttl = 0
+      mission.announce('Missile intercepted', 1.1)
+      mission.sound('boom')
+    }
+  }
+
   fire(plane, target, hostile = false) {
     const speed = hostile ? this.rules.enemyProjectileSpeed : this.rules.projectileSpeed
     if (target) lead(plane.position, target, speed, impact)
@@ -52,12 +127,12 @@ export class Combat {
       }
       this.scene.add(mesh)
       const velocity = impact.clone().sub(muzzle).normalize().multiplyScalar(speed)
-      this.rounds.push({ id: this.nextId++, mesh, hostile, velocity, ttl: hostile ? 2.8 : 1.35 })
+      this.rounds.push({ id: this.nextId++, kind: 'gun', mesh, hostile, velocity, ttl: hostile ? 2.8 : 1.35 })
     }
   }
 
-  explode(plane) {
-    for (let i = 0; i < 23; i++) {
+  explode(plane, count = 23) {
+    for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2,
         r = 4 + Math.random() * 17
       const mesh = new Mesh(spark, i < 5 ? white : i < 16 ? gold : red)
@@ -67,7 +142,7 @@ export class Combat {
         r * Math.cos(a),
         Math.random() * 25 - 9,
         r * Math.sin(a)
-      ).addScaledVector(plane.velocity, 0.55)
+      ).addScaledVector(plane.velocity, plane.kind ? 0.07 : 0.55)
       this.scene.add(mesh)
       this.particles.push({ mesh, velocity, life: 0.51 + Math.random() * 0.44 })
     }
@@ -78,24 +153,29 @@ export class Combat {
       const shot = this.rounds[i]
       const point = shot.mesh.position
       shot.ttl -= dt
-      point.addScaledVector(shot.velocity, dt)
+      if (shot.target && shot.ttl > 0) this.guide(shot, dt, mission)
+      if (shot.ttl > 0) {
+        point.addScaledVector(shot.velocity, dt)
+        if (point.y <= mission.ground(point.x, -point.z)) shot.ttl = 0
+      }
       // Physics steps are at most 1/90 s. Even at closing speed a round
       // crosses less than the collision diameter in one step.
-      if (shot.hostile) {
+      if (shot.ttl > 0 && shot.hostile) {
         if (point.distanceToSquared(mission.player.position) < this.rules.playerRadius ** 2) {
           mission.damage(false)
           shot.ttl = 0
         }
-      } else {
+      } else if (shot.ttl > 0 && shot.kind !== 'interceptor') {
         for (const enemy of mission.enemies) {
           if (point.distanceToSquared(enemy.position) < this.rules.enemyRadius ** 2) {
-            mission.hit(enemy)
+            mission.hit(enemy, shot.kind === 'missile' ? enemy.health : 1)
             shot.ttl = 0
             break
           }
         }
       }
-      if (shot.ttl <= 0 || point.y <= mission.ground(point.x, -point.z)) {
+      if (shot.ttl <= 0) {
+        if (shot.kind !== 'gun') this.explode(shot, 8)
         shot.mesh.removeFromParent()
         this.rounds.splice(i, 1)
       }

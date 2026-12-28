@@ -25,6 +25,7 @@ export function snapshot(game, seq) {
     seq,
     missionId: mission.definition.id,
     status: game.mode,
+    aircraft: mission.modern ? 'modern' : 'classic',
     time: mission.time,
     wave: mission.wave,
     kills: mission.kills,
@@ -38,7 +39,8 @@ export function snapshot(game, seq) {
       fov: camera.fov,
     },
     controls: { ...game.input, look: controls.side },
-    hud: { target: mission.target()?.id ?? null, message: mission.message },
+    hud: { target: mission.target()?.id ?? null, message: mission.message, incoming: combat.incoming },
+    weapons: { gunRounds: mission.gunRounds, reload: mission.reload },
     enemies: enemies.map((e) => ({
       ...aircraft(e),
       id: e.id,
@@ -47,6 +49,7 @@ export function snapshot(game, seq) {
     })),
     rounds: combat.rounds.map((r) => ({
       id: r.id,
+      kind: r.kind,
       hostile: r.hostile,
       position: r.mesh.position.toArray(),
       velocity: r.velocity.toArray(),
