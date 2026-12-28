@@ -30,6 +30,7 @@ Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You s
 | --- | --- | --- |
 | Pull up or dive, hold for a loop | ↓ / ↑ | ↓ / ↑ |
 | Roll left or right | ← / → | ← / → |
+| Slide left or right to adjust aim | Q / E | Q / E |
 | Increase or decrease throttle | W / S | W / S |
 | Toggle landing assist | L | L |
 | Switch between cockpit and chase views | C | C |
@@ -64,7 +65,7 @@ A hard landing or a collision with water, terrain, trees, the carrier tower or o
 
 **Ground strikes** work in combat and test flights. Point the nose down and fire the guns, or fire a jet missile without an air lock to send it straight ahead. Land hits throw sparks and dust and leave a fading scorch mark. Water hits send up spray and ripples. Structures give off sparks and smoke.
 
-**Bombs** carry your aircraft's speed as they fall. The dashed gold circle predicts where a bomb released now will hit the terrain. Press **B** or tap **Bomb** on either aircraft. A small camera follows the drop through impact. A new bomb is ready after four seconds.
+**Bombs** carry your aircraft's velocity and get a 32 m/s downward push at release. The dashed gold circle predicts where a bomb released now will hit the terrain. Press **B** or tap **Bomb** on either aircraft. A small camera follows the drop through impact. A new bomb is ready after four seconds.
 
 **Airfield guns** guard enemy runways in combat. Watch for a red AA diamond. The guns fire bursts within 480 m and their rounds cannot reach 150 m above the runway. The altimeter shows height above sea level, so allow for runway elevation. Line up until the diamond turns gold and says **Drop bomb**. A bomb within 44 m destroys the gun for 150 points. You can also hit it with gunfire or a missile. Test flights have no airfield guns.
 

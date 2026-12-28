@@ -139,8 +139,8 @@
           Fly <i></i>
           <div class="keys"><kbd>W</kbd><kbd>S</kbd></div>
           Speed <i></i>
-          <div class="keys"><kbd>A</kbd><kbd>D</kbd></div>
-          Look <i></i><kbd>Space</kbd> <span id="primary-hint">Fire</span>
+          <div class="keys"><kbd>Q</kbd><kbd>E</kbd></div>
+          Slide <i></i><kbd>Space</kbd> <span id="primary-hint">Fire</span>
         </div>
         <div id="message" role="status"></div>
         <div id="launch" class="glass" hidden>
@@ -151,6 +151,10 @@
         <button id="land" class="glass" title="Toggle landing assist (L)" hidden><kbd>L</kbd><span id="land-text">Assist</span></button>
         <div id="touch">
           <div id="stick" aria-label="Steer"><div></div></div>
+          <div id="slides">
+            <button id="slide-left" aria-label="Slide left">←</button>
+            <button id="slide-right" aria-label="Slide right">→</button>
+          </div>
           <button id="fire" aria-label="Fire guns">
             <span id="primary">Fire</span><small id="fire-status"></small>
           </button>
@@ -175,6 +179,7 @@
             <div><span>Land slow and level</span><b>L for assist</b></div>
             <div><span>Pull up / dive</span><b>↓ / ↑</b></div>
             <div><span>Roll / bank, then pull to turn</span><b>← / →</b></div>
+            <div><span>Slide left / right</span><b>Q / E</b></div>
             <div><span>Speed up / slow down</span><b>W / S</b></div>
             <div><span>Look left / right</span><b>Hold A / D</b></div>
             <div><span>Cockpit / chase view</span><b>C</b></div>
@@ -187,6 +192,7 @@
           </div>
           <p class="touch-help">
             Hold Boost and pull the stick down to take off. Roll sideways, then pull to turn. Push up to dive.
+            Hold the arrows above the stick to slide without rolling.
             To land, line up, slow down with Brake and hold level. Assist is optional. Tap the camera for cockpit view.
             Tap Bomb to drop at the gold circle.
             <span class="classic-only">Hold Fire for the machine gun.</span>

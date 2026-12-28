@@ -11,6 +11,8 @@ const rotation = new Quaternion()
 const localPitch = new Quaternion()
 const glide = new Quaternion()
 const horizontalRight = new Vector3()
+const course = new Vector3()
+const wing = new Vector3()
 const gravity = 9.81
 export const gearHeight = 2.05
 
@@ -33,6 +35,7 @@ export class Plane {
     this.attitude = new Quaternion()
     this.airframe = new Quaternion()
     this.bank = 0
+    this.strafe = 0
     this.speed = spec.speed
     this.heading = 0
     this.health = spec.health
@@ -47,6 +50,7 @@ export class Plane {
     this.speed = speed
     this.throttle = 0
     this.bank = this.pitch = this.turn = this.bankRate = this.bankHold = 0
+    this.strafe = 0
     this.yaw = fromNorth ? Math.PI : 0
     this.attitude.setFromAxisAngle(yAxis, this.yaw)
     this.position.set(strip.x, strip.height + gearHeight, -strip.s - offset)
@@ -106,20 +110,29 @@ export class Plane {
 
   sync(trim = 0, dt = 0) {
     this.forward.set(0, 0, -1).applyQuaternion(this.attitude)
+    this.airframe.copy(this.attitude).multiply(rotation.setFromAxisAngle(zAxis, this.bank))
     // Keep the flight path behind the nose during a maneuver. Spawning and
     // ground rolls align the two instantaneously.
     if (!dt) {
       this.sink = 0
       this.velocity.copy(this.forward).multiplyScalar(this.speed)
-    } else
+    } else {
+      // Sideslip along the visible wing axis. Steer the velocity alone so
+      // the gunsight stays steady and a slip uses the same airspeed budget.
+      course.copy(this.forward)
+      if (this.strafe) {
+        wing.copy(xAxis).applyQuaternion(this.airframe)
+        const slip = Math.min(0.22, 16 / Math.max(1, this.speed))
+        course.addScaledVector(wing, this.strafe * slip).normalize()
+      }
       this.velocity
         .normalize()
-        .lerp(this.forward, 1 - Math.exp(-5.5 * dt))
+        .lerp(course, 1 - Math.exp(-5.5 * dt))
         .setLength(this.speed)
+    }
     if (Math.hypot(this.forward.x, this.forward.z) > 0.001) {
       this.heading = MathUtils.radToDeg(Math.atan2(this.forward.x, -this.forward.z))
     }
-    this.airframe.copy(this.attitude).multiply(rotation.setFromAxisAngle(zAxis, this.bank))
     this.mesh.quaternion.copy(this.airframe).multiply(localPitch.setFromAxisAngle(xAxis, trim))
   }
 
@@ -195,6 +208,7 @@ export class PlayerPlane extends Plane {
     this.attitude.fromArray(this.spec.rotation).normalize()
     this.speed = this.throttle = this.spec.speed
     this.pitch = this.turn = this.bank = this.bankRate = this.bankHold = 0
+    this.strafe = 0
     this.health = this.spec.health
     this.updateDamage(0)
     this.protection = 0
@@ -253,8 +267,9 @@ export class PlayerPlane extends Plane {
       if (!this.grounded) this.throttle = Math.max(this.throttle, this.spec.speed)
       return
     }
+    this.strafe = input.strafe || 0
     if (this.approach) {
-      if (input.turn || input.pitch || input.throttle || input.boost) this.approach = null
+      if (input.turn || input.pitch || this.strafe || input.throttle || input.boost) this.approach = null
       else return this.followApproach(dt)
     }
     // Ease the brake near stall speed. Releasing it holds the actual
@@ -276,7 +291,7 @@ export class PlayerPlane extends Plane {
 
     // Let the pilot set a bank, then pull through the turn. Level only
     // after returning the stick to neutral, never during a pull or push.
-    this.bankHold = input.turn || input.pitch ? 0.55 : Math.max(0, this.bankHold - dt)
+    this.bankHold = input.turn || input.pitch || this.strafe ? 0.55 : Math.max(0, this.bankHold - dt)
     const level = Math.abs(this.forward.y) < 0.97 ? this.roll : 0
     const desiredRate = this.bankHold ? -input.turn * rules.bankRate : clamp(level * 2.6, -2, 2)
     this.bankRate = damp(this.bankRate, desiredRate, !input.turn && this.bankHold ? 12 : 4.5, dt)

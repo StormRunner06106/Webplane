@@ -14,6 +14,31 @@ function fly(plane, controls, seconds) {
   }
 }
 
+test('sideslip moves along the wings without changing aim, roll or airspeed', () => {
+  for (const config of [definition, jetMission(definition)]) {
+    for (const strafe of [-1, 1]) {
+      const p = new PlayerPlane(config)
+      p.attitude.setFromAxisAngle(up, -Math.PI / 2)
+      p.bank = -Math.PI / 4
+      p.sync(0.052)
+      const start = p.position.clone()
+      const orientation = p.mesh.quaternion.clone()
+      fly(p, { strafe }, 1 / 90)
+      assert.ok(p.velocity.z * strafe > 0 && Math.abs(p.velocity.z) < 1)
+      fly(p, { strafe }, 1)
+      const path = p.position.clone().sub(start)
+      assert.ok(path.z * strafe > 7 && Math.abs(path.y + path.z) < 0.001)
+      assert.ok(p.mesh.quaternion.angleTo(orientation) < 1e-6)
+      assert.ok(Math.abs(p.velocity.length() - p.speed) < 1e-6)
+      fly(p, {}, 1)
+      assert.ok(Math.abs(p.velocity.z) < 0.1)
+      p.reset()
+      fly(p, {}, 0.1)
+      assert.equal(p.position.x, 0)
+    }
+  }
+})
+
 test('a pull follows the banked wing axis, including inverted flight', () => {
   for (const bank of [-Math.PI / 4, Math.PI / 4, Math.PI / 2, Math.PI]) {
     const plane = new PlayerPlane(definition)

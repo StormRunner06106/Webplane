@@ -24,6 +24,7 @@ const bombBody = new CylinderGeometry(0.34, 0.41, 2.1, 10).rotateX(Math.PI / 2)
 const fin = new BoxGeometry(1.25, 0.07, 0.58)
 const gravity = 9.81
 const bombOffset = 1.35
+const ejectionSpeed = 32
 const nose = new Vector3(0, 0, 1)
 const steering = new Quaternion()
 const direction = new Vector3()
@@ -46,19 +47,27 @@ export function lead(origin, target, speed, out) {
   return out.copy(target.position).addScaledVector(v, t)
 }
 
+// Use the same downward impulse for the sight and the released bomb.
+function bombVelocity(plane, out) {
+  out.copy(plane.velocity)
+  out.y -= ejectionSpeed
+  return out
+}
+
 // Project the bomb's ballistic path into the actual valley for the sight.
 export function bombAim(mission, out) {
   const plane = mission.player
+  bombVelocity(plane, dropVelocity)
   const step = 10 / Math.max(50, plane.speed)
   for (let t = step; t < 30; t += step) {
-    out.copy(plane.position).addScaledVector(plane.velocity, t)
+    out.copy(plane.position).addScaledVector(dropVelocity, t)
     out.y -= bombOffset + (gravity * t * t) / 2
     if (out.y <= mission.ground(out.x, -out.z)) {
       let lo = t - step,
         hi = t
       for (let i = 0; i < 5; i++) {
         const mid = (lo + hi) * 0.5
-        out.copy(plane.position).addScaledVector(plane.velocity, mid)
+        out.copy(plane.position).addScaledVector(dropVelocity, mid)
         out.y -= bombOffset + (gravity * mid * mid) / 2
         if (out.y <= mission.ground(out.x, -out.z)) hi = mid
         else lo = mid
@@ -235,7 +244,7 @@ export class Combat {
       hostile: false,
       mesh,
       position: mesh.position,
-      velocity: plane.velocity.clone(),
+      velocity: bombVelocity(plane, new Vector3()),
       ttl: 30,
       viewUntil: Infinity,
     }

@@ -179,6 +179,9 @@ def touch(page):
     launch()
     page.locator('#bomb').tap()
     expect(page.locator('#bomb-feed')).to_be_visible()
+    page.locator('#slide-left').tap()
+    page.locator('#slide-right').tap()
+    expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
     press('#view', "document.querySelector('#look').textContent === 'Right view' && !document.querySelector('#look').hidden")
     expect(page.locator('#look')).to_be_hidden()
     press('#fire', "Number(document.querySelector('#gun-status').textContent) < 100")
@@ -230,6 +233,11 @@ def practice(page):
     expect(page.locator('#wave')).to_have_text('Test flight')
     expect(page.locator('.score')).to_be_hidden()
     takeoff(page, enemies=0)
+    for key in ('q', 'e'):
+        with hold(page, key):
+            page.wait_for_timeout(350)
+            expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
+            expect(page.locator('#strip')).to_have_attribute('aria-description', 'Bank 0°')
     page.keyboard.press('b')
     expect(page.locator('#bomb-status')).not_to_have_text('Ready')
     expect(page.locator('#bomb-feed')).to_be_visible()

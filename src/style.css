@@ -810,6 +810,22 @@ section button:hover {
     inset: 30%;
     border-radius: 50%;
   }
+  #slides {
+    display: flex;
+    gap: 6px;
+    left: 27px;
+    bottom: 146px;
+    border: 0;
+    background: none;
+  }
+  #slides button {
+    width: 48px;
+    height: 44px;
+    border: 1px solid #fff9;
+    border-radius: 14px;
+    background: #092942aa;
+    font: 700 23px/1 sans-serif;
+  }
   #fire {
     right: 24px;
     bottom: 28px;
@@ -862,6 +878,10 @@ section button:hover {
     height: 86px;
     bottom: 12px;
   }
+  #slides {
+    left: 16px;
+    bottom: 106px;
+  }
   #boost {
     bottom: 21px;
   }
@@ -872,6 +892,12 @@ section button:hover {
   }
   .mission {
     margin-top: 6px;
+  }
+}
+@media (pointer: coarse) and (min-width: 671px) and (max-height: 380px) {
+  #slides {
+    left: 130px;
+    bottom: 95px;
   }
 }
 
@@ -885,6 +911,10 @@ section button:hover {
     bottom: 18px;
     width: min(27vw, 105px);
     height: min(27vw, 105px);
+  }
+  #slides {
+    left: 15px;
+    bottom: calc(30px + min(27vw, 105px));
   }
 }
 @media (max-width: 350px) {
@@ -1289,7 +1319,7 @@ section button:hover {
     bottom: calc(12px + var(--pad) - var(--primary) / 2);
     font-size: 14px;
   }
-  .modern #touch button:not(#fire) {
+  .modern #touch > button:not(#fire) {
     width: var(--pad);
     height: var(--pad);
     font-size: 12px;

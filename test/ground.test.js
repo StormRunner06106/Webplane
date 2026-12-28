@@ -55,26 +55,28 @@ for (const modern of [false, true]) {
   test(
     mode + ' bomb follows the sight, reloads and permanently disables the gun for this flight',
     () => {
-      const m = pass(modern, 95, 2850)
+      const m = pass(modern, 95, 3060)
       const aim = new Vector3()
       assert.ok(bombAim(m, aim))
       m.update(0.1, drop)
       const bomb = m.combat.lastBomb
       const gun = m.defenses.active.find((g) => g.position.distanceTo(aim) < m.rules.bombRadius)
       assert.ok(gun && gun.health > 0)
-      assert.ok(bomb.velocity.y < 0)
+      assert.ok(bomb.velocity.y < -32)
       assert.equal(bomb.velocity.z, -100)
       m.update(1, drop)
       assert.equal(m.combat.rounds.filter((r) => r.kind === 'bomb').length, 1)
-      m.update(3.05, neutral)
+      m.update(0.9, neutral)
+      assert.ok(bomb.ttl <= 0, 'a drop from 78 m should hit within two seconds')
       assert.ok(aim.distanceTo(bomb.position) < 2)
-      assert.equal(m.reload.bomb, 0)
+      assert.ok(m.reload.bomb > 0)
       assert.equal(gun.health, 0)
       assert.equal(gun.mount.visible, false)
       assert.equal(m.score, m.rules.airfieldGun.points)
       assert.equal(m.kills, 0)
       assert.equal(m.combat.lastBomb, bomb)
-      m.update(2, neutral)
+      m.update(2.1, neutral)
+      assert.equal(m.reload.bomb, 0)
       assert.equal(m.combat.lastBomb, null)
       m.player.position.z = 0
       m.defenses.stream(m)
