@@ -1,30 +1,68 @@
 # Skystrike
 
-Fly a yellow fighter through a mountain valley, dodge incoming fire, and take down enemy squadrons. Skystrike is an arcade flight game built with Three.js.
+Fly a yellow fighter through an alpine valley, dodge incoming fire, and take on squadrons of AI pilots. Skystrike is a single-player arcade flight game built with Three.js and Rust.
 
-![Skystrike gameplay with the player flying over a winding river toward three enemy aircraft](docs/skystrike.png)
+![A fighter chasing three opponents along a winding river with local tracking active](docs/skystrike.png)
 
 ## Play
 
-**On Windows, double-click `run.bat`** in the project folder to open Skystrike in your default browser. On macOS, Linux, or Git Bash, run `sh run.sh` from the same folder. Keep the launchers beside `index.html`.
+**On Windows, double-click [run.bat](run.bat).** On macOS, Linux, or Git Bash, run `sh run.sh`. Use a browser with WebGL 2 support.
 
-You can also [download index.html](https://github.com/StormRunner06106/Webplane/raw/refs/heads/main/index.html) alone and open it in a browser with WebGL 2 support. The entire game runs offline. Your first flight or fire input starts the action.
+The launcher opens your browser and starts a local Rust service on an available port. Leave its terminal open while playing. The green **Tracking** indicator confirms that Rust has received your flight data. Press Ctrl+C in the terminal to stop the service.
+
+For tracking, install Rust and Cargo or place a [compiled server](backend/README.md) in `backend/`. Cargo downloads dependencies on the first build. If neither Cargo nor a compiled server is available, the launcher opens the offline game.
+
+**To play offline**, open [index.html](https://github.com/StormRunner06106/Webplane/raw/refs/heads/main/index.html) from disk or pass `--offline` to the launcher. The HTML file includes the mission, scenery, models, fonts and AI. It runs without a server or flight tracking.
+
+## Controls
+
+Your first flight or fire input starts the mission. The chase camera follows the plane through loops and rolls. Give yourself enough altitude for a downward loop.
 
 | Action | Keyboard |
 | --- | --- |
-| Bank left or right | Left / Right arrows or A / D |
-| Climb or dive | Up / Down arrows or W / S |
+| Pitch up or down, hold for a loop | Up / Down arrows |
+| Bank and turn continuously | Left / Right arrows |
+| Roll around the nose | Q / E |
+| Increase or decrease throttle | W / S |
+| Look out over the left or right wing | Hold A / D |
 | Fire | Hold Space |
-| Boost | Hold Shift |
+| Boost temporarily | Hold Shift |
 | Pause or resume | Esc or P |
 | Toggle sound | M |
 
-On a touchscreen, drag the stick to fly and hold **Fire** or **Boost**. Use the pause menu to restart.
+Release A or D to return to the chase camera. The guns always point along the nose. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Clearing a wave earns 500 bonus points and restores one missing life.
 
-Line up a red fighter with the crosshair. When it turns yellow, your guns will lead the target. Change direction or altitude to dodge enemy fire. You start with three lives. Clearing a wave earns 500 bonus points and restores one missing life before the next wave.
+On a touchscreen, drag the stick to fly, hold either side of the scenery to look over that wing, and use **Fire**, **Boost** and **Brake**. Restart from the pause menu.
+
+## What the backend does
+
+1. **Load the mission.** Rust combines [mission.json](backend/mission.json) and [world.json](backend/world.json) and sends the result over a local WebSocket. Three.js uses the aircraft settings, spawn positions, wave rules, camera settings, HUD parameters, terrain seeds and colors to build the scene.
+2. **Fly in the browser.** The browser applies controls, simulates combat and animates the instruments every frame. Each enemy runs a [Rust pilot compiled to WebAssembly](ai/README.md) in a dedicated Web Worker. If workers are unavailable, the same logic runs on the game thread.
+3. **Track the flight.** The browser reports aircraft, controls, camera, projectiles, HUD, score and wave progress up to 12 times a second during flight, plus immediate updates for mode and view changes. Rust validates each report and keeps the latest snapshot in memory. If the connection drops, the game continues and shows **Local flight** while it retries.
+
+Open the address printed by the launcher with `/mission.json` appended to inspect the starting data or `/state` to inspect the latest snapshot. Only the newest game connection is tracked. Closing the server clears the snapshot. The [mission service](backend/README.md) listens only on this computer.
+
+To change the scenario, edit the two JSON files and restart the service. For example, set `player.position[1]` to `150` in `backend/mission.json` to spawn at 150 meters. Rebuild the HTML to include the change in offline flights.
 
 ## Development
 
-Use Node.js 22.12 or newer and npm. Run `npm ci` and `npm run dev` to start the development server. Edit files in `src/`, then run `npm run build` to regenerate the portable `index.html` at the project root.
+Use Node.js 22.12 or newer and npm. Run `npm ci` and `npm run dev` for the Vite development server, which uses the bundled mission. After editing `src/` or the mission data, run `npm run build` to regenerate the portable root `index.html`. The release embeds Three.js and the Barlow and Barlow Condensed fonts with their license notices.
 
-The models and landscape are generated in JavaScript. The release embeds Three.js and the Barlow and Barlow Condensed fonts along with their license notices.
+[Game](src/game.js) connects [Controls](src/controls.js), [FlightCamera](src/camera.js), [Valley](src/world.js) and [Mission](src/mission.js). Mission manages the [player](src/plane.js), [enemies](src/enemy.js), waves and [combat](src/combat.js). Both aircraft types extend `Plane`. [MissionLink](src/link.js) handles startup, snapshots and reconnection.
+
+Run the unit tests and build the local server from the repository root.
+
+```sh
+npm test
+cargo test --locked --manifest-path ai/Cargo.toml
+cargo test --locked --manifest-path backend/Cargo.toml
+cargo build --locked --release --manifest-path backend/Cargo.toml
+```
+
+For browser checks, install Playwright with `python -m pip install playwright` and `python -m playwright install chromium`, or set `CHROMIUM_PATH` to an existing Chromium executable after installing Playwright.
+
+```sh
+python test/connected.py
+python test/offline.py
+python ai/check_workers.py
+```
