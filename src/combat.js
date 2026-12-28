@@ -216,13 +216,13 @@ export class Combat {
       // crosses less than the collision diameter in one step.
       if (shot.ttl > 0 && shot.hostile) {
         if (point.distanceToSquared(mission.player.position) < this.rules.playerRadius ** 2) {
-          mission.damage()
+          mission.damage(shot.kind === 'hostile' ? this.rules.enemyMissileDamage : this.rules.enemyGunDamage)
           shot.ttl = 0
         }
       } else if (shot.ttl > 0 && shot.kind !== 'interceptor') {
         for (const enemy of mission.enemies) {
           if (point.distanceToSquared(enemy.position) < this.rules.enemyRadius ** 2) {
-            mission.hit(enemy, shot.kind === 'missile' ? enemy.health : 1)
+            mission.hit(enemy, shot.kind === 'missile' ? this.rules.missileDamage : this.rules.gunDamage)
             shot.ttl = 0
             break
           }

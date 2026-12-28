@@ -105,7 +105,9 @@
           <path d="M-29 0h17m24 0h17M0-26v12m0 28v12" />
         </svg>
         <div id="telemetry">
-          <div id="lives" aria-label="Three lives"></div>
+          <div id="health" class="glass" role="meter" aria-label="Aircraft health" aria-valuemin="0" aria-valuemax="100">
+            Hull <i class="health-bar"></i><strong id="health-value"></strong>
+          </div>
           <div class="glass instruments">
             <div>
               <svg viewBox="0 0 24 24">

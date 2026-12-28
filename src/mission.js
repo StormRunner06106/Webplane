@@ -96,10 +96,10 @@ export class Mission {
     this.noticeUntil = this.time + duration
   }
 
-  damage() {
+  damage(amount = this.rules.enemyGunDamage) {
     const player = this.player
     if (player.protection > 0 || player.health === 0) return
-    player.health--
+    player.health = Math.max(0, player.health - amount)
     player.protection = this.rules.protection
     this.sound('boom')
     this.announce('Taking fire', 0.92)
@@ -222,7 +222,7 @@ export class Mission {
     this.announce('Touchdown', 1.5)
   }
 
-  hit(enemy, damage = 1) {
+  hit(enemy, damage = this.rules.gunDamage) {
     enemy.threatUntil = this.time + 0.65
     enemy.health = Math.max(0, enemy.health - damage)
     if (enemy.health > 0) return
@@ -246,7 +246,7 @@ export class Mission {
       this.wave++
       this.kills = 0
       this.quota = Math.min(this.waves.maxQuota, this.quota + 1)
-      this.player.health = Math.min(this.definition.player.health, this.player.health + 1)
+      this.player.health = Math.min(this.definition.player.health, this.player.health + this.waves.repair)
       this.announce('Wave ' + String(this.wave).padStart(2, '0'), 1.4)
       this.nextAttack = this.nextMissile = this.time + 4
       this.nextSpawn = 0

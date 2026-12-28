@@ -24,10 +24,6 @@ export function setupHud(definition) {
   label('primary-hint', modern ? 'Missile' : 'Fire')
   label('gun-help', modern ? 'Shift' : 'Space')
   label('gun-key', modern ? 'Shift' : 'Space')
-  elem('lives').innerHTML =
-    '<svg viewBox="0 0 28 28" fill="currentColor"><path d="M12.2 4Q14-1 15.8 4l.64 6L27 16v3l-10.7-3-.6 6 3.7 2.7V27L14 25.8 8.6 27v-2.3l3.7-2.7-.6-6L1 19v-3l10.56-6Z"/></svg>'.repeat(
-      definition.player.health
-    )
   document.title = 'Skystrike · ' + definition.title
 }
 
@@ -148,12 +144,20 @@ function weaponStatus(mission, weapon, touch, value = touch) {
   elem(touch).classList.toggle('charging', remaining > 0)
 }
 
+function healthBar(element, plane) {
+  const percent = String(plane.healthPercent)
+  if (element.getAttribute('aria-valuenow') === percent) return
+  element.setAttribute('aria-valuenow', percent)
+  element.style.setProperty('--health', percent + '%')
+  element.style.setProperty('--health-color', plane.healthColor)
+}
+
 function marker(i, enemy, camera, locked) {
   if (!symbols[i]) {
     const div = document.createElement('div')
     div.className = 'marker'
     div.innerHTML =
-      '<svg viewBox="0 0 28 18"><path d="M2 2 14 8 26 2v6l-12 7L2 8Z" fill="#ff382f" stroke="#fff" stroke-width="1.35" stroke-linejoin="round"/></svg><span></span>'
+      '<svg viewBox="0 0 28 18"><path d="M2 2 14 8 26 2v6l-12 7L2 8Z" fill="#ff382f" stroke="#fff" stroke-width="1.35" stroke-linejoin="round"/></svg><i class="health-bar" role="meter" aria-label="Enemy health" aria-valuemin="0" aria-valuemax="100"></i><span></span>'
     elem('targets').appendChild(div)
     symbols.push(div)
   }
@@ -178,6 +182,9 @@ function marker(i, enemy, camera, locked) {
   }
   symbol.classList.toggle('offscreen', out)
   symbol.classList.toggle('tracking', locked && !out)
+  const bar = symbol.querySelector('.health-bar')
+  bar.hidden = out || (!locked && enemy.health === enemy.spec.health)
+  if (!bar.hidden) healthBar(bar, enemy)
   if (locked && !out) {
     my = y
     symbol.style.setProperty('--width', Math.min(170, Math.max(46, size * 2.4)) + 'px')
@@ -258,9 +265,8 @@ export function redraw(mission, camera, time) {
     0.8,
     Math.max(0, (player.protection - mission.rules.protection + 0.65) * 1.3)
   )
-  for (let i = 0; i < mission.definition.player.health; i++)
-    elem('lives').children[i].classList.toggle('lost', player.health <= i)
-  elem('lives').setAttribute('aria-label', player.health + ' lives')
+  healthBar(elem('health'), player)
+  label('health-value', player.healthPercent + '%')
   elem('strip').setAttribute('aria-label', 'Heading ' + ((Math.round(player.heading) + 360) % 360) + '°')
   elem('strip').setAttribute('aria-description', 'Bank ' + Math.round((player.roll * 180) / Math.PI) + '°')
   drawCompass(player.heading)

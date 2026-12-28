@@ -108,7 +108,7 @@ nav,
 #hints,
 .keys,
 button,
-#lives {
+#health {
   display: flex;
   align-items: center;
 }
@@ -311,18 +311,48 @@ nav svg {
   transform: scale(var(--scale));
   transform-origin: left bottom;
 }
-#lives {
-  gap: 5px;
-  margin-bottom: 11px;
-  color: var(--gold);
-  filter: drop-shadow(0 1px 2px #052237cc);
+#health {
+  width: 147px;
+  gap: 7px;
+  padding: 6px 9px;
+  margin-bottom: 6px;
+  font: 700 max(15px, 10px / var(--scale))/1 Condensed, sans-serif;
+  text-transform: uppercase;
 }
-#lives svg {
-  width: 25px;
-  height: 24px;
+#health-value {
+  color: var(--health-color);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 2.2em;
 }
-#lives svg.lost {
-  color: #182d46a8;
+.health-bar {
+  display: block;
+  height: 9px;
+  flex: 1;
+  border-radius: 3px;
+  background: #041a2bf0;
+  box-shadow: 0 0 0 1px #ffffff54;
+  overflow: hidden;
+}
+.health-bar::before {
+  content: '';
+  display: block;
+  background: var(--health-color);
+  width: var(--health);
+  height: 100%;
+  transition: width 150ms;
+}
+.marker .health-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 3px);
+  transform: translateX(-50%);
+  height: 4px;
+  width: 39px;
+}
+.marker.tracking .health-bar {
+  top: calc(100% + 5px);
+  width: 100%;
 }
 .instruments {
   width: 147px;

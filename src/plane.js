@@ -139,9 +139,17 @@ export class Plane {
     this.position.addScaledVector(this.velocity, dt)
   }
 
+  get healthPercent() {
+    return Math.ceil((100 * this.health) / this.spec.health)
+  }
+
+  get healthColor() {
+    return this.healthPercent <= 35 ? '#ff5849' : this.healthPercent <= 65 ? '#ffbe49' : '#77f6b6'
+  }
+
   updateDamage(time) {
     const damaged = this.health > 0 && this.health < this.spec.health
-    const critical = this.health === 1
+    const critical = this.healthPercent <= 35
     if (this.damage && (!damaged || this.damage.critical !== critical)) {
       this.damage.dispose()
       this.damage = null

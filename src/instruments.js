@@ -60,7 +60,7 @@ export function instruments() {
       const speed = Math.round(plane.speed)
       const altitude = Math.round(plane.position.y)
       const jet = !!plane.definition.modern
-      const key = [jet, speed, altitude, roll, pitch, plane.health, plane.gear.visible].join()
+      const key = [jet, speed, altitude, roll, pitch, plane.healthPercent, plane.gear.visible].join()
       if (last === key) return
       last = key
       const ink = jet ? '#7effd5' : '#f7efe0'
@@ -142,21 +142,13 @@ export function instruments() {
       circle(512, 119, 7, amber)
       text('GEAR', 99, 81, 25)
       text('HULL', 925, 81, 25)
-      for (let i = -1; i <= 1; i++) {
+      for (let i = -1; i <= 1; i++)
         circle(99 + i * 31, 121, 11, plane.gear.visible ? '#77f6b6' : '#4c6168')
-        circle(
-          925 + i * 31,
-          121,
-          11,
-          i + 1 >= plane.health
-            ? '#4c6168'
-            : plane.health === 1
-              ? '#ff4127'
-              : plane.health === 2
-                ? amber
-                : '#77f6b6'
-        )
-      }
+      ctx.fillStyle = '#4c6168'
+      ctx.fillRect(875, 106, 100, 16)
+      ctx.fillStyle = plane.healthColor
+      ctx.fillRect(875, 106, plane.healthPercent, 16)
+      text(plane.healthPercent + '%', 925, 163, 32, plane.healthColor)
       texture.needsUpdate = true
     }
   }

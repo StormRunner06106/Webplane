@@ -58,7 +58,7 @@ def check(browser, touch):
             expect(game.locator('#view')).to_have_css('height', '1620px')
             game.locator('#modern').tap()
             expect(game.locator('#radar')).to_be_visible()
-            for upper, lower in [('.mission', '#lives'), ('#pause', '#radar')]:
+            for upper, lower in [('.mission', '#health'), ('#pause', '#radar')]:
                 panel = game.locator(upper).bounding_box()
                 gauge = game.locator(lower).bounding_box()
                 assert gauge['y'] >= panel['y'] + panel['height'] + 6, f'{lower} crowds {upper}'

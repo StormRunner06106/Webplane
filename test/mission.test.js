@@ -53,7 +53,8 @@ test('a target behind the original spawn is hittable after turning around', () =
   assert.equal(mission.target(), enemy)
   mission.combat.fire(p, enemy)
   for (let i = 0; i < 36; i++) mission.combat.advance(1 / 90, mission)
-  assert.equal(enemy.health, 1)
+  assert.equal(enemy.health, 90)
+  assert.equal(enemy.healthPercent, 90)
 })
 test('terrain ends a flight even during damage protection', () => {
   const { mission } = setup()
@@ -77,13 +78,15 @@ test('zero airspeed ends a flight while still high above the ground', () => {
   }
 })
 
-test('hits advance waves and restore one life', () => {
+test('clearing a wave repairs 25 points of hull damage', () => {
   const { mission } = setup()
-  mission.damage()
-  assert.equal(mission.player.health, 2)
+  mission.damage(40)
+  assert.equal(mission.player.health, 60)
   for (let i = 0; i < 5; i++) {
     const e = mission.enemies[0]
-    for (let k = 0; k < 3; k++) mission.hit(e)
+    for (let k = 0; k < 19; k++) mission.hit(e)
+    assert.equal(e.health, 5)
+    mission.hit(e)
     mission.update(1.4, input)
   }
   assert.equal(mission.enemies.length, 0)
@@ -91,7 +94,7 @@ test('hits advance waves and restore one life', () => {
   mission.update(1.4, input)
   assert.equal(mission.wave, 2)
   assert.equal(mission.kills, 0)
-  assert.equal(mission.player.health, 3)
+  assert.equal(mission.player.health, 85)
 })
 
 test('both airframes show escalating damage and clean up smoke after repair, destruction or restart', () => {
@@ -108,13 +111,13 @@ test('both airframes show escalating damage and clean up smoke after repair, des
     assert.equal(light.scars.parent, p.mesh)
     assert.equal(enemy.damage.scars.parent, enemy.mesh)
     p.protection = 0
-    m.damage()
-    m.hit(enemy)
+    m.damage(55)
+    m.hit(enemy, 60)
     m.update(0.1, input)
     assert.ok(!light.trail.parent && !light.scars.parent)
     assert.ok(p.damage.critical && enemy.damage.critical && p.damage.scars.children.length > 0)
     const smoke = enemy.damage.trail
-    m.hit(enemy)
+    m.hit(enemy, 55)
     assert.equal(smoke.parent, null)
     p.health++
     m.update(0.1, input)
@@ -138,7 +141,7 @@ test('an enemy can lead and hit the player from behind', () => {
     mission.player.fly(1 / 90, input)
     mission.combat.advance(1 / 90, mission)
   }
-  assert.equal(mission.player.health, 2)
+  assert.equal(mission.player.health, 90)
 })
 
 test('a pilot reversing its command must first unwind its current turn', () => {
@@ -157,19 +160,25 @@ test('a pilot reversing its command must first unwind its current turn', () => {
   assert.ok(enemy.heading < heading)
 })
 
-test('Classic has a finite gun magazine, reloads, and ignores both jet triggers', () => {
+test('Classic ignores jet triggers and both guns reload after 100 pairs', () => {
   const { mission: m } = setup()
   m.update(0.1, { ...input, gun: true, intercept: true })
   assert.equal(m.combat.rounds.length, 0)
-  m.update(2.3, { ...input, fire: true })
-  assert.equal(m.gunRounds, 0)
-  assert.ok(m.reload.gun > 2)
-  const count = m.combat.nextId
-  m.update(1.9, { ...input, fire: true })
-  assert.equal(m.combat.nextId, count)
-  m.update(0.5, { ...input, fire: true })
-  assert.ok(m.gunRounds > 0 && m.gunRounds < m.rules.gunCapacity)
-  assert.ok(m.combat.rounds.every((r) => r.kind === 'gun'))
+  for (const modern of [false, true]) {
+    m.reset(modern)
+    m.nextAttack = m.nextMissile = Infinity
+    const trigger = { ...input, fire: !modern, gun: modern }
+    const start = m.combat.nextId
+    assert.equal(m.gunRounds, 100)
+    m.update(11.1, trigger)
+    assert.equal(m.gunRounds, 0)
+    assert.equal(m.combat.nextId - start, 200)
+    assert.ok(m.reload.gun > 2)
+    m.update(1.9, trigger)
+    assert.equal(m.combat.nextId - start, 200)
+    m.update(0.5, input)
+    assert.equal(m.gunRounds, 100)
+  }
 })
 
 test('jet missiles track a lock and recharge independently of guns and defense', () => {
@@ -187,9 +196,8 @@ test('jet missiles track a lock and recharge independently of guns and defense',
   assert.ok(m.combat.rounds.some((r) => r.kind === 'gun'))
   assert.ok(missile.velocity.y > 0)
   m.update(1, { ...input, fire: true })
-  assert.equal(target.health, 0)
-  assert.ok(m.score > 0)
-  assert.ok(!m.combat.rounds.some((r) => r.kind === 'missile' && r.target === target))
+  assert.ok(target.health < 100 && target.health > 0)
+  assert.equal(m.score, 0)
   m.update(1.4, { ...input, fire: true })
   assert.ok(m.reload.missile > 2)
   m.reset(false)
@@ -264,7 +272,12 @@ test('Space missiles hit steady jets but lose a sustained horizontal or vertical
         assert.equal(m.message, 'Missile lost lock')
         assert.equal(target.health, target.spec.health)
         assert.equal(m.kills, 0)
-      } else assert.equal(m.kills, 1)
+      } else {
+        assert.equal(target.health, 45)
+        assert.equal(m.kills, 0)
+        m.hit(target, m.rules.missileDamage)
+        assert.equal(m.kills, 1)
+      }
     }
   }
 })
@@ -287,7 +300,7 @@ test('a brief tracking error recovers, but a target outside the view cone breaks
   advance(30)
   assert.ok(!m.combat.incoming)
   assert.equal(m.message, 'Missile evaded')
-  assert.equal(m.player.health, 3)
+  assert.equal(m.player.health, 100)
 })
 
 test('distance and timing decide whether the same hard turn works', () => {
@@ -310,11 +323,11 @@ test('distance and timing decide whether the same hard turn works', () => {
     return p.health
   }
   for (const behind of [false, true]) {
-    assert.equal(chase(750, 0, behind), 3)
-    assert.equal(chase(75, 0, behind), 2)
-    assert.equal(chase(750, Infinity, behind), 2)
+    assert.equal(chase(750, 0, behind), 100)
+    assert.equal(chase(75, 0, behind), 60)
+    assert.equal(chase(750, Infinity, behind), 60)
   }
-  assert.equal(chase(750, 2, false), 2)
+  assert.equal(chase(750, 2, false), 60)
 })
 
 test('exhaust stays on the flown path, fades after impact and is released on restart', () => {
@@ -416,7 +429,7 @@ test('a rear missile is drawn to the interceptor until impact, with no player da
   assert.ok(!m.combat.incoming)
   assert.ok(m.reload.interceptor > 4)
   assert.equal(m.message, 'Missile intercepted')
-  assert.equal(m.player.health, 3)
+  assert.equal(m.player.health, 100)
   m.reset()
   assert.ok(m.modern)
   assert.equal(m.reload.interceptor, 0)
@@ -434,13 +447,13 @@ test('a ridge stops a pursuing missile and the alert lasts until the final threa
   assert.ok(m.combat.incoming)
   for (let i = 0; i < 60; i++) m.combat.advance(1 / 90, m)
   assert.ok(!m.combat.incoming)
-  assert.equal(m.player.health, 3)
+  assert.equal(m.player.health, 100)
 })
 
 test('an unopposed missile can hit, and expired seekers and resets clear the alert', () => {
   const m = incoming()
   m.update(2.8, input)
-  assert.equal(m.player.health, 2)
+  assert.equal(m.player.health, 60)
   assert.ok(!m.combat.incoming)
   m.combat.launch(m.enemies[0], m.player, 'hostile')
   m.combat.rounds.at(-1).ttl = 0.001

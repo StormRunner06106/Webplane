@@ -45,15 +45,17 @@ Both views rotate with the aircraft. Hold **←** or **→** to roll while flyin
 
 **Land** on the carrier or any airstrip. Line up from either end, fly low and level, then press **L** or tap **Land** within 1.7 km of the runway. Steering or changing throttle cancels assist. Enemy pilots hold fire on short final during an assisted landing, but incoming rounds and missiles remain dangerous. To land by hand, aim down the centerline with wings level, descend at 6 m/s or less and keep below 53 m/s in Classic or 73 m/s in Modern. The plane brakes after touchdown. Use the same takeoff controls to fly again.
 
-A hard landing or a collision with water, terrain, trees, the carrier tower or other scenery ends the flight immediately. Watch your wingtips around the ruined factories and picnic sites. Bullet hits leave scorched panels and gray smoke on either side's aircraft. At one life, watch for heavy black smoke and sparks. Repairing the plane reduces these effects.
+A hard landing or a collision with water, terrain, trees, the carrier tower or other scenery ends the flight immediately. Watch your wingtips around the ruined factories and picnic sites.
 
-**Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 20 paired shots per magazine and a 2.4-second automatic reload.
+**Hull health** starts at 100%. Your gauge and the bars on damaged or missile-locked enemies show remaining health. Hits leave scorched panels and gray smoke. At 35% or lower, watch for heavy black smoke and sparks. Enemy bullets deal 10 damage and enemy missiles deal 40.
+
+**Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 100 paired shots per magazine and a 2.4-second automatic reload. Each bullet deals 5 damage. A full-strength fighter takes 10 direct pairs or two 55-damage missiles to destroy.
 
 **Modern** has jets, a 2,300-meter radar and guided missiles. The yellow box marks the enemy predicted to be closest to your aim at interception. Space needs a lock within 1,750 meters. The missile updates its aim as aircraft move and can switch to a better target if it still has room to turn. Each launch takes 2.6 seconds to recharge.
 
 Both sides fire 170 m/s missiles, just above the jet's 150 m/s top speed. White exhaust trails show the path they have flown. The red warning shows the distance to the nearest incoming missile. A missile can follow a turn if it stays lined up. A sharp change across its path can make it overshoot, but a last-second turn may still leave you in its path. Use terrain for cover or press Ctrl to draw it away with a guided interceptor. The interceptor recharges in five seconds and fires only when a threat is present.
 
-On a touchscreen, drag the stick to fly, hold either side of the scenery to look over that wing, and use **Boost** and **Brake** for speed. Use **Fire** in Classic or **Missile**, **Gun** and **Defend** in Modern. Clearing a wave earns 500 bonus points and restores one missing life.
+On a touchscreen, drag the stick to fly, hold either side of the scenery to look over that wing, and use **Boost** and **Brake** for speed. Use **Fire** in Classic or **Missile**, **Gun** and **Defend** in Modern. Clearing a wave earns 500 bonus points and repairs up to 25 points of hull damage.
 
 ## What the backend does
 

@@ -2,7 +2,7 @@
 
 ## Short description
 
-Chase enemy fighters through an alpine river valley. Pull a loop, roll past incoming fire and clear the next wave before you run out of lives.
+Chase enemy fighters through an alpine river valley. Pull a loop, roll past incoming fire and clear the next wave before your hull gives out.
 
 ## How to play
 
@@ -10,7 +10,7 @@ Choose Classic for a yellow propeller fighter or Modern for a jet. Hold **W + Do
 
 Red screen edges warn you of an incoming missile. Watch its exhaust trail and turn across its path, duck behind a ridge or launch a guided interceptor. A late turn can still get you hit. Take your own shots head-on or from behind an enemy. Watch the weapon timers before your next attack.
 
-You start with three lives. Each wave you clear earns 500 bonus points and restores one missing life. A dive gives you speed, but you'll need room to pull up. If an enemy slips past, look out over either wing before you bank into pursuit.
+Every fighter starts at 100% health. Guns carry 100 paired shots between reloads. A fresh enemy can survive one missile. Check the target's health bar before breaking away. Each wave you clear earns 500 bonus points and repairs up to 25 points of hull damage.
 
 ## Controls
 

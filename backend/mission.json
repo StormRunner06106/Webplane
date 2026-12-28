@@ -7,7 +7,7 @@
     "position": [0, 104, 0],
     "rotation": [0, 0, 0, 1],
     "speed": 68,
-    "health": 3,
+    "health": 100,
     "paint": ["#ffba12", "#ffd134", "#d37409"]
   },
   "flight": {
@@ -26,11 +26,11 @@
     "maxSink": 6
   },
   "enemies": [
-    { "offset": [-41, -3, -85], "bank": 0.22, "health": 3, "speed": 68 },
-    { "offset": [29, -8, -68], "bank": -0.29, "health": 3, "speed": 68 },
-    { "offset": [4, 9, -147], "bank": 0.18, "health": 3, "speed": 68 },
-    { "offset": [74, 4, -141], "bank": -0.20, "health": 3, "speed": 68 },
-    { "offset": [-86, 10, -191], "bank": 0.22, "health": 3, "speed": 68 }
+    { "offset": [-41, -3, -85], "bank": 0.22, "health": 100, "speed": 68 },
+    { "offset": [29, -8, -68], "bank": -0.29, "health": 100, "speed": 68 },
+    { "offset": [4, 9, -147], "bank": 0.18, "health": 100, "speed": 68 },
+    { "offset": [74, 4, -141], "bank": -0.20, "health": 100, "speed": 68 },
+    { "offset": [-86, 10, -191], "bank": 0.22, "health": 100, "speed": 68 }
   ],
   "enemyPaint": ["#f43525", "#ff5333", "#b82021"],
   "patrol": {
@@ -81,11 +81,16 @@
     "waveDelay": 2.7,
     "killPoints": 100,
     "clearBonus": 500,
+    "repair": 25,
     "reinforcementDepth": 85
   },
   "combat": {
     "fireInterval": 0.104,
-    "gunCapacity": 20,
+    "gunCapacity": 100,
+    "gunDamage": 5,
+    "missileDamage": 55,
+    "enemyGunDamage": 10,
+    "enemyMissileDamage": 40,
     "gunReload": 2.4,
     "enemyFireDelay": 5,
     "enemyCooldown": 3.2,
@@ -96,7 +101,7 @@
     "attackRange": 215,
     "playerRadius": 3.4,
     "enemyRadius": 4.6,
-    "protection": 2.3
+    "protection": 0.8
   },
   "camera": {
     "chaseFov": 54,
