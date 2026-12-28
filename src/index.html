@@ -108,13 +108,13 @@
                 />
                 <circle cx="12" cy="14" r="1" />
               </svg>
-              <strong id="speed">245</strong><span>km/h</span>
+              <strong id="speed">0</strong><span>km/h</span>
             </div>
             <div>
               <svg viewBox="0 0 24 24">
                 <path d="m1.5 19 8-14 4.7 8 3.1-5 5.5 11zM6.5 11l3 1.3 2.8-1.5" />
               </svg>
-              <strong id="alt">104</strong><span>m</span>
+              <strong id="alt">16</strong><span>m</span>
             </div>
           </div>
         </div>
@@ -128,6 +128,12 @@
           Look <i></i><kbd>Space</kbd> <span id="primary-hint">Fire</span>
         </div>
         <div id="message" role="status"></div>
+        <div id="launch" class="glass" hidden>
+          <span id="runway"></span>
+          <strong id="launch-help"></strong>
+          <div><i id="takeoff-speed"></i></div>
+        </div>
+        <button id="land" class="glass" hidden><kbd>L</kbd><span id="land-text">Land</span></button>
         <div id="touch">
           <div id="stick" aria-label="Steer"><div></div></div>
           <button id="fire" aria-label="Fire guns">
@@ -149,6 +155,7 @@
           <h1 id="title">Flight paused</h1>
           <p id="result"></p>
           <div class="instructions">
+            <div><span>Take off / landing assist</span><b>W + ↓ / L</b></div>
             <div><span>Pull up / dive</span><b>↓ / ↑</b></div>
             <div><span>Rolling turn</span><b>← / →</b></div>
             <div><span>Roll left / right</span><b>Q / E</b></div>
@@ -161,8 +168,8 @@
             <div><span>Pause / sound</span><b>Esc / M</b></div>
           </div>
           <p class="touch-help">
-            Pull the stick down to climb, push up to dive. Hold either side of the sky to look over a wing. Use Boost and Brake
-            to change speed.
+            Hold Boost and pull the stick down to take off. Push up to dive. Tap Land when lined up with
+            a runway or the carrier. Use Boost and Brake to change speed.
             <span class="classic-only">Hold Fire for the machine gun.</span>
             <span class="modern-only"
               >Use Missile or Gun to attack. Tap Defend to intercept an incoming missile.</span

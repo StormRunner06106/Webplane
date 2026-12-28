@@ -28,7 +28,7 @@ def get(url):
 
 
 @contextmanager
-def server():
+def server(airborne=True):
     # Change only a private copy. The embedded fallback in index.html still
     # contains the normal defaults and would fail these assertions.
     with tempfile.TemporaryDirectory() as folder:
@@ -40,9 +40,10 @@ def server():
         shutil.copy2(ROOT / 'index.html', root)
         shutil.copy2(ROOT / 'backend' / 'world.json', backend)
         mission = json.loads((ROOT / 'backend' / 'mission.json').read_text(encoding='utf-8'))
-        mission['player'].update(position=[7, 132, -8], speed=72)
-        mission['waves']['initialCount'] = 2
-        mission['enemies'][0].update(offset=[0, 0, -85], health=1)
+        if airborne:
+            mission['player'].update(start='airborne', position=[7, 132, -8], speed=72)
+            mission['waves']['initialCount'] = 2
+            mission['enemies'][0].update(offset=[0, 0, -85], health=1)
         (backend / 'mission.json').write_text(json.dumps(mission), encoding='utf-8')
 
         with subprocess.Popen([str(executable), '0'], cwd=root, stdout=subprocess.PIPE, text=True) as child:
@@ -54,8 +55,8 @@ def server():
                 assert address, f'Expected the bound loopback URL, got {line!r}'
                 url = address.group()
                 config = get(url + 'mission.json')
-                assert config['player']['position'] == [7, 132, -8]
-                assert config['player']['speed'] == 72 and config['waves']['initialCount'] == 2
+                assert config['player'] == mission['player']
+                assert config['waves'] == mission['waves']
                 assert not get(url + 'state')['connected']
                 yield url, config
             finally:
@@ -155,6 +156,22 @@ def exercise(page, url, mission):
     assert any(r['kind'] == 'missile' for r in launched['rounds'])
 
 
+def departure(page, url):
+    page.goto(url)
+    page.locator('#modern').click()
+    ready = wait_for(url, 'carrier', lambda r: r['connected'] and r['state'])
+    assert ready['player']['grounded'] and ready['player']['speed'] == 0
+    assert all(e['grounded'] and not e['speed'] for e in ready['enemies'])
+    page.keyboard.down('ArrowDown')
+    page.keyboard.down('w')
+    airborne = wait_for(url, 'liftoff', lambda r: r['state']['player']['climbing'])
+    page.keyboard.up('w')
+    page.keyboard.up('ArrowDown')
+    assert not airborne['player']['grounded']
+    assert airborne['enemies'][0]['speed'] > airborne['enemies'][2]['speed'] > 0
+    wait_for(url, 'squadron takeoff', lambda r: all(not e['grounded'] for e in r['state']['enemies']))
+
+
 if __name__ == '__main__':
     with server() as (url, config), sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -167,8 +184,10 @@ if __name__ == '__main__':
         try:
             exercise(page, url, config)
             assert sockets == [url.replace('http://', 'ws://') + 'mission'], sockets
+            with server(airborne=False) as (default_url, _):
+                departure(page, default_url)
             assert not errors, errors
         finally:
             browser.close()
         wait_for(url, 'browser disconnect', lambda result: not result['connected'])
-        print('Custom mission, single-player telemetry, restart and disconnect passed.')
+        print('Carrier and squadron takeoff, custom mission, telemetry, restart and disconnect passed.')

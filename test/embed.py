@@ -41,12 +41,14 @@ def check(browser, touch):
         game = page.frame_locator('iframe')
         expect(game.locator('#versions')).to_be_visible()
         game.locator('#classic').click()
-        expect(game.locator('.marker')).to_have_count(3)
+        expect(game.locator('#runway')).to_contain_text('Carrier')
+        expect(game.locator('#speed')).to_have_text('0')
+        expect(game.locator('.marker')).to_have_count(0)
         expect(game.locator('#link')).to_be_hidden()
         expect(game.locator('#view')).to_have_css('height', f'{height - 32}px')
         if touch:
-            game.locator('#fire').tap()
-            expect(game.locator('#hints.fade')).to_have_count(1, timeout=15_000)
+            expect(game.locator('#launch-help')).to_contain_text('Boost')
+            game.locator('#boost').tap()
             page.set_viewport_size({'width': 844, 'height': 390})
             expect(game.locator('#view')).to_have_css('width', '844px')
             expect(game.locator('#view')).to_have_css('height', '358px')
@@ -62,9 +64,11 @@ def check(browser, touch):
                 assert gauge['y'] >= panel['y'] + panel['height'] + 6, f'{lower} crowds {upper}'
         else:
             game.locator('#view').click()
-            page.keyboard.down('Space')
-            expect(game.locator('#score')).not_to_have_text('000000', timeout=15_000)
-            page.keyboard.up('Space')
+            page.keyboard.down('ArrowDown')
+            page.keyboard.down('w')
+            expect(game.locator('.marker')).to_have_count(3, timeout=25_000)
+            page.keyboard.up('ArrowDown')
+            page.keyboard.up('w')
             # Losing keyboard focus to the host must pause an active flight.
             page.get_by_role('button', name='Outside game').click()
             expect(game.locator('#overlay')).to_be_visible()

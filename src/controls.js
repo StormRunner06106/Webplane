@@ -43,6 +43,7 @@ export class Controls {
         return
       }
       if (code === 'KeyM' && !event.repeat) game.sound()
+      if (code === 'KeyL' && !event.repeat && game.active) game.mission.assistLanding()
       if (!game.active) {
         if (code === 'Space' && event.repeat) event.preventDefault()
         return

@@ -3,6 +3,7 @@
   "id": "alpine-patrol",
   "title": "Alpine Patrol",
   "player": {
+    "start": "carrier",
     "position": [0, 104, 0],
     "rotation": [0, 0, 0, 1],
     "speed": 68,
@@ -21,7 +22,9 @@
     "maxLoad": 5.2,
     "thrust": 20,
     "levelAbove": 530,
-    "clearance": 5
+    "rotationSpeed": 36,
+    "landingSpeed": 53,
+    "maxSink": 6
   },
   "enemies": [
     { "offset": [-41, -3, -85], "bank": 0.22, "health": 3, "speed": 68 },
@@ -36,6 +39,8 @@
     "paint": ["#89a5bd", "#deedf3", "#435870"],
     "flight": {
       "minSpeed": 48,
+      "rotationSpeed": 54,
+      "landingSpeed": 73,
       "maxSpeed": 145,
       "boostSpeed": 155,
       "acceleration": 40,

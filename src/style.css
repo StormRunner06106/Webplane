@@ -385,6 +385,96 @@ nav svg {
 #hints.fade {
   opacity: 0;
 }
+#launch,
+#land {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font:
+    700 18px/1.2 Condensed,
+    sans-serif;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 10px 16px;
+}
+#launch {
+  top: calc(var(--top) + var(--safe-top) + 68px);
+}
+#launch span {
+  display: block;
+  font-size: 14px;
+  color: var(--gold);
+  margin-bottom: 5px;
+}
+#launch div {
+  height: 4px;
+  background: #ffffff35;
+  margin-top: 9px;
+}
+#takeoff-speed {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+#land {
+  bottom: var(--top);
+  display: flex;
+  gap: 9px;
+  padding: 8px 15px;
+  font-size: 15px;
+}
+#land:hover {
+  color: var(--gold);
+}
+@media (pointer: coarse) {
+  #land kbd {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (min-width: 671px) {
+  #land {
+    top: calc(var(--top) + var(--safe-top) + 172px);
+    bottom: auto;
+    left: calc(var(--edge) + env(safe-area-inset-left, 0px));
+    transform: none;
+  }
+}
+@media (pointer: coarse) and (min-width: 861px) and (min-height: 611px) {
+  #land {
+    top: calc(var(--top) + var(--safe-top) + 221px);
+  }
+}
+@media (pointer: fine) and (min-width: 671px) {
+  #hints:not(.fade) ~ #land {
+    display: none;
+  }
+}
+@media (max-width: 670px), (max-height: 500px) {
+  #launch {
+    top: calc(var(--safe-top) + 66px);
+    padding: 7px 10px;
+    font-size: 15px;
+  }
+  #launch span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 670px) {
+  #launch {
+    top: calc(var(--safe-top) + 190px);
+  }
+  #land {
+    top: calc(var(--safe-top) + 100px);
+    bottom: auto;
+  }
+}
+@media (max-width: 670px) and (max-height: 500px) {
+  #launch {
+    top: calc(var(--safe-top) + 40px);
+  }
+}
 .keys {
   gap: 3px;
 }

@@ -1,5 +1,6 @@
 import { Euler, MathUtils, Vector3 } from 'three'
 import { Plane } from './plane.js'
+import { nearestField } from './sites.js'
 
 const { clamp, damp } = MathUtils
 const angles = new Euler(0, 0, 0, 'YXZ')
@@ -18,6 +19,16 @@ export class Enemy extends Plane {
   }
 
   form(player, aspect, ground, opening = false) {
+    if (this.definition.world && this.definition.player.start === 'carrier') {
+      const config = this.definition.world
+      const field = nearestField(config, player.position.x, -player.position.z, this.slot)
+      const fromNorth = field.s > -player.position.z
+      const queue = Math.floor(this.slot / config.airfields.locations.length)
+      this.park(field, fromNorth, (fromNorth ? 1 : -1) * (field.length / 2 - 55 + queue * 25))
+      this.startDelay = this.slot * 0.6
+      this.yawRate = this.pitchRate = 0
+      return
+    }
     const patrol = this.definition.modern && opening && this.slot === 1
     const [x, y, z] = patrol ? this.definition.jet.patrolOffset : this.spec.offset
     this.position
@@ -39,6 +50,14 @@ export class Enemy extends Plane {
     const p = this.position,
       v = this.velocity
     this.age += dt
+    if (this.grounded) {
+      if (this.age >= this.startDelay) this.taxi(dt, this.spec.speed, true)
+      return
+    }
+    if (this.climbing) {
+      this.climbOut(dt, this.spec.speed)
+      return
+    }
     if (time >= this.nextScan) {
       this.nextScan = time + 1 / 30
       let floor = -Infinity
@@ -79,7 +98,6 @@ export class Enemy extends Plane {
     const brake = MathUtils.smoothstep(Math.abs(turn), 0.65, 1.6)
     const target = MathUtils.lerp(this.command.speed, Math.min(cornerSpeed, this.command.speed), brake)
     this.advance(dt, 0.054, target, (rate * scale) / this.rateLimit)
-    p.y = Math.max(p.y, ground(p.x, -p.z) + 12)
   }
 
   dispose() {

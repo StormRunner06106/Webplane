@@ -51,7 +51,7 @@ export function bay(config, s, lane) {
 
 export function flatten(config, x, s, height) {
   const field = nearestField(config, x, s)
-  const clearance = Math.max(Math.abs(x - field.x) - 116, Math.abs(s - field.s) - field.length / 2 - 65)
+  const clearance = Math.max(Math.abs(x - field.x) - 102, Math.abs(s - field.s) - field.length / 2 - 170)
   return MathUtils.lerp(field.height - 0.65, height, MathUtils.smoothstep(clearance, 0, 60))
 }
 

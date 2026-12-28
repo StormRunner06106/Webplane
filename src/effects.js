@@ -26,13 +26,15 @@ export function makeVapor(scene) {
     const ribbon = new THREE.Mesh(geo, material)
     ribbon.frustumCulled = false
     scene.add(ribbon)
-    ribbons.push({ data, side })
+    ribbons.push({ data, side, ribbon })
   }
 
   const tip = new THREE.Vector3()
   const offset = new THREE.Vector3()
   return function vapor(t, plane) {
-    for (const { data, side } of ribbons) {
+    for (const { data, side, ribbon } of ribbons) {
+      ribbon.visible = !plane.grounded
+      if (!ribbon.visible) continue
       if (plane.definition.modern) tip.set(5.72 * side, 0.06, 2.55)
       else tip.set(5.79 * side, 0.365, 0.45)
       tip.applyQuaternion(plane.mesh.quaternion).add(plane.position)

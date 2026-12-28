@@ -24,11 +24,12 @@ def ready(page):
     expect(page.locator('#versions')).to_be_hidden()
     expect(page.locator('#hud')).to_be_visible()
     expect(page.locator('#radar')).to_be_hidden()
-    expect(page.locator('#speed')).to_have_text('245')
-    expect(page.locator('#alt')).to_have_text('104')
+    expect(page.locator('#speed')).to_have_text('0')
+    expect(page.locator('#alt')).to_have_text('16')
+    expect(page.locator('#runway')).to_contain_text('Carrier 03')
     expect(page.locator('#score')).to_have_text('000000')
     expect(page.locator('#count')).to_have_text('0 / 5')
-    expect(page.locator('.marker')).to_have_count(3)
+    expect(page.locator('.marker')).to_have_count(0)
 
 
 def restart(page):
@@ -41,15 +42,26 @@ def restart(page):
 def jet_ready(page):
     expect(page.locator('#versions')).to_be_hidden()
     expect(page.locator('#radar')).to_be_visible()
-    expect(page.locator('#speed')).to_have_text('353')
-    expect(page.locator('.marker.tracking')).to_have_count(1)
+    expect(page.locator('#speed')).to_have_text('0')
+    expect(page.locator('#runway')).to_contain_text('Carrier 03')
+    expect(page.locator('.marker')).to_have_count(0)
     expect(page.locator('#gun-status')).to_have_text('20')
     expect(page.locator('#missile-status')).to_have_text('Ready')
     expect(page.locator('#interceptor-status')).to_have_text('Ready')
     expect(page.locator('#warning')).to_be_hidden()
 
 
+def takeoff(page):
+    with hold(page, 'ArrowDown'), hold(page, 'w'):
+        page.wait_for_function("Number(document.querySelector('#alt').textContent) > 17")
+    expect(page.locator('.marker')).to_have_count(3)
+    expect(page.locator('#launch')).to_be_hidden(timeout=45_000)
+    expect(page.locator('#land')).to_be_visible()
+
+
 def keyboard(page):
+    takeoff(page)
+    expect(page.locator('#aim.locked')).to_be_visible(timeout=45_000)
     with hold(page, 'Space'):
         page.wait_for_function("Number(document.querySelector('#score').textContent) > 0")
     assert page.workers, 'Expected active enemy pilots during combat'
@@ -58,6 +70,7 @@ def keyboard(page):
     page.locator('#resume').click()
     expect(page.locator('#overlay')).to_be_hidden()
     restart(page)
+    takeoff(page)
 
     for key, label in [('a', 'Left view'), ('d', 'Right view')]:
         with hold(page, key):
@@ -72,13 +85,12 @@ def keyboard(page):
         page.wait_for_function("Number(document.querySelector('#speed').textContent) > 275")
     with hold(page, 's'):
         page.wait_for_function("Number(document.querySelector('#speed').textContent) < 225")
-    restart(page)
-
     # A continuous pull must come back down on the far side of the loop.
     with hold(page, 'ArrowDown'):
-        page.wait_for_function("Number(document.querySelector('#alt').textContent) > 165")
-        page.wait_for_function("Number(document.querySelector('#alt').textContent) < 120")
+        page.wait_for_function("Number(document.querySelector('#alt').textContent) > 125")
+        page.wait_for_function("Number(document.querySelector('#alt').textContent) < 100")
     restart(page)
+    takeoff(page)
     with hold(page, 'ArrowRight'):
         page.wait_for_function("""() => {
           const label = document.querySelector('#strip').getAttribute('aria-label')
@@ -86,29 +98,31 @@ def keyboard(page):
           return heading > 155 && heading < 205
         }""")
     restart(page)
+    takeoff(page)
     with hold(page, 'ArrowUp'):
-        page.wait_for_function("Number(document.querySelector('#alt').textContent) < 95")
+        page.wait_for_function("Number(document.querySelector('#alt').textContent) < 46")
     page.keyboard.press('Escape')
     page.locator('#restart').click()
     expect(page.locator('#versions')).to_be_visible()
     page.keyboard.press('2')
     jet_ready(page)
+    takeoff(page)
+    expect(page.locator('.marker.tracking')).to_have_count(1)
     page.keyboard.press('Space')
     expect(page.locator('#missile-status')).not_to_have_text('Ready')
-    expect(page.locator('#score')).not_to_have_text('000000', timeout=10_000)
-    page.keyboard.press('Escape')
-    page.locator('#restart').click()
-    page.locator('#modern').click()
-    jet_ready(page)
     page.keyboard.press('Shift')
     expect(page.locator('#gun-status')).not_to_have_text('20')
-    expect(page.locator('#speed')).to_have_text('353')
     expect(page.locator('#warning')).to_be_visible(timeout=60_000)
     page.keyboard.press('Control')
     expect(page.locator('#interceptor-status')).not_to_have_text('Ready')
     expect(page.locator('#warning')).to_be_hidden()
     expect(page.locator('#message')).to_have_text('Missile intercepted')
     expect(page.locator('#lives .lost')).to_have_count(0)
+    expect(page.locator('#score')).not_to_have_text('000000', timeout=20_000)
+    page.keyboard.press('l')
+    expect(page.locator('#land-text')).to_have_text('Cancel landing')
+    expect(page.locator('#runway')).to_contain_text('Airstrip · Landed', timeout=80_000)
+    expect(page.locator('#speed')).to_have_text('0', timeout=20_000)
     page.keyboard.press('Escape')
     page.locator('#restart').click()
     page.keyboard.press('1')
@@ -118,21 +132,32 @@ def keyboard(page):
 def touch(page):
     session = page.context.new_cdp_session(page)
 
-    def press(selector, condition, vertical=0.5, horizontal=0.5):
+    def point(selector, vertical, horizontal, finger):
         button = page.locator(selector)
         expect(button).to_be_visible()
         box = button.bounding_box()
-        point = {'x': box['x'] + box['width'] * horizontal, 'y': box['y'] + box['height'] * vertical}
-        session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [point]})
+        return {'x': box['x'] + box['width'] * horizontal, 'y': box['y'] + box['height'] * vertical, 'id': finger}
+
+    def press(selector, condition, vertical=0.5, horizontal=0.5, boost=False):
+        points = [point(selector, vertical, horizontal, 0)]
+        if boost:
+            points.append(point('#boost', 0.5, 0.5, 1))
+        session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': points})
         try:
             page.wait_for_function(condition)
         finally:
             session.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
 
+    def launch():
+        press('#stick', "Number(document.querySelector('#alt').textContent) > 17", vertical=0.8, boost=True)
+        expect(page.locator('#launch')).to_be_hidden(timeout=45_000)
+        expect(page.locator('#land')).to_be_visible()
+
+    launch()
     press('#view', "document.querySelector('#look').textContent === 'Right view' && !document.querySelector('#look').hidden")
     expect(page.locator('#look')).to_be_hidden()
-    press('#fire', "Number(document.querySelector('#score').textContent) > 0")
-    press('#stick', "Number(document.querySelector('#alt').textContent) > 108", vertical=0.77)
+    press('#fire', "Number(document.querySelector('#gun-status').textContent) < 20")
+    press('#stick', "Number(document.querySelector('#alt').textContent) > 72", vertical=0.77)
     press('#boost', "Number(document.querySelector('#speed').textContent) > 310")
     press('#brake', "Number(document.querySelector('#speed').textContent) < 230")
     page.set_viewport_size({'width': 844, 'height': 390})
@@ -142,20 +167,28 @@ def touch(page):
     expect(page.locator('#versions')).to_be_visible()
     page.locator('#modern').tap()
     jet_ready(page)
+    launch()
     press('#fire', "Number(document.querySelector('#score').textContent) > 0")
     press('#gun', "Number(document.querySelector('#gun-status').textContent) < 20")
     press('#stick', "document.querySelector('#strip').getAttribute('aria-label') !== 'Heading 0°'", horizontal=0.8)
-    press('#stick', "Number(document.querySelector('#alt').textContent) < 101", vertical=0.2)
-    page.locator('#pause').tap()
-    page.locator('#restart').tap()
+    press('#stick', "Number(document.querySelector('#alt').textContent) < 47", vertical=0.2)
+    # A low-altitude dive continues into the ground after the stick is released.
+    expect(page.locator('#title')).to_have_text('Flight over', timeout=15_000)
+    expect(page.locator('#result')).to_contain_text('impact')
+    page.locator('#resume').tap()
+    expect(page.locator('#versions')).to_be_visible()
     page.set_viewport_size({'width': 390, 'height': 844})
     page.locator('#modern').tap()
     jet_ready(page)
-    page.locator('#gun').tap()
+    launch()
     expect(page.locator('#warning')).to_be_visible(timeout=60_000)
     page.locator('#intercept').tap()
     expect(page.locator('#intercept-status')).not_to_have_text('Ready')
     expect(page.locator('#warning')).to_be_hidden()
+    page.locator('#land').tap()
+    expect(page.locator('#land-text')).to_have_text('Cancel landing')
+    page.locator('#land').tap()
+    expect(page.locator('#land-text')).to_have_text('Land')
     page.locator('#pause').tap()
     page.locator('#restart').tap()
     page.locator('#classic').tap()
@@ -166,7 +199,7 @@ def check(browser, exercise, width, height):
     page = browser.new_page(
         offline=True, has_touch=exercise is touch, viewport={'width': width, 'height': height}
     )
-    page.set_default_timeout(20_000)
+    page.set_default_timeout(45_000)
     requests, sockets, errors = [], [], []
     page.on('request', lambda r: requests.append(r.url) if r.url.startswith(('http:', 'https:')) else None)
     page.on('websocket', lambda ws: sockets.append(ws.url))

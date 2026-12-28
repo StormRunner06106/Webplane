@@ -18,7 +18,9 @@ For tracking, install Rust and Cargo or place a [compiled server](backend/README
 
 ## Controls
 
-Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. The game waits for your selection before loading the squadron. Your first flight or fire input starts the mission. **Restart** and **Fly again** return to aircraft selection.
+Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You start parked on Carrier 03. Enemies take off in sequence from airstrips in the surrounding valleys. **Restart** and **Fly again** return to aircraft selection.
+
+**Take off** by holding **W + ↓** together. On a touchscreen, hold **Boost** and pull the stick down. The plane lifts off at 130 km/h in Classic or 194 km/h in Modern. Release the controls when the climb begins. Rolling off the end of the deck without lifting off ends the flight.
 
 | Action | Classic | Modern |
 | --- | --- | --- |
@@ -26,6 +28,7 @@ Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. The g
 | Turn and roll continuously | ← / → | ← / → |
 | Roll around the nose | Q / E | Q / E |
 | Increase or decrease throttle | W / S | W / S |
+| Toggle landing assist | L | L |
 | Look out over the left or right wing | Hold A / D | Hold A / D |
 | Machine gun | Space | Shift |
 | Missile | — | Space |
@@ -34,7 +37,11 @@ Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. The g
 | Pause or resume | Esc or P | Esc or P |
 | Toggle sound | M | M |
 
-The plane carries momentum through control changes. Slow down to turn more tightly or pull out of a dive in less space. Climbing trades speed for height. Leave room for a downward loop. Hold a left or right arrow for repeated 360° rolls while turning. Release to level the wings. Q and E roll the whole flight frame, including the chase camera.
+The plane carries momentum through control changes. Slow down to turn more tightly or pull out of a dive in less space. Climbing trades speed for height. Hold a left or right arrow for repeated 360° rolls while turning. Release the arrow at a 45° right bank and immediately pull **↓** to climb diagonally to the right. Centering the controls levels the wings. Q and E roll the whole flight frame, including the chase camera.
+
+**Land** on the carrier or any airstrip. Line up from either end, fly low and level, then press **L** or tap **Land** within 1.7 km of the runway. Steering or changing throttle cancels assist. Enemy pilots hold fire on short final during an assisted landing, but incoming rounds and missiles remain dangerous. To land by hand, aim down the centerline with wings level, descend at 6 m/s or less and keep below 191 km/h in Classic or 263 km/h in Modern. The plane brakes after touchdown. Use the same takeoff controls to fly again.
+
+A hard landing or a collision with water, terrain, trees, the carrier tower or other scenery ends the flight immediately. Watch your wingtips around the ruined factories and picnic sites.
 
 **Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 20 paired shots per magazine and a 2.4-second automatic reload.
 
@@ -50,7 +57,7 @@ On a touchscreen, drag the stick to fly, hold either side of the scenery to look
 
 Open the address printed by the launcher with `/mission.json` appended to inspect the starting data or `/state` to inspect the latest snapshot. Only the newest game connection is tracked. Closing the server clears the snapshot. The [mission service](backend/README.md) listens only on this computer.
 
-To change the scenario, edit the two JSON files and restart the service. For example, set `player.position[1]` to `150` in `backend/mission.json` to spawn at 150 meters. Rebuild the HTML to include the change in offline flights.
+To change the scenario, edit the two JSON files and restart the service. For example, set `player.start` to `"airborne"` and `player.position[1]` to `150` in `backend/mission.json` to spawn at 150 meters with airborne opponents. Rebuild the HTML to include the change in offline flights.
 
 ## Development
 

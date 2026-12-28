@@ -6,7 +6,7 @@ Chase enemy fighters through an alpine river valley. Pull a loop, roll past inco
 
 ## How to play
 
-Choose Classic for a yellow propeller fighter or Modern for a jet. Shoot down five red fighters to clear the first wave. In Classic, a yellow crosshair means the guns lead the target. In Modern, use the radar to find enemies and wait for a yellow box to lock a missile onto a jet.
+Choose Classic for a yellow propeller fighter or Modern for a jet. Hold **W + Down** to take off from the aircraft carrier, then release as you climb. Enemy fighters launch from nearby airstrips. Shoot down five to clear the first wave. In Classic, a yellow crosshair means the guns lead the target. In Modern, use the radar to find enemies and wait for a yellow box to lock a missile onto a jet.
 
 Red screen edges warn you of an incoming missile. Turn behind a ridge or launch a guided interceptor. Watch the weapon timers before your next attack.
 
@@ -14,7 +14,8 @@ You start with three lives. Each wave you clear earns 500 bonus points and resto
 
 ## Controls
 
-- **Arrow keys** pitch and turn. Hold Up or Down for a loop, or Left or Right for a rolling turn.
+- **Down** pulls up and **Up** dives. Hold either for a loop. Bank with **Left** or **Right** and pull to climb in the direction of the bank.
+- **L** toggles landing assist when lined up with the carrier or a runway. Hard landings and scenery collisions end the flight.
 - **W / S** increase or decrease throttle. Slow down for tighter turns.
 - **Q / E** roll left or right.
 - **A / D** look out over the left or right wing while held.
@@ -22,7 +23,7 @@ You start with three lives. Each wave you clear earns 500 bonus points and resto
 - In Modern, **Space** fires a missile, **Shift** fires the guns and **Ctrl** intercepts incoming missiles.
 - **P** pauses or resumes. **M** toggles sound.
 
-On a touchscreen, drag the stick to steer. Use **Fire** in Classic or **Missile**, **Gun** and **Defend** in Modern. Use **Boost** or **Brake** to change speed. Hold either side of the scenery to look over that wing. Tap the pause button to restart or switch versions.
+On a touchscreen, hold **Boost** and pull the stick down for takeoff. Drag the stick to steer. Use **Fire** in Classic or **Missile**, **Gun** and **Defend** in Modern. Use **Boost** or **Brake** to change speed. Tap **Land** for landing assist. Hold either side of the scenery to look over that wing. Tap the pause button to restart or switch versions.
 
 ## Submission files
 

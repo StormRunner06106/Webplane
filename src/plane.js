@@ -1,5 +1,6 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
-import { makePlane } from './aircraft.js'
+import { makePlane, undercarriage } from './aircraft.js'
+import { onStrip } from './sites.js'
 
 const { clamp, damp } = MathUtils
 const xAxis = new Vector3(1, 0, 0)
@@ -7,8 +8,10 @@ const yAxis = new Vector3(0, 1, 0)
 const zAxis = new Vector3(0, 0, 1)
 const rotation = new Quaternion()
 const localPitch = new Quaternion()
+const glide = new Quaternion()
 const horizontalRight = new Vector3()
 const gravity = 9.81
+export const gearHeight = 2.05
 
 // The nose is local -Z. Keep a chase reference separate from the banked
 // airframe so the player sees the wings roll while the horizon stays readable.
@@ -18,6 +21,9 @@ export class Plane {
     this.spec = spec
     this.topSpeed = definition.flight.boostSpeed + (enemy ? 21 : 0)
     this.mesh = makePlane(enemy, enemy ? definition.enemyPaint : spec.paint, definition.modern)
+    const { gear, shade } = undercarriage(this.mesh, definition.modern)
+    this.gear = gear
+    this.shade = shade
     this.propeller = this.mesh.getObjectByName('propeller')
     this.exhaust = this.mesh.getObjectByName('exhaust')
     this.position = this.mesh.position
@@ -32,6 +38,49 @@ export class Plane {
     this.sync()
   }
 
+  // The player and all AI pilots use the same ground roll and rotation.
+  park(strip, fromNorth, offset, speed = 0) {
+    this.strip = strip
+    this.grounded = this.gear.visible = this.shade.visible = true
+    this.climbing = false
+    this.speed = speed
+    this.throttle = 0
+    this.bank = this.pitch = this.turn = this.roll = this.bankRate = this.bankHold = 0
+    this.yaw = fromNorth ? Math.PI : 0
+    this.attitude.setFromAxisAngle(yAxis, this.yaw)
+    this.position.set(strip.x, strip.height + gearHeight, -strip.s - offset)
+    this.sync()
+  }
+
+  taxi(dt, target, pull) {
+    const { thrust, rotationSpeed } = this.definition.flight
+    this.speed += clamp(target - this.speed, -32 * dt, thrust * dt)
+    this.sync()
+    this.position.addScaledVector(this.velocity, dt)
+    if (!onStrip(this.strip, this.position.x, -this.position.z)) return
+    if (pull && this.speed >= rotationSpeed) {
+      this.grounded = this.shade.visible = false
+      this.climbing = true
+      this.climbPitch = 0.035
+    }
+  }
+
+  climbOut(dt, target) {
+    const height = this.position.y - this.strip.height
+    const pitch = 0.26 * (1 - MathUtils.smoothstep(height, 25, 45))
+    this.climbPitch = damp(this.climbPitch, pitch, 4, dt)
+    this.attitude
+      .setFromAxisAngle(yAxis, this.yaw)
+      .multiply(rotation.setFromAxisAngle(xAxis, this.climbPitch))
+    this.gear.visible = height < 9
+    this.advance(dt, 0.025, target, 0)
+    if (this.climbPitch < 0.01 && height > 30) {
+      this.climbing = false
+      this.attitude.setFromAxisAngle(yAxis, this.yaw)
+      this.pitch = 0
+    }
+  }
+
   animateEngine(time) {
     if (this.propeller) this.propeller.rotation.z = time * 37
     if (this.exhaust)
@@ -40,8 +89,8 @@ export class Plane {
 
   sync(trim = 0, dt = 0) {
     this.forward.set(0, 0, -1).applyQuaternion(this.attitude)
-    // Keep the flight path behind the nose during a maneuver. Only spawning
-    // and terrain recovery align the two instantaneously.
+    // Keep the flight path behind the nose during a maneuver. Spawning and
+    // ground rolls align the two instantaneously.
     if (!dt) this.velocity.copy(this.forward).multiplyScalar(this.speed)
     else
       this.velocity
@@ -90,12 +139,50 @@ export class PlayerPlane extends Plane {
     this.pitch = this.turn = this.roll = this.bank = this.bankRate = this.bankHold = 0
     this.health = this.spec.health
     this.protection = 0
+    this.grounded = this.climbing = this.gear.visible = this.shade.visible = false
+    this.landed = false
+    this.approach = null
+    if (this.definition.world && this.spec.start === 'carrier') {
+      const ship = this.definition.world.carrier
+      this.park(ship, false, 50 - ship.length / 2)
+      return
+    }
     this.sync(0.052)
+  }
+
+  // Final approach uses the same thrust, load limits and flight path lag
+  // as manual flight. It cannot bypass terrain or touchdown checks.
+  followApproach(dt) {
+    const { strip, direction } = this.approach
+    const remaining = (strip.s + this.position.z) * direction - strip.length / 2 + 90
+    const glideHeight = strip.height + gearHeight + clamp(remaining * 0.075, -3, 40)
+    const climb = clamp((glideHeight - this.position.y) * 1.8, -this.definition.flight.maxSink * 0.85, 8)
+    const correction = clamp(((this.position.x - strip.x) * 0.65) / this.speed, -0.24, 0.24)
+    const yaw = direction === 1 ? correction : Math.PI - correction
+    glide
+      .setFromAxisAngle(yAxis, yaw)
+      .multiply(rotation.setFromAxisAngle(xAxis, Math.asin(climb / this.speed)))
+    this.attitude.rotateTowards(glide, this.rateLimit * dt)
+    this.bank = damp(this.bank, 0, 3, dt)
+    this.throttle = this.definition.flight.minSpeed + 5
+    this.advance(dt, 0.035, this.throttle, 0)
+    if (remaining < -50) this.approach = null
   }
 
   fly(dt, input) {
     const rules = this.definition.flight
     this.protection = Math.max(0, this.protection - dt)
+    if (this.grounded) {
+      if (input.throttle > 0 || input.boost) this.landed = false
+      this.throttle = clamp(this.throttle + input.throttle * rules.acceleration * dt, 0, rules.maxSpeed)
+      this.taxi(dt, input.boost ? rules.boostSpeed : this.throttle, input.pitch > 0.15)
+      if (!this.grounded) this.throttle = Math.max(this.throttle, this.spec.speed)
+      return
+    }
+    if (this.approach) {
+      if (input.turn || input.pitch || input.roll || input.throttle || input.boost) this.approach = null
+      else return this.followApproach(dt)
+    }
     this.throttle = clamp(
       this.throttle + input.throttle * rules.acceleration * dt,
       rules.minSpeed,
@@ -103,6 +190,13 @@ export class PlayerPlane extends Plane {
     )
     // Carry the throttle setting on release.
     const target = input.boost ? rules.boostSpeed : this.throttle
+    if (this.climbing) {
+      if (input.turn || input.roll || input.pitch < -0.15) this.climbing = false
+      else {
+        this.climbOut(dt, target)
+        return
+      }
+    }
     this.pitch = damp(this.pitch, input.pitch, 3.4, dt)
     this.turn = damp(this.turn, input.turn, 3, dt)
     this.roll = damp(this.roll, input.roll, 4, dt)

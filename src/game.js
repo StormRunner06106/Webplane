@@ -80,6 +80,9 @@ class Game {
     elem('restart').onclick = () => this.select()
     elem('classic').onclick = () => this.start(false)
     elem('modern').onclick = () => this.start(true)
+    elem('land').onclick = () => {
+      if (this.active) this.mission.assistLanding()
+    }
     window.addEventListener('resize', () => this.resize())
     this.select()
     this.last = performance.now()
@@ -114,6 +117,14 @@ class Game {
 
   begin() {
     if (this.mode === 'ready') {
+      const keys = this.controls.keys
+      if (
+        this.mission.player.grounded &&
+        !keys.has('KeyW') &&
+        !keys.has('TouchBoost') &&
+        (this.mission.modern || (!keys.has('ShiftLeft') && !keys.has('ShiftRight')))
+      )
+        return
       this.mode = 'flying'
       unlockAudio()
     }
@@ -172,7 +183,7 @@ class Game {
     this.link.track(this, true)
     elem('overlay').hidden = false
     elem('title').textContent = dead ? 'Flight over' : 'Flight paused'
-    const cause = this.mission.crash ? this.mission.crash + ' impact · ' : ''
+    const cause = this.mission.crash ? this.mission.crashDescription + ' · ' : ''
     elem('result').textContent =
       cause + 'Wave ' + this.mission.wave + '   ·   ' + this.mission.score + ' points'
     elem('resume').textContent = dead ? 'Fly again' : 'Resume flight'
@@ -216,7 +227,7 @@ class Game {
   draw() {
     const { player, shake } = this.mission
     const p = player.position
-    if (this.mode === 'ready') {
+    if (this.mode === 'ready' && !player.grounded) {
       player.bank = 0.043 * Math.sin(this.time * 1.24)
       player.sync(0.052 + 0.009 * Math.sin(this.time * 1.9))
     }

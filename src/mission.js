@@ -1,11 +1,13 @@
 import { Vector3 } from 'three'
 import { Combat, lead } from './combat.js'
 import { Enemy } from './enemy.js'
-import { PlayerPlane } from './plane.js'
+import { gearHeight, PlayerPlane } from './plane.js'
+import { nearestField, onStrip, stripAt } from './sites.js'
 
 const delta = new Vector3()
 const predicted = new Vector3()
 const contact = new Vector3()
+const up = new Vector3()
 const airframePoints = [
   [0, 0, 0],
   [-2.9, 0, 0],
@@ -123,7 +125,92 @@ export class Mission {
     this.player.health = 0
     this.combat.explode(this.player)
     this.sound('boom')
-    this.announce(reason + ' impact', 2)
+    this.announce(this.crashDescription, 2)
+  }
+
+  get crashDescription() {
+    if (!this.crash || this.crash === 'Hard landing' || this.crash === 'Runway overrun') return this.crash
+    return this.crash + ' impact'
+  }
+
+  assistLanding() {
+    const p = this.player
+    if (p.grounded || !this.world) return
+    if (p.approach) {
+      p.approach = null
+      this.announce('Manual control', 1)
+      return
+    }
+    const config = this.world.config
+    const direction = p.forward.z < 0 ? 1 : -1
+    const x = p.position.x,
+      s = -p.position.z
+    const sites = [
+      config.carrier,
+      ...config.airfields.locations.map((_, i) => nearestField(config, x, s + 900 * direction, i)),
+    ]
+    let best = Infinity
+    for (const strip of sites) {
+      const range = (strip.s - s) * direction - strip.length / 2
+      const height = p.position.y - strip.height
+      const braking =
+        Math.max(0, p.speed ** 2 - p.definition.flight.landingSpeed ** 2) /
+        (2 * p.definition.flight.thrust)
+      if (
+        range < Math.max(80, braking) ||
+        range > 1700 ||
+        height < 3 ||
+        height > range * 0.11 + 12 ||
+        Math.abs(x - strip.x) > Math.min(110, range * 0.13) ||
+        Math.abs(p.forward.x) > 0.28 ||
+        Math.abs(p.forward.y) > 0.32 ||
+        range >= best
+      )
+        continue
+      best = range
+      p.approach = { strip, direction }
+    }
+    if (!p.approach) {
+      this.announce('Line up with a runway or deck', 1.5)
+      return
+    }
+    p.bank = Math.atan2(Math.sin(p.bank), Math.cos(p.bank))
+    p.climbing = false
+    p.turn = p.roll = p.pitch = p.bankRate = 0
+    this.announce(p.approach.strip === config.carrier ? 'Carrier approach' : 'Runway approach', 1.2)
+  }
+
+  checkLanding() {
+    const plane = this.player
+    const p = plane.position
+    const rules = this.definition.flight
+    if (plane.grounded) {
+      if (!onStrip(plane.strip, p.x, -p.z)) this.wreck('Runway overrun')
+      return
+    }
+    const strip = this.world && stripAt(this.world.config, p.x, -p.z)
+    if (!plane.climbing)
+      plane.gear.visible = !!strip || !!plane.approach || plane.speed <= rules.landingSpeed
+    if (!strip || p.y > strip.height + gearHeight || plane.climbing) return
+    const upright = up.set(0, 1, 0).applyQuaternion(plane.airframe).y
+    if (
+      !onStrip(strip, p.x, -p.z, 5) ||
+      p.y < strip.height + gearHeight - 0.3 ||
+      plane.speed > rules.landingSpeed ||
+      plane.velocity.y < -rules.maxSink ||
+      plane.velocity.y > 0.2 ||
+      Math.abs(plane.forward.x) > 0.22 ||
+      upright < 0.95
+    ) {
+      this.wreck('Hard landing')
+      return
+    }
+    const x = p.x
+    plane.park(strip, plane.forward.z > 0, -p.z - strip.s, plane.speed)
+    p.x = x
+    plane.landed = true
+    plane.approach = null
+    this.announce('Touchdown', 1.5)
   }
 
   hit(enemy, damage = 1) {
@@ -201,6 +288,11 @@ export class Mission {
   }
 
   attack(enemy) {
+    if (enemy.grounded || enemy.climbing || this.player.grounded) return
+    // Keep new attacks out of the short final approach. Existing rounds
+    // and missiles remain live and the pilot can still defend against them.
+    const approach = this.player.approach
+    if (approach && Math.abs(this.player.position.z + approach.strip.s) < 700) return
     const p = enemy.position
     const jet = this.definition.jet
     if (this.modern && this.time >= this.nextMissile && enemy.age > 2) {
@@ -223,7 +315,7 @@ export class Mission {
       }
     }
     if (
-      !enemy.command.fire ||
+      !enemy.command?.fire ||
       this.combat.incoming ||
       this.time < this.nextAttack ||
       this.time - enemy.lastAttack < this.rules.enemyCooldown
@@ -243,6 +335,10 @@ export class Mission {
       this.reload[key] = Math.max(0, this.reload[key] - step)
     }
     if (!this.reload.gun && !this.gunRounds) this.gunRounds = this.rules.gunCapacity
+    if (this.player.grounded) {
+      this.pending.fire = this.pending.gun = this.pending.intercept = false
+      return
+    }
     const primary = input.fire || this.pending.fire
     const guns = this.modern ? input.gun || this.pending.gun : primary
     if (guns && this.gunRounds && this.time >= this.nextShot) {
@@ -285,10 +381,12 @@ export class Mission {
       this.shake = Math.max(0, this.shake - step)
       if (this.time >= this.noticeUntil) this.message = ''
       this.player.fly(step, input)
+      this.checkLanding()
+      if (!this.player.health) break
       const p = this.player.position
       const ground = this.ground(p.x, -p.z)
       const crash = this.collision(this.player)
-      if (crash || p.y <= ground + 1.6) {
+      if (crash || (!this.player.grounded && p.y <= ground + 1.6)) {
         this.wreck(crash || 'Terrain')
         break
       }

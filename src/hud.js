@@ -196,12 +196,48 @@ function marker(i, enemy, camera, locked) {
 
 export function redraw(mission, camera, time) {
   const { player, enemies } = mission
+  const ground = player.grounded
+  const launching = ground || player.climbing
+  elem('launch').hidden = !launching || !!camera.side
+  elem('land').hidden = launching || !!camera.side || !mission.world
+  if (launching) {
+    const rotation = player.definition.flight.rotationSpeed
+    const touch = matchMedia('(pointer: coarse)').matches
+    const name = player.strip === mission.world.config.carrier ? 'Carrier 03' : 'Airstrip'
+    label(
+      'runway',
+      name +
+        ' · ' +
+        (player.climbing
+          ? 'Climbing'
+          : player.landed
+            ? 'Landed'
+            : 'Takeoff at ' + Math.round(rotation * 3.6) + ' km/h')
+    )
+    label(
+      'launch-help',
+      player.climbing
+        ? touch
+          ? 'Center stick'
+          : 'Release controls'
+        : player.speed >= rotation
+          ? touch
+            ? 'Pull stick down'
+            : 'Pull up ↓'
+          : touch
+            ? 'Hold Boost + pull stick down'
+            : 'Hold W + ↓ to take off'
+    )
+    elem('takeoff-speed').style.width = Math.min(100, (100 * player.speed) / rotation) + '%'
+  } else {
+    label('land-text', player.approach ? (innerWidth < 390 ? 'Cancel' : 'Cancel landing') : 'Land')
+  }
   label('speed', String(Math.round(player.speed * 3.6)))
   label('alt', String(Math.round(player.position.y)))
   label('score', String(mission.score).padStart(6, '0'))
   label('wave', 'Wave ' + String(mission.wave).padStart(2, '0'))
   label('count', mission.kills + ' / ' + mission.quota)
-  label('message', mission.message)
+  label('message', ground ? '' : mission.message)
   if (mission.modern) {
     weaponStatus(mission, 'missile', 'fire')
     weaponStatus(mission, 'gun', 'gun', 'touch-gun')
@@ -217,16 +253,20 @@ export function redraw(mission, camera, time) {
   elem('lives').setAttribute('aria-label', player.health + ' lives')
   elem('strip').setAttribute('aria-label', 'Heading ' + ((Math.round(player.heading) + 360) % 360) + '°')
   drawCompass(player.heading)
-  const lock = mission.target()
+  const lock = ground ? null : mission.target()
   if (mission.modern) radar(mission, lock, time)
-  enemies.forEach((enemy, i) => marker(i, enemy, camera, mission.modern && enemy === lock))
-  while (symbols.length > enemies.length) symbols.pop().remove()
+  const contacts = ground ? [] : enemies
+  contacts.forEach((enemy, i) => marker(i, enemy, camera, mission.modern && enemy === lock))
+  while (symbols.length > contacts.length) symbols.pop().remove()
   const side = camera.side
   elem('look').hidden = !side
-  elem('aim').style.display = side ? 'none' : 'block'
+  elem('aim').style.display = side || ground ? 'none' : 'block'
   elem('hints').classList.toggle(
     'fade',
-    !!side || mission.time > mission.definition.hud.hintSeconds || Math.abs(player.turn) > 0.6
+    !!side ||
+      launching ||
+      mission.time > mission.definition.hud.hintSeconds ||
+      Math.abs(player.turn) > 0.6
   )
   if (side) label('look', side < 0 ? 'Left view' : 'Right view')
   else {

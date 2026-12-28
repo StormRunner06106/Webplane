@@ -374,6 +374,36 @@ const glow = new THREE.MeshBasicMaterial({
   depthWrite: false,
 })
 const core = new THREE.MeshBasicMaterial({ color: 0xfff5ba })
+const gearBody = new THREE.MeshPhongMaterial({ color: 0x9cabb0 })
+const tire = new THREE.MeshPhongMaterial({ color: 0x111724 })
+const leg = new THREE.CylinderGeometry(0.08, 0.09, 1.74, 6)
+const wheel = new THREE.CylinderGeometry(0.29, 0.29, 0.22, 12).rotateZ(Math.PI / 2)
+const shadow = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2)
+const shadowMaterial = new THREE.MeshBasicMaterial({
+  color: 0x091521,
+  opacity: 0.52,
+  transparent: true,
+  depthWrite: false,
+})
+
+export function undercarriage(plane, modern) {
+  const gear = new THREE.Group()
+  for (const side of [-1, 0, 1]) {
+    const x = side * 1.85,
+      z = side ? 0.54 : modern ? -3.5 : -2.2
+    const support = new THREE.Mesh(leg, gearBody)
+    support.position.set(x, -0.85, z)
+    const rubber = new THREE.Mesh(wheel, tire)
+    rubber.position.set(x, -1.71, z)
+    gear.add(support, rubber)
+  }
+  const shade = new THREE.Mesh(shadow, shadowMaterial)
+  shade.position.set(0, -1.9, 0)
+  shade.scale.set(5.5, 1, modern ? 2.1 : 1.42)
+  plane.add(gear, shade)
+  gear.visible = shade.visible = false
+  return { gear, shade }
+}
 
 export function makePlane(foe, paint, modern = false) {
   const key = [modern, foe, ...paint].join(':')

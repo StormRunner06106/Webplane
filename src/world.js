@@ -110,7 +110,7 @@ class Terrain {
         airfields.interval
       ) -
       airfields.interval / 2
-    const detour = 1 - THREE.MathUtils.smoothstep(abs(bend), 255, 490)
+    const detour = 1 - THREE.MathUtils.smoothstep(abs(bend), 392, 605)
     return valley * valleySpacing + THREE.MathUtils.lerp(offset, 170, detour)
   }
   relief(x, s, d, center) {
@@ -164,7 +164,7 @@ class Terrain {
           : d <= 2.3
             ? 0.57 + local() * 0.25
             : this.relief(x, s, dist, center) + (local() - 0.5) * min(dist * 0.092, 13)
-      let height = flatten(this.config, x, s, y * terrain.heightScale)
+      let height = d === 0 ? 0 : flatten(this.config, x, s, y * terrain.heightScale)
       if (site && d > 2.3) {
         const gap = max(abs(site.x - x) - site.width / 2, abs(site.s - s) - site.length / 2)
         height = THREE.MathUtils.lerp(site.height - 0.28, height, THREE.MathUtils.smoothstep(gap, 6, 32))

@@ -15,6 +15,9 @@ function aircraft(plane) {
     heading: plane.heading,
     bank: plane.bank,
     health: plane.health,
+    grounded: !!plane.grounded,
+    climbing: !!plane.climbing,
+    landed: !!plane.landed,
   }
 }
 
