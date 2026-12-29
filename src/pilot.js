@@ -10,7 +10,13 @@ export class Pilot {
   next = 0
   pendingSince = null
 
-  constructor(id) {
+  constructor(id, local = false) {
+    // Large escort battles stagger synchronous decisions instead of
+    // starting a worker for every aircraft at the same time.
+    if (local) {
+      this.useLocalController()
+      return
+    }
     try {
       this.worker = new PilotWorker({ name: 'pilot-' + id })
       this.worker.onmessage = ({ data }) => {

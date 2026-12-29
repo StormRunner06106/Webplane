@@ -213,7 +213,7 @@ class Game {
       this.mission = new Mission(
         this.aircraft,
         this.definition,
-        (id) => new Pilot(id),
+        (id, local) => new Pilot(id, local),
         this.world.floor,
         report,
         modern,

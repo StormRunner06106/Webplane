@@ -1,7 +1,8 @@
 import { MathUtils, Mesh, MeshBasicMaterial, CircleGeometry, Quaternion, Vector3 } from 'three'
-import { Plane } from './plane.js'
+import { Fighter } from './fighter.js'
+import { lead } from './combat.js'
 import { nearestField, onStrip } from './sites.js'
-import { clearView } from './patrol.js'
+import { clearView, Patrol } from './patrol.js'
 import { Impacts } from './impacts.js'
 import { Wreckage } from './wreckage.js'
 
@@ -30,7 +31,7 @@ function nearest(aircraft, origin, range) {
   return choice
 }
 
-class Wingman extends Plane {
+class Wingman extends Fighter {
   constructor(m, id, hostile, bomber, strip, launchAt) {
     const { player, escort } = m.definition
     super(
@@ -47,22 +48,28 @@ class Wingman extends Plane {
     this.park(strip, hostile, hostile ? strip.length / 2 - 34 : 82 - strip.length / 2)
     this.mesh.visible = false
     if (!bomber) this.position.x += id % 2 ? 9 : -9
-    this.course = hostile ? Math.PI : 0
-    this.yawRate = this.elevation = 0
+    this.yawRate = 0
+    if (hostile) {
+      this.pilot = m.createPilot(id, true)
+      this.slot = id % 6
+      this.patrol = new Patrol(this)
+      this.nextDecision = this.hitUntil = this.engagedUntil = 0
+    }
     this.pass = new Vector3()
     m.scene.add(this.mesh)
   }
 
   flyTo(dt, heading, altitude, speed, turnRate) {
-    const error = heading - this.course
+    const error = heading + this.yaw
     const angle = Math.atan2(Math.sin(error), Math.cos(error))
     const requested = turnRate ?? clamp(angle * 1.7, -this.rateLimit * 0.85, this.rateLimit * 0.85)
-    this.yawRate = damp(this.yawRate, requested, 4, dt)
-    this.course += this.yawRate * dt
-    this.bank = damp(this.bank, -Math.atan((this.yawRate * this.speed) / 16), 3.5, dt)
+    this.yawRate = damp(this.yawRate, -requested, 4, dt)
+    this.yaw += this.yawRate * dt
+    this.bank = damp(this.bank, Math.atan((this.yawRate * this.speed) / 16), 3.5, dt)
     const rise = clamp((altitude - this.position.y) / 125, -0.38, 0.38)
-    this.elevation = damp(this.elevation, rise, 2.6, dt)
-    this.attitude.setFromAxisAngle(Y, -this.course).multiply(pitch.setFromAxisAngle(X, this.elevation))
+    this.pitch = damp(this.pitch, rise, 2.6, dt)
+    this.pitchRate = 0
+    this.attitude.setFromAxisAngle(Y, this.yaw).multiply(pitch.setFromAxisAngle(X, this.pitch))
     this.advance(dt, 0.04, speed, this.yawRate / this.rateLimit)
   }
 
@@ -191,6 +198,10 @@ export class Escort {
     if (!unit.health || this.result) return
     if (unit === this.m.player) return this.m.damage(damage)
     unit.health = Math.max(0, unit.health - damage)
+    if (unit.hostile) {
+      unit.hitUntil = this.m.time + 0.65
+      if (playerKill) unit.engagedUntil = this.m.time + 5
+    }
     if (unit.health) return
     const m = this.m
     if (unit === this.bomber) {
@@ -255,7 +266,7 @@ export class Escort {
 
   scan(p) {
     const { player, enemies, time } = this.m
-    p.nextScan = time + 0.22
+    p.nextScan = time + (p.hostile ? p.patrol.rules.scanInterval : 0.22)
     if (p === this.bomber) {
       p.target = nearest(enemies, p.position, 580)
     } else if (p.hostile) {
@@ -266,23 +277,65 @@ export class Escort {
       for (const ally of this.friends) {
         if (ally === this.bomber || !airborne(ally)) continue
         const d = p.position.distanceTo(ally.position)
-        if (d < reach) {
+        if (d < reach && p.patrol.visible(p, ally, time, this.m.ground)) {
           reach = d
           escort = ally
         }
       }
-      if (airborne(player) && p.position.distanceTo(player.position) < Math.max(220, reach))
-        escort = player
       if (p.threatUntil > time) p.engagedUntil = time + 5
-      if (airborne(player) && p.engagedUntil > time && p.position.distanceTo(player.position) < 1500)
+      // The wing covering an inbound group can intercept a closing
+      // player before the merge. The rest stay on the bomber or carrier.
+      const closing = delta.subVectors(p.position, player.position).dot(player.velocity) > 0
+      const cover = p.id % 4 === 1 && closing
+      const playerRange = p.engagedUntil > time || cover ? p.patrol.range : Math.max(220, reach)
+      if (
+        airborne(player) &&
+        p.position.distanceTo(player.position) < playerRange &&
+        p.patrol.visible(p, player, time, this.m.ground)
+      )
         escort = player
       const strike = p.id % 4 === 2 || (this.hostiles < 3 && p.id === 0 && time > 65)
       p.target = escort || (strike ? null : this.bomber)
+      p.patrol.scan(p, this.m, p.target)
     } else if (p.id % 4 === 0) {
       p.target = nearest(enemies, this.ship, 1850)
     } else {
       p.target = nearest(enemies, p.position, 760) || nearest(enemies, this.bomber.position, 920)
     }
+  }
+
+  // A missile can switch targets after launch. React to the current
+  // seeker and its closing direction, even after the initial lock expires.
+  threatened(p) {
+    const m = this.m
+    if (p.threatUntil > m.time || p.hitUntil > m.time) return true
+    for (const shot of m.combat.rounds) {
+      if (shot.kind !== 'missile' || shot.target !== p || shot.ttl <= 0) continue
+      delta.subVectors(p.position, shot.position)
+      if (delta.lengthSq() < 620 ** 2 && delta.dot(shot.velocity) > delta.dot(p.velocity)) return true
+    }
+    return false
+  }
+
+  flyEnemy(p, dt) {
+    const m = this.m
+    p.age = m.time - p.launchAt
+    if (m.time >= p.nextDecision) {
+      p.nextDecision = m.time + 1 / 12
+      const patrol = p.patrol
+      const goal = p.target ? patrol.goal(p, m.time) : this.ship
+      p.decide(
+        m,
+        goal,
+        patrol.contact ? patrol.velocity : null,
+        m.time - p.lastAttack < 0.85,
+        this.threatened(p),
+      )
+    }
+    // The strike route needs precise deck alignment.
+    // Defensive maneuvers and terrain avoidance override the strike route.
+    if (!p.target && p.command.mode === 'patrol') this.steer(p, dt)
+    else p.followCommand(dt, m)
   }
 
   steer(p, dt) {
@@ -338,6 +391,8 @@ export class Escort {
     const m = this.m,
       target = p.target
     if (!target || !airborne(target) || p.extend > m.time) return
+    if (p.hostile && (!p.patrol.contact || !['regroup', 'pursue', 'attack'].includes(p.command.mode)))
+      return
     delta.subVectors(target.position, p.position)
     const d = delta.length()
     if (p !== this.bomber && p.forward.dot(delta) < d * 0.83) return
@@ -346,7 +401,9 @@ export class Escort {
       m.modern &&
       m.time > this.nextMissile &&
       d > 290 &&
-      d < 1500 &&
+      d < m.definition.jet.launchRanges[p.slot % m.definition.jet.launchRanges.length] &&
+      lead(p.position, target, m.definition.jet.hostileSpeed, aim).sub(p.position).angleTo(p.forward) <
+        m.definition.jet.lockAngle &&
       clearView(p.position, target.position, m.ground)
     ) {
       this.nextMissile = m.time + m.definition.jet.hostileReload
@@ -356,13 +413,22 @@ export class Escort {
     if (
       m.time < p.nextGun ||
       d > (p === this.bomber ? 580 : 450) ||
+      (p.hostile &&
+        (!p.command.fire ||
+          lead(p.position, target, m.rules.enemyProjectileSpeed, aim)
+            .sub(p.position)
+            .normalize()
+            .dot(p.forward) < 0.93)) ||
       !clearView(p.position, target.position, m.ground)
     )
       return
     m.combat.fireUnit(p, target)
     p.burst = (p.burst + 1) % (p === this.bomber ? 5 : 4)
     p.nextGun = m.time + (p.burst ? 0.14 : 1.45)
-    if (!p.burst) m.sound('shoot', 0.45 / (1 + d / 200))
+    if (!p.burst) {
+      p.lastAttack = m.time
+      m.sound('shoot', 0.45 / (1 + d / 200))
+    }
   }
 
   update(dt) {
@@ -374,6 +440,7 @@ export class Escort {
         if (p.depart(dt, m.time)) continue
         if (m.time >= p.nextScan) this.scan(p)
         if (p === this.bomber) this.bomberRoute(p, dt)
+        else if (p.hostile) this.flyEnemy(p, dt)
         else this.steer(p, dt)
         if (p.position.y < 85 && m.collision(p)) this.hit(p, p.health)
         else {

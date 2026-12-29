@@ -43,36 +43,43 @@ export class Patrol {
     this.waypoint = new Vector3()
   }
 
-  scan(plane, { time, player, ground }) {
-    if (time < this.nextLook) return
-    const { scanInterval, acquireTime } = this.rules
-    this.nextLook = time + scanInterval
-    const distance = ray.subVectors(player.position, plane.position).length()
+  visible(plane, target, time, ground) {
+    const distance = ray.subVectors(target.position, plane.position).length()
+    if (target.grounded || distance >= this.range) return false
     const sweep = 0.45 * Math.sin(time * 1.1 + this.phase)
     const facing = ray.normalize().dot(plane.forward)
     const lateral = ray.x * -plane.forward.z + ray.z * plane.forward.x
-    const inView = this.contact
-      ? facing > -0.38
-      : facing * Math.cos(sweep) + lateral * Math.sin(sweep) > 0.38
-    const visible =
-      !player.grounded &&
-      inView &&
-      distance < this.range &&
-      clearView(plane.position, player.position, ground)
+    const inView =
+      this.contact && target === this.subject
+        ? facing > -0.38
+        : facing * Math.cos(sweep) + lateral * Math.sin(sweep) > 0.38
+    return inView && clearView(plane.position, target.position, ground)
+  }
 
-    if (!visible) {
+  scan(plane, { time, player, ground }, target = player) {
+    if (time < this.nextLook) return
+    const { scanInterval, acquireTime } = this.rules
+    this.nextLook = time + scanInterval
+    if (target !== this.subject) {
+      this.subject = target
+      this.contact = false
+      this.confidence = 0
+      this.lastSeen = -Infinity
+    }
+    if (!target || !this.visible(plane, target, time, ground)) {
       this.contact = false
       this.confidence = 0
       return
     }
+    const distance = target.position.distanceTo(plane.position)
     const recent = time - this.lastSeen < 8
     const duration = acquireTime * (0.48 + distance / this.range) * (recent ? 0.5 : 1)
     this.confidence += scanInterval / duration
     if (this.confidence < 1) return
     this.contact = true
     this.lastSeen = time
-    this.position.copy(player.position)
-    this.velocity.copy(player.velocity)
+    this.position.copy(target.position)
+    this.velocity.copy(target.velocity)
   }
 
   goal(plane, time) {

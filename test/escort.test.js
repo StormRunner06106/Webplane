@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Scene, Vector3 } from 'three'
 import mission from '../backend/mission.json' with { type: 'json' }
@@ -7,7 +8,9 @@ import { Mission } from '../src/mission.js'
 import { Valley } from '../src/world.js'
 import { stripAt } from '../src/sites.js'
 import { gearHeight } from '../src/plane.js'
+import { controller } from '../src/pilot-worker.js'
 
+const wasm = new WebAssembly.Module(readFileSync(new URL('../src/pilot.wasm', import.meta.url)))
 const neutral = { turn: 0, pitch: 0, throttle: 0 }
 const launch = { ...neutral, pitch: 1, throttle: 1 }
 
@@ -17,7 +20,7 @@ function sortie(friendly = 6, enemy = 6, modern = true) {
   return new Mission(
     scene,
     { ...mission, world: config },
-    null,
+    () => ({ decide: controller(wasm), dispose() {} }),
     map.floor,
     undefined,
     modern,
@@ -57,12 +60,19 @@ test('an escort draws fire from the bomber until it breaks contact', () => {
     wing = e.friends[1]
   e.scan(fighter)
   assert.equal(fighter.target, e.bomber)
-  wing.position.copy(fighter.position).addScaledVector(fighter.forward, 220)
-  e.scan(fighter)
+  wing.position.copy(fighter.position).addScaledVector(fighter.forward, 345)
+  wing.velocity.copy(fighter.forward).multiplyScalar(85)
+  for (let i = 0; i < 6; i++) {
+    m.time += 0.2
+    e.scan(fighter)
+    e.flyEnemy(fighter, 1 / 90)
+  }
   assert.equal(fighter.target, wing)
+  assert.equal(fighter.command.mode, 'attack')
   e.shoot(fighter)
   assert.equal(m.combat.rounds.at(-1).victim, wing)
   wing.position.x += 1000
+  m.time += 0.2
   e.scan(fighter)
   assert.equal(fighter.target, e.bomber)
   fighter.position.copy(e.bomber.position).addScaledVector(e.bomber.forward, -220)
@@ -72,6 +82,59 @@ test('an escort draws fire from the bomber until it breaks contact', () => {
   e.hit(e.bomber, e.bomber.health)
   assert.equal(e.result.reason, 'Bomber lost')
   assert.ok(!e.result.won)
+})
+
+test('both eras search, accelerate to intercept, fire and make a slower return turn', () => {
+  for (const modern of [true, false]) {
+    const m = sortie(2, 1, modern)
+    const fighter = m.enemies[0]
+    m.update(10, neutral)
+    assert.equal(fighter.command.mode, 'patrol')
+    assert.equal(fighter.patrol.contact, false)
+    const cruise = fighter.speed
+    let fastest = cruise,
+      slowest = Infinity,
+      fired = false,
+      extended = false
+    while (m.time < 39) {
+      m.update(0.1, neutral)
+      if (!fired) fastest = Math.max(fastest, fighter.speed)
+      fired ||= m.combat.rounds.some((shot) => shot.victim === m.escort.bomber)
+      extended ||= fired && fighter.command.mode === 'extend'
+      if (extended) slowest = Math.min(slowest, fighter.speed)
+    }
+    assert.ok(fastest > cruise + 12)
+    assert.ok(fired && extended && slowest < fastest - 15)
+  }
+})
+
+test('a closing missile provokes only its current target, without exposing an unseen attacker', () => {
+  const m = sortie(2, 2)
+  m.update(9, neutral)
+  const [fighter, other] = m.enemies
+  m.combat.launch(m.player, fighter, 'missile')
+  const shot = m.combat.rounds.at(-1)
+  shot.position.copy(other.position).addScaledVector(other.forward, -480)
+  shot.velocity.copy(other.forward).multiplyScalar(shot.speed)
+  shot.mesh.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), other.forward)
+  shot.target = other
+  m.update(0.2, neutral)
+  assert.equal(other.command.mode, 'evade')
+  assert.equal(other.patrol.contact, false)
+  assert.equal(fighter.command.mode, 'patrol')
+  assert.ok(!other.command.fire)
+  m.escort.hit(fighter, 10, true)
+  m.update(0.2, neutral)
+  assert.equal(fighter.command.mode, 'evade')
+})
+
+test('a covering jet can launch from range while its leader stays on the bomber', () => {
+  const m = sortie(3, 2)
+  while (!m.combat.incoming && m.time < 35) m.update(0.1, m.player.grounded ? launch : neutral)
+  const shot = m.combat.nearestThreat(m.player)
+  assert.ok(shot && shot.position.distanceTo(m.player.position) > 800)
+  assert.equal(m.enemies[0].target, m.escort.bomber)
+  assert.equal(m.enemies[1].target, m.player)
 })
 
 test('three physical bombing runs destroy the runway and end the mission in either era', () => {
@@ -85,7 +148,10 @@ test('three physical bombing runs destroy the runway and end the mission in eith
     m.update(60, neutral)
     assert.equal(e.hits, 3)
     assert.ok(e.result.won && e.carrierHealth > 0 && e.bomber.health > 0)
-    assert.equal(e.scars.length, 3)
+    const runwayMarks = e.scars.filter(
+      (mark) => stripAt(m.world.config, mark.position.x, -mark.position.z) === e.field,
+    )
+    assert.equal(runwayMarks.length, 3)
     m.clear()
     assert.ok(e.scars.every((s) => !s.parent))
   }
