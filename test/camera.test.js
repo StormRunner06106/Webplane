@@ -35,6 +35,29 @@ test('side views follow the cockpit and never steer the plane', () => {
   }
 })
 
+test('a slide tap tilts the horizon and moves a fixed target across the centered sight', () => {
+  for (const config of [definition, jetMission(definition)]) {
+    for (const aspect of [16 / 9, 390 / 844]) {
+      const p = new PlayerPlane(config)
+      const camera = new FlightCamera(p)
+      camera.resize(aspect)
+      const target = p.position.clone().addScaledVector(p.forward, 200)
+      const neutral = { turn: 0, pitch: 0, throttle: 0 }
+      for (let i = 0; i < 90; i++) {
+        p.fly(1 / 90, i === 0 ? { ...neutral, strafe: 1 } : neutral)
+        camera.follow(0)
+        const center = p.position.clone().project(camera)
+        assert.ok(Math.abs(center.x) < 0.001 && center.y < -0.15)
+        if (i === 22) assert.ok(new Vector3(1, 0, 0).applyQuaternion(camera.quaternion).y < -0.2)
+      }
+      const ahead = p.position.clone().addScaledVector(p.forward, 75)
+      assert.ok(Math.abs(ahead.project(camera).x) < 0.001)
+      assert.ok(target.project(camera).x < -0.08)
+      assert.ok(Math.abs(new Vector3(1, 0, 0).applyQuaternion(camera.quaternion).y) < 0.001)
+    }
+  }
+})
+
 test('cockpit sits at the pilot eye, follows rolls and survives a side glance', () => {
   const camera = new FlightCamera(new PlayerPlane(definition))
   for (const config of [definition, jetMission(definition)]) {

@@ -14,6 +14,7 @@ const horizontalRight = new Vector3()
 const course = new Vector3()
 const wing = new Vector3()
 const gravity = 9.81
+const slideDuration = 0.46
 export const gearHeight = 2.05
 
 // The nose is local -Z. Integrate the flight direction separately from
@@ -35,11 +36,15 @@ export class Plane {
     this.attitude = new Quaternion()
     this.airframe = new Quaternion()
     this.bank = 0
-    this.strafe = 0
+    this.clearSlide()
     this.speed = spec.speed
     this.heading = 0
     this.health = spec.health
     this.sync()
+  }
+
+  clearSlide() {
+    this.strafe = this.slideKey = this.slideTime = this.slideBank = 0
   }
 
   // The player and all AI pilots use the same ground roll and rotation.
@@ -50,7 +55,7 @@ export class Plane {
     this.speed = speed
     this.throttle = 0
     this.bank = this.pitch = this.turn = this.bankRate = this.bankHold = 0
-    this.strafe = 0
+    this.clearSlide()
     this.yaw = fromNorth ? Math.PI : 0
     this.attitude.setFromAxisAngle(yAxis, this.yaw)
     this.position.set(strip.x, strip.height + gearHeight, -strip.s - offset)
@@ -117,13 +122,14 @@ export class Plane {
       this.sink = 0
       this.velocity.copy(this.forward).multiplyScalar(this.speed)
     } else {
-      // Sideslip along the visible wing axis. Steer the velocity alone so
-      // the gunsight stays steady and a slip uses the same airspeed budget.
+      // Use the pilot's wing axis before the brief entry bank. This keeps
+      // a level slide horizontal and preserves the airspeed budget.
       course.copy(this.forward)
       if (this.strafe) {
         wing.copy(xAxis).applyQuaternion(this.airframe)
-        const slip = Math.min(0.22, 16 / Math.max(1, this.speed))
-        course.addScaledVector(wing, this.strafe * slip).normalize()
+        const ramp = 1 - MathUtils.smoothstep(this.slideTime, slideDuration - 0.14, slideDuration)
+        const slip = this.strafe * ramp * Math.min(0.5, 40 / Math.max(1, this.speed))
+        course.multiplyScalar(Math.sqrt(1 - slip * slip)).addScaledVector(wing, slip)
       }
       this.velocity
         .normalize()
@@ -133,6 +139,7 @@ export class Plane {
     if (Math.hypot(this.forward.x, this.forward.z) > 0.001) {
       this.heading = MathUtils.radToDeg(Math.atan2(this.forward.x, -this.forward.z))
     }
+    if (this.slideBank) this.airframe.multiply(rotation.setFromAxisAngle(zAxis, this.slideBank))
     this.mesh.quaternion.copy(this.airframe).multiply(localPitch.setFromAxisAngle(xAxis, trim))
   }
 
@@ -208,7 +215,7 @@ export class PlayerPlane extends Plane {
     this.attitude.fromArray(this.spec.rotation).normalize()
     this.speed = this.throttle = this.spec.speed
     this.pitch = this.turn = this.bank = this.bankRate = this.bankHold = 0
-    this.strafe = 0
+    this.clearSlide()
     this.health = this.spec.health
     this.updateDamage(0)
     this.protection = 0
@@ -243,6 +250,20 @@ export class PlayerPlane extends Plane {
     if (remaining < -50) this.approach = null
   }
 
+  slide(dt, direction) {
+    // A tap completes one shift. A held key keeps the lateral motion
+    // going, with a single bank on entry and no change to the nose.
+    if (direction && direction !== this.slideKey) this.slideTime = slideDuration
+    this.slideKey = direction
+    this.slideTime = Math.max(0, this.slideTime - dt)
+    if (direction || !this.slideTime) this.strafe = direction
+
+    const target = -this.strafe * 0.3 * MathUtils.smoothstep(this.slideTime, 0, 0.23)
+    const change = damp(this.slideBank, target, 10, dt) - this.slideBank
+    this.slideBank += clamp(change, -1.7 * dt, 1.7 * dt)
+    if (!target && Math.abs(this.slideBank) < 0.001) this.slideBank = 0
+  }
+
   fly(dt, input, glideSink = 0) {
     const rules = this.definition.flight
     this.protection = Math.max(0, this.protection - dt)
@@ -267,7 +288,7 @@ export class PlayerPlane extends Plane {
       if (!this.grounded) this.throttle = Math.max(this.throttle, this.spec.speed)
       return
     }
-    this.strafe = input.strafe || 0
+    this.slide(dt, input.strafe || 0)
     if (this.approach) {
       if (input.turn || input.pitch || this.strafe || input.throttle || input.boost) this.approach = null
       else return this.followApproach(dt)

@@ -484,6 +484,8 @@ export class Mission {
   }
 
   update(elapsed, input) {
+    // Keep a brief key or touch press across frames shorter than a physics tick.
+    this.pending.strafe = input.strafe || this.pending.strafe
     this.pending.bomb ||= input.bomb
     this.pending.fire ||= input.fire
     this.pending.gun ||= input.gun
@@ -493,7 +495,10 @@ export class Mission {
       this.remainder -= step
       this.time += step
       if (this.time >= this.noticeUntil) this.message = ''
-      this.player.fly(step, input, this.manualLanding(input))
+      const controls =
+        this.pending.strafe && !input.strafe ? { ...input, strafe: this.pending.strafe } : input
+      this.pending.strafe = 0
+      this.player.fly(step, controls, this.manualLanding(controls))
       if (!this.player.grounded && this.player.speed <= 0) {
         this.wreck('Stall')
         break

@@ -26,6 +26,17 @@ function setup() {
   )
   return { mission, pilots }
 }
+test('a slide tapped between simulation ticks is acted on once', () => {
+  const { mission: m } = setup()
+  m.reset(false, true)
+  m.update(0.002, { ...input, strafe: -1 })
+  m.update(0.25, input)
+  assert.ok(m.player.roll < -0.22)
+  m.update(1, input)
+  assert.ok(m.player.position.x < -12 && m.player.position.x > -15)
+  assert.ok(Math.abs(m.player.roll) < 0.001)
+})
+
 test('test flight never starts pilots or waves, even after switching modes', () => {
   let pilots = 0
   const m = new Mission(new Scene(), definition, () => {

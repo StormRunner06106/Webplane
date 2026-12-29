@@ -17,7 +17,7 @@ Every fighter starts at 100% health. Guns carry 100 paired shots between reloads
 ## Controls
 
 - **Down** pulls up and **Up** dives. Hold either for a loop. **Left** and **Right** roll the wings while you fly straight. Bank and pull down to turn.
-- Hold **Q** or **E** to slide left or right while keeping the nose steady. On touchscreens use the two arrows above the stick.
+- Tap **Q** or **E** to bank briefly and slide left or right with the nose steady. Hold to keep sliding after the wings level out. On touchscreens use the two arrows above the stick.
 - Line up with the carrier or runway, slow to about 40 m/s in Classic or 60 m/s in Modern, then center the controls and hold the wings level. The wheels drop and the plane settles. Press **L** for optional landing assist. Hard landings and scenery collisions end the flight.
 - **W / S** increase or decrease speed up to 150 m/s. Slow down for tighter turns. When the speed turns orange, you lose altitude. Reaching zero in flight ends the run.
 - Press **C** or tap the camera icon to switch between cockpit and chase views. Hold **A / D** to look out over the left or right wing.

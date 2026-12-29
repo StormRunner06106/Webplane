@@ -157,6 +157,15 @@ def keyboard(page):
     ready(page)
 
 
+def check_slide(page, direction):
+    page.wait_for_function(
+        "sign => parseInt(document.querySelector('#strip').getAttribute('aria-description').split(' ')[1]) * sign >= 10",
+        arg=direction, timeout=5000,
+    )
+    expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
+    expect(page.locator('#strip')).to_have_attribute('aria-description', 'Bank 0°')
+
+
 def touch(page):
     session = page.context.new_cdp_session(page)
 
@@ -187,7 +196,9 @@ def touch(page):
     page.locator('#bomb').tap()
     expect(page.locator('#bomb-feed')).to_be_visible()
     page.locator('#slide-left').tap()
+    check_slide(page, -1)
     page.locator('#slide-right').tap()
+    check_slide(page, 1)
     expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
     press('#view', "document.querySelector('#look').textContent === 'Right view' && !document.querySelector('#look').hidden")
     expect(page.locator('#look')).to_be_hidden()
@@ -240,11 +251,14 @@ def practice(page):
     expect(page.locator('#wave')).to_have_text('Test flight')
     expect(page.locator('.score')).to_be_hidden()
     takeoff(page, enemies=0)
-    for key, side in [('q', '< 47'), ('e', '> 53')]:
+    for key, direction in [('q', -1), ('e', 1)]:
         with hold(page, key):
-            page.wait_for_function("parseFloat(document.querySelector('#bomb-aim').style.left) " + side)
+            check_slide(page, direction)
+            page.wait_for_function(
+                "sign => (parseFloat(document.querySelector('#bomb-aim').style.left) - 50) * sign > 9",
+                arg=direction, timeout=5000,
+            )
             expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
-            expect(page.locator('#strip')).to_have_attribute('aria-description', 'Bank 0°')
     page.keyboard.press('b')
     expect(page.locator('#bomb-status')).not_to_have_text('Ready')
     expect(page.locator('#bomb-feed')).to_be_visible()
