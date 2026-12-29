@@ -31,6 +31,14 @@ The newest mission connection takes ownership and starts with a blank snapshot. 
 
 ## Multiplayer relay
 
+For a PC with multiple network adapters, bind the server to the IPv4 address of the adapter shared with the other players. For example, replace `192.168.1.25` in the following command with your host's LAN address.
+
+```sh
+cargo run --locked --release --manifest-path backend/Cargo.toml -- 8766 --lan=192.168.1.25 --play
+```
+
+Everyone opens the printed HTTP game link, including the host. The lobby connects to `ws://192.168.1.25:8766/rooms` automatically for this example. Leave **Connection settings** alone. No certificate or public relay is needed for this LAN setup.
+
 The default server permits same-machine play. For trusted LAN play run `cargo run --locked --release --manifest-path backend/Cargo.toml -- 8766 --lan` and share the computer's IPv4 address and port. The LAN listener serves the game and room relay. Flight tracking and diagnostics stay on loopback. To use the HTTPS GitHub Pages client across networks, run the relay behind a TLS reverse proxy with WebSocket upgrades on `/rooms`. Forward the upstream Host as `127.0.0.1:8766` and preserve Origin. Start the relay with `--room-origin=https://stormrunner06106.github.io` to allow that browser origin on this endpoint only.
 
 Room membership lives in memory. The server assigns peer IDs and replaces pending flight frames with newer ones. Only hosts publish state. Closing the owner socket removes the listing and disconnects that room's guests from the match. Callsigns are display names and the host is trusted to simulate the game.

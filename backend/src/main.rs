@@ -18,13 +18,15 @@ const MAX_CLIENTS: usize = 40;
 fn main() -> Result<()> {
     let mut port = None;
     let mut play = false;
-    let mut lan = false;
+    let mut lan = None;
     let mut room_origin = None;
     for arg in env::args().skip(1) {
         if arg == "--play" {
             play = true;
         } else if arg == "--lan" {
-            lan = true;
+            lan = Some(Ipv4Addr::UNSPECIFIED);
+        } else if let Some(address) = arg.strip_prefix("--lan=") {
+            lan = Some(address.parse::<Ipv4Addr>()?);
         } else if let Some(origin) = arg.strip_prefix("--room-origin=https://") {
             if origin.is_empty() || origin.contains('/') {
                 return Err("Supply an HTTPS origin without a path".into());
@@ -34,7 +36,7 @@ fn main() -> Result<()> {
             port = Some(arg.parse::<u16>()?);
         } else {
             return Err(
-                "Usage: skystrike-socket [port] [--play] [--lan] [--room-origin=https://host]"
+                "Usage: skystrike-socket [port] [--play] [--lan[=IPv4]] [--room-origin=https://host]"
                     .into(),
             );
         }
@@ -42,19 +44,24 @@ fn main() -> Result<()> {
 
     let mut service = Service::load(&backend_dir()?)?;
     service.room_origin = room_origin;
-    let address = if lan {
-        Ipv4Addr::UNSPECIFIED
-    } else {
-        Ipv4Addr::LOCALHOST
-    };
+    let address = lan.unwrap_or(Ipv4Addr::LOCALHOST);
     let listener = TcpListener::bind((address, port.unwrap_or(8766)))?;
     let port = listener.local_addr()?.port();
-    let url = format!("http://127.0.0.1:{port}/");
+    let host = if address.is_unspecified() {
+        Ipv4Addr::LOCALHOST
+    } else {
+        address
+    };
+    let path = if lan.is_some() { "?mode=multi" } else { "" };
+    let url = format!("http://{host}:{port}/{path}");
     println!("Skystrike listening on {url}");
-    if lan {
-        println!(
-            "LAN play enabled. Share http://<this PC's LAN IPv4 address>:{port}/ with your pilots."
-        );
+    if lan.is_some() {
+        let share = if address.is_unspecified() {
+            format!("http://<this PC's LAN IPv4 address>:{port}/?mode=multi")
+        } else {
+            url.clone()
+        };
+        println!("Share {share} with your pilots. The lobby connects automatically.");
     }
     if play {
         if let Err(error) = open_browser(&url) {
