@@ -29,6 +29,10 @@ export class Replica {
     this.elapsed = 0
     const me = state.pilots.find((p) => p.id === this.id)
     this.me = me
+    if (me.hp && m.wreckage) {
+      m.wreckage.dispose()
+      m.wreckage = null
+    }
     m.enemies.length = 0
     m.teammates = []
     m.time = state.time
@@ -57,11 +61,7 @@ export class Replica {
         this.planes.set(data.id, p)
       }
       if (p !== m.player && data.hp) (hostile ? m.enemies : m.teammates).push(p)
-      if (p.sample && p.health && !data.hp) {
-        this.effects.burst(position.fromArray(data.pos), state.time, true, 'aircraft')
-        m.combat.explode(p)
-        report('boom')
-      }
+      const killed = p.sample && p.health && !data.hp
       if (!p.sample || !p.health || !data.hp) {
         p.position.fromArray(data.pos)
         p.mesh.quaternion.fromArray(data.q)
@@ -99,6 +99,16 @@ export class Replica {
         : null
       p.gear.visible = data.gear
       p.shade.visible = data.grounded
+      if (killed) {
+        if (data.reason === 'Shot down' && !data.grounded) {
+          m.shotDown(p)
+          if (p === m.player) report('impact')
+        } else {
+          this.effects.burst(p.position, state.time, true, 'aircraft')
+          m.combat.explode(p)
+          report('boom')
+        }
+      }
     }
     this.syncRounds(state)
   }
@@ -158,6 +168,10 @@ export class Replica {
 
   animate(dt) {
     if (!this.state) return
+    if (!this.state.paused || this.state.winner) {
+      this.m.advanceDowned(dt)
+      this.m.wreckage?.advance(dt)
+    }
     const moving = this.state.started && !this.state.paused && !this.state.winner
     const advance = moving ? Math.min(dt, Math.max(0, 0.08 - this.elapsed)) : 0
     this.elapsed += advance

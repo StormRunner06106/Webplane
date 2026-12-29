@@ -29,8 +29,8 @@ class Sortie extends Mission {
     return best
   }
 
-  hit(enemy, damage) {
-    this.match.damage(this.player.id, enemy.id, damage)
+  hit(enemy, damage, kind) {
+    this.match.damage(this.player.id, enemy.id, damage, kind)
   }
 
   surfaceHit(shot, point, surface, normal) {
@@ -51,7 +51,7 @@ class Sortie extends Mission {
     for (const enemy of this.enemies) {
       const distance = enemy.position.distanceTo(point)
       if (distance < this.rules.bombRadius)
-        this.hit(enemy, Math.ceil(120 * (1 - distance / this.rules.bombRadius)))
+        this.hit(enemy, Math.ceil(120 * (1 - distance / this.rules.bombRadius)), 'bomb')
     }
   }
 
@@ -191,7 +191,7 @@ export class Battle {
     p.lastInput = this.time
   }
 
-  damage(id, victim, amount) {
+  damage(id, victim, amount, kind = 'gun') {
     const shooter = this.pilots.get(id),
       p = this.pilots.get(victim)
     if (
@@ -208,7 +208,8 @@ export class Battle {
     p.hitAt = this.time
     p.sortie.player.health = Math.max(0, p.sortie.player.health - amount)
     p.sortie.player.protection = p.sortie.rules.protection
-    if (!p.sortie.player.health) this.down(p.id, 'Shot down')
+    if (!p.sortie.player.health)
+      this.down(p.id, kind === 'gun' ? 'Shot down' : kind === 'missile' ? 'Missile impact' : 'Bomb blast')
   }
 
   down(id, reason) {

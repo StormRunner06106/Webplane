@@ -1,8 +1,13 @@
-import { BufferGeometry, Group, Mesh, Vector3 } from 'three'
+import { BufferGeometry, Group, Mesh, Quaternion, Vector3 } from 'three'
 import { Impacts } from './impacts.js'
+import { Plane } from './plane.js'
+import { AirframeDamage } from './damage.js'
 
 const pieces = new WeakMap()
 const center = new Vector3()
+const nose = new Vector3()
+const course = new Vector3()
+const align = new Quaternion()
 
 // Partition the painted airframe once per model. Each piece tumbles
 // around its own center, retaining its original orientation and markings.
@@ -32,14 +37,79 @@ function split(body) {
 
 export class Wreckage extends Group {
   time = 0
+  flightTime = 0
   parts = []
-  blast = new Impacts()
 
-  constructor(plane, ground) {
+  constructor(plane, ground, descent = null) {
     super()
     this.ground = ground
+    this.heading = plane.heading
+    if (!descent || plane.grounded) {
+      this.breakUp(plane)
+      return
+    }
+    // Retire the pilot and hitbox immediately. A separate, unarmed model
+    // keeps the last pose and momentum even when the live pilot respawns.
+    this.mission = descent
+    const body = (this.falling = new Plane(plane.definition, plane.spec, plane.enemyPaint))
+    body.position.copy(plane.position)
+    body.velocity.copy(plane.velocity)
+    body.mesh.quaternion.copy(plane.mesh.quaternion)
+    body.health = 0
+    body.engineOut = true
+    body.animateEngine(0)
+    body.gear.visible = plane.gear.visible
+    body.shade.visible = false
+    this.add(body.mesh)
+    body.damage = new AirframeDamage(body, true)
+    this.spin = plane.roll < 0 ? 1 : -1
+    this.inFocus = plane === descent.player || plane.spec.bomber
+    const rising = Math.max(0, body.velocity.y)
+    const height = body.position.y - ground(body.position.x, -body.position.z)
+    this.longFall = (this.inFocus || descent.arena) && height + rising ** 2 / (2 * 9.81) > 340
+  }
+
+  get focus() {
+    return this.falling?.position ?? this.position
+  }
+
+  descend(dt) {
+    const body = this.falling
+    const v = body.velocity
+    // Keep the first moments in real time. Compress long high-altitude
+    // death shots so the camera can show impact before a timed respawn.
+    const rate = this.longFall ? 1 + Math.min(2, Math.max(0, this.flightTime - 2)) : 1
+    let remaining = dt * rate
+    while (remaining > 0) {
+      const step = Math.min(remaining, 1 / 90)
+      remaining -= step
+      this.flightTime += step
+      v.multiplyScalar(Math.exp(-0.0007 * v.length() * step))
+      v.y -= 9.81 * step
+      body.position.addScaledVector(v, step)
+      // Follow the falling velocity, rolling as lift fails on one wing.
+      const q = body.mesh.quaternion
+      nose.set(0, 0, -1).applyQuaternion(q)
+      course.copy(v).normalize()
+      align.setFromUnitVectors(nose, course).multiply(q)
+      q.rotateTowards(align, 0.85 * step)
+      body.mesh.rotateZ(this.spin * Math.min(1.7, 0.4 + this.flightTime * 0.65) * step)
+      if (this.mission.collision(body)) {
+        this.breakUp(body)
+        body.dispose()
+        this.falling = null
+        const range = this.inFocus ? 0 : this.position.distanceTo(this.mission.player.position)
+        this.mission.sound('boom', 1 / (1 + range / 200))
+        return
+      }
+    }
+    body.damage.update(body, this.flightTime)
+  }
+
+  breakUp(plane) {
+    this.blast = new Impacts()
     this.position.copy(plane.position)
-    const base = ground(this.position.x, -this.position.z)
+    const base = this.ground(this.position.x, -this.position.z)
     this.position.y = Math.max(this.position.y, base + 0.5)
     this.add(this.blast)
     if (base === 0 && this.position.y < 6)
@@ -59,6 +129,7 @@ export class Wreckage extends Group {
   }
 
   advance(dt) {
+    if (this.falling) return this.descend(dt)
     this.time += dt
     this.blast.material.uniforms.time.value = this.time
     for (const { mesh, velocity, spin } of this.parts) {
@@ -82,7 +153,8 @@ export class Wreckage extends Group {
   }
 
   dispose() {
-    this.blast.dispose()
+    this.falling?.dispose()
+    this.blast?.dispose()
     this.removeFromParent()
   }
 }

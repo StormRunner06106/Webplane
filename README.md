@@ -84,6 +84,8 @@ Both views rotate with the aircraft. Hold **←** or **→** to roll while flyin
 
 **Speed** is shown in meters per second and tops out at 150. Hold **S** or **Brake**, then release near 10 m/s for a tight turn. An orange reading warns of lost lift. At zero forward speed the nose falls into a dive. The stall warning shows your descent rate. **W** or **Boost** accelerates the dive. Hold **↓** or pull the stick down to recover while you still have room.
 
+**Shootdowns** depend on the final hit. A lethal missile explodes on contact. If gunfire destroys an airborne plane, the pilot loses control immediately. A wide camera follows your smoking aircraft until it hits the ground or water. Long falls speed up after the first two seconds. In multiplayer the kill counts and the respawn timer starts at the fatal hit.
+
 **High-altitude flight** — After takeoff, pull **↓** to raise the nose, then release the stick to keep climbing. The sky darkens with altitude. Expect reduced visibility in clouds between 700 and 1,000 m.
 
 At **2,000 m** the engine cuts out. Forward speed drops to zero while the red warning shows your descent speed. Release **W** or **Boost**. When you fall below **1,500 m**, press it again to restart. The plane pulls out of the dive automatically. Leave room above the terrain for recovery.

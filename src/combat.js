@@ -495,7 +495,7 @@ export class Combat {
         for (const enemy of mission.enemies) {
           if (enemy.waiting) continue
           if (point.distanceToSquared(enemy.position) < this.rules.enemyRadius ** 2) {
-            mission.hit(enemy, shot.kind === 'missile' ? this.rules.missileDamage : this.rules.gunDamage)
+            mission.hit(enemy, shot.kind === 'missile' ? this.rules.missileDamage : this.rules.gunDamage, shot.kind)
             shot.ttl = 0
             break
           }

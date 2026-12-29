@@ -30,6 +30,25 @@ function sortie(friendly = 6, enemy = 6, modern = true) {
   )
 }
 
+test('a disabled bomber falls before the loss screen timer runs', () => {
+  const m = sortie(2, 1)
+  const e = m.escort
+  m.update(12, neutral)
+  const bomber = e.bomber
+  assert.ok(!bomber.grounded)
+  e.hit(bomber, bomber.health)
+  assert.equal(e.result.reason, 'Bomber lost')
+  assert.ok(e.debris.falling && !e.debris.blast)
+  e.aftermath(0.2)
+  assert.equal(e.result.time, 0)
+  for (let i = 0; i < 300 && e.debris.falling; i++) e.aftermath(0.05)
+  assert.ok(!e.debris.falling && e.debris.blast)
+  e.aftermath(0.5)
+  assert.equal(e.result.time, 0.5)
+  m.clear()
+  assert.ok(!e.debris.parent)
+})
+
 test('both forces use a single launch queue per side and the pilot is last', () => {
   const m = sortie(56, 42)
   const e = m.escort

@@ -281,6 +281,7 @@ export class Multiplayer {
 
   begin(modern) {
     this.menu = false
+    this.awaitingImpact = false
     this.assist = false
     this.lastEvent = 0
     this.feedUntil = 0
@@ -318,7 +319,14 @@ export class Multiplayer {
 
   apply(state) {
     this.dirty = true
+    const alive = this.view.me?.hp
     this.view.apply(state)
+    if (alive && !this.view.me.hp) {
+      this.game.controls.clear()
+      this.game.camera.follow(0, false)
+      elem('mist').hidden = true
+      elem('damage').style.opacity = 0
+    }
     for (const event of state.events) {
       if (event.id <= this.lastEvent) continue
       this.lastEvent = event.id
@@ -328,7 +336,8 @@ export class Multiplayer {
     if (state.winner && !this.finished) {
       this.finished = true
       this.menu = false
-      this.board(true)
+      this.awaitingImpact = this.game.mission.wreckage?.time < 1.65
+      if (!this.awaitingImpact) this.board(true)
     }
     if (!elem('board').hidden) this.scoreboard()
     const me = this.view.me
@@ -365,6 +374,10 @@ export class Multiplayer {
     const me = this.view.me
     if (!me) return
     elem('match-status').hidden = !this.title && !this.menu
+    elem('match-status').classList.toggle(
+      'watching',
+      !this.menu && !this.view.state.paused && this.game.mission.wreckage?.time < 1.65,
+    )
     label('match-title', this.menu ? (this.battle ? 'Session paused' : 'Flight menu') : this.title)
     label(
       'match-info',
@@ -474,11 +487,15 @@ export class Multiplayer {
     if (!this.view?.state) return
     const { me, state } = this.view
     elem('feed').hidden = now > this.feedUntil
-    if (!this.dirty && (!state.started || state.paused || state.winner)) return
+    if (!this.dirty && (!state.started || state.paused || (state.winner && !this.awaitingImpact))) return
     this.dirty = false
     if (this.playing && !document.hidden) engine(me.speed, state.modern)
     else engine(0)
     this.view.animate(dt)
+    if (this.awaitingImpact && g.mission.wreckage.time >= 1.65) {
+      this.awaitingImpact = false
+      this.board(true)
+    }
     g.time = state.time + this.view.elapsed
     g.draw()
     this.status()

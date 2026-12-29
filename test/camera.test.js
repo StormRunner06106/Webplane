@@ -1,10 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import definition from '../backend/mission.json' with { type: 'json' }
-import { Vector3 } from 'three'
+import { Scene, Vector3 } from 'three'
 import { PlayerPlane } from '../src/plane.js'
 import { FlightCamera } from '../src/camera.js'
-import { jetMission } from '../src/mission.js'
+import { jetMission, Mission } from '../src/mission.js'
+
+test('gun kill camera tracks the smoking aircraft from a distance without rolling with it', () => {
+  const m = new Mission(new Scene(), definition, null, () => 0, undefined, true, null, true)
+  const camera = new FlightCamera(m.player)
+  m.player.position.y = 300
+  camera.follow(0, true)
+  m.damage(100)
+  camera.follow(0, false)
+  const wreck = m.wreckage
+  for (const aspect of [16 / 9, 390 / 844]) {
+    camera.resize(aspect)
+    for (let i = 0; i < 60; i++) {
+      wreck.advance(1 / 30)
+      camera.watchImpact(wreck)
+      const screen = wreck.focus.clone().project(camera)
+      assert.ok(Math.abs(screen.x) < 0.01 && Math.abs(screen.y) < 0.01)
+      assert.ok(camera.position.distanceTo(wreck.focus) > 35)
+      assert.ok(new Vector3(0, 1, 0).applyQuaternion(camera.quaternion).y > 0.9)
+    }
+  }
+  assert.ok(wreck.falling)
+  m.reset()
+  assert.ok(!wreck.parent && !wreck.falling.mesh.parent)
+})
 
 test('the chase camera keeps the player framed and rotates the horizon through a loop', () => {
   const p = new PlayerPlane(definition)

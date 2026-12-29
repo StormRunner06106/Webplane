@@ -371,17 +371,20 @@ class Game {
 
   draw() {
     const escort = this.mission.escort
-    if (escort?.result) {
-      const { point, time } = escort.result
+    const wreck = this.mission.wreckage || escort?.debris
+    if (wreck) {
+      const point = wreck.focus
       this.world.stream(-point.z, point.x, point.y)
-      const back = (escort.debris ? 32 : 105) + time * 16
-      this.camera.position.set(point.x + back * 0.45, point.y + back * 0.56, point.z + back)
-      this.camera.lookAt(point)
+      this.camera.watchImpact(wreck)
       this.renderer.render(this.scene, this.camera)
       return
     }
-    if (this.mission.wreckage) {
-      this.camera.watchImpact(this.mission.wreckage)
+    if (escort?.result) {
+      const { point, time } = escort.result
+      this.world.stream(-point.z, point.x, point.y)
+      const back = 105 + time * 16
+      this.camera.position.set(point.x + back * 0.45, point.y + back * 0.56, point.z + back)
+      this.camera.lookAt(point)
       this.renderer.render(this.scene, this.camera)
       return
     }

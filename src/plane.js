@@ -23,6 +23,7 @@ export class Plane {
   constructor(definition, spec, enemy) {
     this.definition = definition
     this.spec = spec
+    this.enemyPaint = enemy
     this.topSpeed = definition.flight.maxSpeed
     this.mesh = makePlane(
       enemy,

@@ -67,6 +67,7 @@ export function jetMission(base) {
 // a display or socket. Inject the pilot factory to replay scenarios in tests.
 export class Mission {
   enemies = []
+  downed = new Set()
   aspect = 1
   constructor(
     scene,
@@ -96,6 +97,8 @@ export class Mission {
     this.escort = null
     this.wreckage?.dispose()
     this.wreckage = null
+    for (const wreck of this.downed) wreck.dispose()
+    this.downed.clear()
     this.defenses?.clear()
     if (!this.arena) for (const e of this.enemies) e.dispose()
     this.enemies.length = 0
@@ -175,15 +178,38 @@ export class Mission {
     return null
   }
 
+  shotDown(plane) {
+    const wreck = new Wreckage(plane, this.ground, this)
+    this.scene.add(wreck)
+    if (plane === this.player) this.wreckage = wreck
+    else this.downed.add(wreck)
+    return wreck
+  }
+
+  advanceDowned(dt) {
+    for (const wreck of this.downed) {
+      wreck.advance(dt)
+      if (wreck.time >= 1.65) {
+        wreck.dispose()
+        this.downed.delete(wreck)
+      }
+    }
+  }
+
   wreck(reason) {
     if (this.wreckage) return
     this.crash = reason
     this.player.health = 0
     this.player.mesh.visible = false
     this.player.updateDamage(this.time)
-    this.wreckage = new Wreckage(this.player, this.ground)
-    this.scene.add(this.wreckage)
-    this.sound('boom')
+    if (reason === 'Shot down' && !this.player.grounded) {
+      this.shotDown(this.player)
+      this.sound('impact')
+    } else {
+      this.wreckage = new Wreckage(this.player, this.ground)
+      this.scene.add(this.wreckage)
+      this.sound('boom')
+    }
     this.announce(this.crashDescription, 2)
   }
 
@@ -338,13 +364,16 @@ export class Mission {
     this.announce('Touchdown', 1.5)
   }
 
-  hit(enemy, damage = this.rules.gunDamage) {
-    if (this.escort) return this.escort.hit(enemy, damage, true)
+  hit(enemy, damage = this.rules.gunDamage, kind = 'gun') {
+    if (this.escort) return this.escort.hit(enemy, damage, true, kind)
     enemy.threatUntil = this.time + 0.65
     enemy.health = Math.max(0, enemy.health - damage)
     if (enemy.health > 0) return
-    this.combat.explode(enemy)
-    this.sound('boom')
+    if (kind === 'gun' && !enemy.grounded) this.shotDown(enemy)
+    else {
+      this.combat.explode(enemy)
+      this.sound('boom')
+    }
     enemy.dispose()
     this.enemies.splice(this.enemies.indexOf(enemy), 1)
     this.kills++
@@ -546,6 +575,7 @@ export class Mission {
     while (this.remainder >= step && this.player.health > 0 && !this.escort?.result) {
       this.remainder -= step
       this.time += step
+      if (this.downed.size) this.advanceDowned(step)
       if (this.time >= this.noticeUntil) this.message = ''
       if (this.pending.restart) {
         input = { ...input, throttle: 1 }
@@ -574,7 +604,7 @@ export class Mission {
           const enemy = this.enemies[i]
           enemy.fly(step, this)
           if (this.world && this.collision(enemy)) {
-            this.hit(enemy, enemy.health)
+            this.hit(enemy, enemy.health, 'impact')
             continue
           }
           this.attack(enemy)

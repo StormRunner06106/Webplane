@@ -242,6 +242,17 @@
   display: block;
   margin: 6px 0;
 }
+#match-status.watching {
+  top: calc(var(--safe-top) + 114px);
+  width: max-content;
+  padding: 6px 14px;
+}
+#match-status.watching #match-title {
+  font-size: 20px;
+}
+#match-status.watching #match-info {
+  display: none;
+}
 #match-ui #match-resume {
   margin: 12px auto 0;
 }

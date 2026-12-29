@@ -188,8 +188,10 @@ test('a terrain crash emits a single explosion, even through damage protection',
   assert.equal(m.crashDescription, 'Terrain impact')
 })
 
-test('fatal gun and missile hits break up the aircraft and a fresh flight restores it', () => {
+test('a fatal gun hit leaves an uncontrolled smoking aircraft until impact, a missile breaks it up at once', () => {
   const { mission: m } = setup()
+  const sounds = []
+  m.sound = (name) => sounds.push(name)
   for (const modern of [false, true]) {
     m.reset(modern, true)
     const p = m.player
@@ -199,6 +201,7 @@ test('fatal gun and missile hits break up the aircraft and a fresh flight restor
     p.protection = 0
     const source = { ...p, position: p.position.clone() }
     source.position.z += 20
+    sounds.length = 0
     if (modern) m.combat.launch(source, p, 'hostile')
     else m.combat.fire(source, p, true)
     m.update(1, input)
@@ -206,6 +209,20 @@ test('fatal gun and missile hits break up the aircraft and a fresh flight restor
     assert.equal(m.crashDescription, modern ? 'Missile impact' : 'Shot down')
     assert.ok(!p.mesh.visible && !p.damage)
     const wreck = m.wreckage
+    if (!modern) {
+      assert.ok(wreck.falling.mesh.visible && wreck.falling.damage.critical)
+      assert.ok(!wreck.blast && !sounds.includes('boom'))
+      const start = wreck.focus.clone()
+      const trail = wreck.falling.damage.trail
+      m.update(1, { ...input, throttle: 1, pitch: 1, fire: true })
+      assert.equal(wreck.focus.distanceTo(start), 0)
+      for (let i = 0; i < 30; i++) wreck.advance(1 / 30)
+      assert.ok(wreck.focus.y < start.y - 4 && wreck.focus.z < start.z - 50)
+      assert.ok(trail.geometry.drawRange.count > 0)
+      for (let i = 0; i < 300 && wreck.falling; i++) wreck.advance(1 / 30)
+      assert.ok(!wreck.falling && !trail.parent && wreck.focus.y < 7)
+    } else assert.ok(!wreck.falling && wreck.focus.y > 20)
+    assert.equal(sounds.filter((sound) => sound === 'boom').length, 1)
     assert.ok(wreck.parts.length >= 5)
     const first = wreck.parts[0].mesh
     const initial = first.position.clone()
@@ -221,6 +238,21 @@ test('fatal gun and missile hits break up the aircraft and a fresh flight restor
     assert.ok(!wreck.parent && !wreck.blast.parent && !m.wreckage)
     assert.ok(p.mesh.visible && p.health === 100)
   }
+})
+
+test('a gun kill immediately retires an enemy from combat but its aircraft keeps falling', () => {
+  const { mission: m } = setup()
+  const enemy = m.enemies[0]
+  m.hit(enemy, enemy.health, 'gun')
+  assert.equal(m.kills, 1)
+  assert.ok(!m.enemies.includes(enemy))
+  const [wreck] = m.downed
+  assert.ok(wreck.falling && wreck.parent)
+  const y = wreck.focus.y
+  m.update(0.8, input)
+  assert.ok(wreck.focus.y < y)
+  m.update(12, input)
+  assert.ok(!wreck.parent && !m.downed.size)
 })
 
 test('a stall accelerates downward and adding power keeps the dive until the pilot pulls', () => {

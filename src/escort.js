@@ -140,6 +140,7 @@ export class Escort {
   finish(won, reason, point) {
     if (this.result) return
     this.result = { won, reason, point: point.clone(), time: 0 }
+    if (this.debris?.falling) return
     this.m.sound('boom')
     this.effects.burst(point, this.m.time, true, 'aircraft')
   }
@@ -153,6 +154,11 @@ export class Escort {
 
   aftermath(dt) {
     const r = this.result
+    if (this.debris?.falling) {
+      this.debris.advance(dt)
+      r.point.copy(this.debris.focus)
+      return
+    }
     const previous = r.time
     r.time += dt
     this.updateEffects(this.m.time + r.time)
@@ -192,7 +198,7 @@ export class Escort {
     }
   }
 
-  hit(unit, damage, playerKill = false) {
+  hit(unit, damage, playerKill = false, kind = 'gun') {
     if (!unit.health || this.result) return
     if (unit === this.m.player) return this.m.damage(damage)
     unit.health = Math.max(0, unit.health - damage)
@@ -204,10 +210,13 @@ export class Escort {
     }
     if (unit.health) return
     const m = this.m
+    const falling = kind === 'gun' && !unit.grounded
     if (unit === this.bomber) {
-      this.debris = new Wreckage(unit, m.ground)
+      this.debris = new Wreckage(unit, m.ground, falling ? m : null)
       m.scene.add(this.debris)
       this.finish(false, 'Bomber lost', unit.position)
+    } else if (falling) {
+      m.shotDown(unit)
     } else {
       this.effects.burst(unit.position, m.time, true, 'aircraft')
       m.combat.explode(unit, 10)
@@ -419,7 +428,7 @@ export class Escort {
         if (p === this.bomber) this.bomberRoute(p, dt)
         else if (p.hostile) this.flyEnemy(p, dt)
         else this.steer(p, dt)
-        if (p.position.y < 85 && m.collision(p)) this.hit(p, p.health)
+        if (p.position.y < 85 && m.collision(p)) this.hit(p, p.health, false, 'impact')
         else {
           this.shoot(p)
           p.updateDamage(m.time)

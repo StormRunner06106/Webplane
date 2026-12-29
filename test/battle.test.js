@@ -83,6 +83,30 @@ test('a surviving wingman keeps a team in play and friendly hits are ignored', (
   assert.equal(match.winner, 'A')
 })
 
+test('the final weapon determines the death view and kills count before the wreck lands', () => {
+  for (const kind of ['gun', 'missile', 'bomb']) {
+    const { match, a, b } = duel()
+    match.update(6)
+    const p = b.sortie.player
+    p.grounded = false
+    p.position.y = 350
+    p.speed = 95
+    p.sync()
+    match.damage(a.id, b.id, 90, kind === 'gun' ? 'missile' : 'gun')
+    match.damage(a.id, b.id, 10, kind)
+    const death = match.snapshot().pilots[1]
+    assert.equal(death.reason, { gun: 'Shot down', missile: 'Missile impact', bomb: 'Bomb blast' }[kind])
+    assert.equal(death.hp, 0)
+    assert.equal(death.wait, 20)
+    assert.equal(a.kills, 1)
+    match.controls(b.id, { pitch: 1, throttle: 1, fire: true })
+    match.update(1)
+    assert.deepEqual(match.snapshot().pilots[1].pos, death.pos)
+    assert.equal(b.sortie.combat.rounds.length, 0)
+    assert.equal(a.kills, 1)
+  }
+})
+
 test('repair requires a controlled touchdown and slow roll on the central field', () => {
   const { world, match, a } = duel()
   const strip = world.config.airfields.locations[1]

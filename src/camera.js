@@ -109,20 +109,24 @@ export class FlightCamera extends THREE.PerspectiveCamera {
   }
 
   watchImpact(wreck) {
-    // Keep the explosion in view even from the cockpit or an inverted dive.
-    const t = wreck.time
-    const back = Math.max(23, 21 / this.aspect) + 6 * (1 - Math.exp(-3 * t))
-    const heading = THREE.MathUtils.degToRad(this.plane.heading)
-    const { x, y, z } = wreck.position
+    // Track the disabled aircraft from one side. Keep the real horizon
+    // level even as the airframe rolls or plunges into a valley.
+    const t = Math.min(1.65, wreck.time)
+    const fallingShot = !!wreck.falling || wreck.flightTime > 0
+    const distance = fallingShot ? Math.max(39, 29 / this.aspect) : Math.max(23, 21 / this.aspect)
+    const back = distance + 6 * (1 - Math.exp(-3 * t))
+    const angle = fallingShot ? 1.15 - 0.42 * (1 - Math.exp(-0.4 * wreck.flightTime)) : 0
+    const heading = THREE.MathUtils.degToRad(wreck.heading) - angle
+    const { x, y, z } = wreck.focus
     const dx = -Math.sin(heading) * back
     const dz = Math.cos(heading) * back
-    let lift = 0.48 * back
+    let lift = (fallingShot ? 0.33 : 0.48) * back
     for (let i = 1; i <= 8; i++) {
       const f = i / 8
       const slope = wreck.ground(x + dx * f, -(z + dz * f))
       lift = Math.max(lift, (slope - y) / f + 4)
     }
-    const shake = 0.5 * Math.exp(-5 * t)
+    const shake = wreck.falling ? 0 : 0.5 * Math.exp(-5 * t)
     this.position.set(x + dx + shake * Math.sin(45 * t), y + lift + shake * Math.cos(64 * t), z + dz)
     focus.set(x, y + 3.5 * t, z)
     this.lookAt(focus)
