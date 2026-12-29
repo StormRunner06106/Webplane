@@ -1,10 +1,10 @@
 """Run the portable release in Chromium with all network access disabled."""
 
-import os
 from contextlib import contextmanager
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from webgl import launch_browser, report_renderer
 
 
 GAME = (Path(__file__).resolve().parents[1] / 'index.html').as_uri()
@@ -364,6 +364,7 @@ def check(browser, exercise, width, height):
     try:
         page.goto(GAME + ('?mode=test' if exercise is practice else ''))
         expect(page.locator('#versions')).to_be_visible()
+        report_renderer(page)
         if exercise in (keyboard, touch):
             page.locator('#waves').click()
         page.keyboard.press('Space')
@@ -391,10 +392,7 @@ def check(browser, exercise, width, height):
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(
-            executable_path=os.environ.get('CHROMIUM_PATH'),
-            args=['--enable-unsafe-swiftshader'],
-        )
+        browser = launch_browser(pw)
         check(browser, keyboard, 1100, 680)
         check(browser, touch, 390, 844)
         check(browser, practice, 844, 390)

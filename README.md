@@ -126,6 +126,8 @@ cargo build --locked --release --manifest-path backend/Cargo.toml
 
 For browser checks, install Playwright with `python -m pip install playwright` and `python -m playwright install chromium`, or set `CHROMIUM_PATH` to an existing Chromium executable after installing Playwright.
 
+Skystrike requests the high-performance WebGL 2 adapter. The browser chooses the actual device. The game checks print the renderer in use and request Direct3D 11 on Windows. On a test machine without working GPU drivers, set `SKYSTRIKE_SOFTWARE_GL=1` to run those checks with CPU rendering. Flight physics and pilot decisions run on the CPU in either case.
+
 ```sh
 python test/connected.py
 python test/offline.py

@@ -16,7 +16,12 @@ import { makePlane } from './aircraft.js'
 
 function createRenderer() {
   try {
-    return new THREE.WebGLRenderer({ canvas: elem('view'), antialias: true, alpha: true })
+    return new THREE.WebGLRenderer({
+      canvas: elem('view'),
+      powerPreference: 'high-performance',
+      antialias: true,
+      alpha: true,
+    })
   } catch (error) {
     elem('game').innerHTML =
       '<div id="overlay"><section><h1>Skystrike</h1>Open this game in a browser with WebGL 2 and hardware acceleration enabled.</section></div>'

@@ -1,9 +1,9 @@
 """Run the standalone release in an offline, cross-origin HTML game embed."""
 
-import os
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from webgl import launch_browser, report_renderer
 
 
 STORE = 'https://store.test/skystrike'
@@ -40,6 +40,7 @@ def check(browser, touch):
         page.goto(STORE)
         game = page.frame_locator('iframe')
         expect(game.locator('#versions')).to_be_visible()
+        report_renderer(game)
         game.locator('#waves').click()
         game.locator('#classic').click()
         expect(game.locator('#runway')).to_contain_text('Carrier')
@@ -88,9 +89,7 @@ def check(browser, touch):
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(
-            executable_path=os.environ.get('CHROMIUM_PATH'), args=['--enable-unsafe-swiftshader']
-        )
+        browser = launch_browser(pw)
         check(browser, touch=False)
         check(browser, touch=True)
         browser.close()

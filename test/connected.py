@@ -14,6 +14,7 @@ from threading import Thread
 from urllib.request import ProxyHandler, build_opener
 
 from playwright.sync_api import expect, sync_playwright
+from webgl import launch_browser, report_renderer
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,6 +102,7 @@ def exercise(page, url, mission):
 
     page.goto(url)
     expect(page.locator('#versions')).to_be_visible()
+    report_renderer(page)
     assert get(url + 'state')['state'] is None
     page.locator('#waves').click()
     page.locator('#classic').click()
@@ -190,9 +192,7 @@ def departure(page, url):
 
 if __name__ == '__main__':
     with server() as (url, config), sync_playwright() as pw:
-        browser = pw.chromium.launch(
-            executable_path=os.environ.get('CHROMIUM_PATH'), args=['--enable-unsafe-swiftshader']
-        )
+        browser = launch_browser(pw)
         page = browser.new_page(viewport={'width': 1100, 'height': 680})
         errors, sockets = [], []
         page.on('pageerror', lambda error: errors.append(str(error)))
