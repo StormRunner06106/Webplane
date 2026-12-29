@@ -1,4 +1,4 @@
-use crate::{tracking::Tracker, Result};
+use crate::{rooms::Rooms, tracking::Tracker, Result};
 use serde_json::{json, Value};
 use std::fs;
 use std::io::{ErrorKind, Read, Write};
@@ -21,6 +21,8 @@ pub struct Service {
     index: PathBuf,
     mission: Value,
     tracker: Tracker,
+    rooms: Rooms,
+    pub room_origin: Option<String>,
 }
 
 impl Service {
@@ -38,6 +40,8 @@ impl Service {
             index,
             mission,
             tracker: Tracker::default(),
+            rooms: Rooms::default(),
+            room_origin: None,
         })
     }
 
@@ -47,12 +51,18 @@ impl Service {
         let Some(request) = read_request(&mut stream)? else {
             return Ok(());
         };
-        if !trusted(&request, stream.local_addr()?.port()) {
+        let local = stream.local_addr()?;
+        let path = request.uri().path();
+        let remote = !stream.peer_addr()?.ip().is_loopback();
+        if (remote && !matches!(path, "/" | "/index.html" | "/rooms"))
+            || !trusted(&request, local, self.room_origin.as_deref())
+        {
             return error(&mut stream, StatusCode::FORBIDDEN);
         }
 
-        let path = request.uri().path();
-        if request.headers().contains_key("upgrade") && matches!(path, "/mission" | "/") {
+        if request.headers().contains_key("upgrade")
+            && (matches!(path, "/mission" | "/rooms") || (path == "/" && !remote))
+        {
             return self.upgrade(stream, &request);
         }
 
@@ -62,7 +72,12 @@ impl Service {
                 let Ok(page) = fs::read_to_string(&self.index) else {
                     return error(&mut stream, StatusCode::INTERNAL_SERVER_ERROR);
                 };
-                let page = page.replacen("<head>", SERVICE_MARKER, 1);
+                let marker = if remote { "<head>" } else { SERVICE_MARKER };
+                let page = page.replacen(
+                    "<head>",
+                    &format!(r#"{marker}<meta name="skystrike-rooms" content="/rooms">"#),
+                    1,
+                );
                 respond(
                     &mut stream,
                     StatusCode::OK,
@@ -79,7 +94,7 @@ impl Service {
                 JSON,
                 &self.tracker.snapshot().to_string(),
             ),
-            "/mission" => error(&mut stream, StatusCode::UPGRADE_REQUIRED),
+            "/mission" | "/rooms" => error(&mut stream, StatusCode::UPGRADE_REQUIRED),
             _ => error(&mut stream, StatusCode::NOT_FOUND),
         }
     }
@@ -97,6 +112,9 @@ impl Service {
             .max_message_size(Some(MAX_MESSAGE))
             .max_frame_size(Some(MAX_MESSAGE));
         let mut socket = WebSocket::from_raw_socket(stream, Role::Server, Some(config));
+        if request.uri().path() == "/rooms" {
+            return self.rooms.serve(socket);
+        }
         let session = (request.uri().path() == "/mission")
             .then(|| self.tracker.connect(self.mission["id"].as_str().unwrap()));
         if session.is_some() {
@@ -175,27 +193,35 @@ fn read_request(stream: &mut TcpStream) -> Result<Option<Request>> {
     Ok(None)
 }
 
-fn trusted(request: &Request, port: u16) -> bool {
+fn trusted(request: &Request, local: std::net::SocketAddr, room_origin: Option<&str>) -> bool {
     let headers = request.headers();
     let mut hosts = headers.get_all("host").iter();
     let Some(host) = hosts.next().and_then(|value| value.to_str().ok()) else {
         return false;
     };
     if hosts.next().is_some()
-        || !(host == format!("127.0.0.1:{port}") || host == format!("localhost:{port}"))
+        || !(host == local.to_string()
+            || (local.ip().is_loopback() && host == format!("localhost:{}", local.port())))
         || request.uri().authority().is_some()
-        || headers
-            .get("sec-fetch-site")
-            .is_some_and(|s| s == "cross-site")
     {
         return false;
     }
     // Browsers send Origin on WebSocket handshakes. Native tools may omit it.
     let mut origins = headers.get_all("origin").iter();
-    match origins.next() {
-        None => true,
-        Some(origin) => origins.next().is_none() && origin == &format!("http://{host}"),
+    let origin = origins.next();
+    if origins.next().is_some() {
+        return false;
     }
+    if request.uri().path() == "/rooms"
+        && room_origin.is_some()
+        && origin.and_then(|v| v.to_str().ok()) == room_origin
+    {
+        return true;
+    }
+    !headers
+        .get("sec-fetch-site")
+        .is_some_and(|s| s == "cross-site")
+        && origin.is_none_or(|value| value == &format!("http://{host}"))
 }
 
 fn error(stream: &mut TcpStream, status: StatusCode) -> Result<()> {

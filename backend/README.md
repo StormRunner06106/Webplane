@@ -22,11 +22,18 @@ The server reads [mission.json](mission.json) and [world.json](world.json) at st
 | `GET /mission.json` | Returns the mission with the contents of `world.json` under `world`. |
 | `GET /state` | Returns `{"connected":false,"state":null}` before the first flight and the most recent complete snapshot thereafter. |
 | `WS /mission` | Sends `{"type":"mission","mission":{…}}` when the browser connects. Accepts `{"type":"state","state":{…}}` and replies `{"type":"tracked","seq":1}` with the accepted sequence number. |
+| `WS /rooms` | Broadcasts open sessions, handles admissions and relays controls to the host tab and flight frames to its players. |
 | `WS /` | Echoes diagnostic messages only to their sender. |
 
 The [browser snapshot](../src/link.js) includes mission progress, the player and enemies, controls, camera, HUD and active rounds. The server checks the snapshot structure, preserves additional fields, and accepts only increasing sequence numbers per connection. Invalid or out-of-order messages receive `invalid_state` or `stale_sequence` errors. The message limit is 128 KiB.
 
 The newest mission connection takes ownership and starts with a blank snapshot. Superseded tabs receive a `superseded` error on their next report. When the active tab disconnects, `connected` becomes false and its last accepted snapshot stays available. Nothing is broadcast to other clients.
+
+## Multiplayer relay
+
+The default server permits same-machine play. For trusted LAN play run `cargo run --locked --release --manifest-path backend/Cargo.toml -- 8766 --lan` and share the computer's IPv4 address and port. The LAN listener serves the game and room relay. Flight tracking and diagnostics stay on loopback. To use the HTTPS GitHub Pages client across networks, run the relay behind a TLS reverse proxy with WebSocket upgrades on `/rooms`. Forward the upstream Host as `127.0.0.1:8766` and preserve Origin. Start the relay with `--room-origin=https://stormrunner06106.github.io` to allow that browser origin on this endpoint only.
+
+Room membership lives in memory. The server assigns peer IDs and replaces pending flight frames with newer ones. Only hosts publish state. Closing the owner socket removes the listing and disconnects that room's guests from the match. Callsigns are display names and the host is trusted to simulate the game.
 
 ## Verify
 

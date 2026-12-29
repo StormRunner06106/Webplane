@@ -240,6 +240,56 @@ fn diagnostic_socket_echoes_text_and_binary_and_answers_ping() {
 }
 
 #[test]
+fn lobby_announces_hosts_routes_only_admitted_controls_and_removes_closed_rooms() {
+    let server = TestServer::new();
+    let (mut host, h) = server.websocket("/rooms");
+    let owner = receive(&mut host)["id"].clone();
+    let (mut pilot, p) = server.websocket("/rooms");
+    let guest = receive(&mut pilot)["id"].clone();
+    let send =
+        |socket: &mut Socket, value: Value| socket.send(Message::text(value.to_string())).unwrap();
+    send(
+        &mut host,
+        json!({"type":"room","name":"SkyHunter","from":"fake"}),
+    );
+    let ad = receive(&mut pilot);
+    assert_eq!(ad["from"], owner);
+    let (mut watcher, w) = server.websocket("/rooms");
+    assert_eq!(receive(&mut watcher)["type"], "hello");
+    assert_eq!(receive(&mut watcher), ad);
+    send(
+        &mut pilot,
+        json!({"type":"input","to":owner,"key":"invalid"}),
+    );
+    send(
+        &mut pilot,
+        json!({"type":"join","to":owner,"name":"Falcon"}),
+    );
+    let join = receive(&mut host);
+    assert_eq!(join["type"], "join");
+    assert_eq!(join["from"], guest);
+    send(&mut host, json!({"type":"accept","to":guest}));
+    assert_eq!(receive(&mut pilot)["type"], "accept");
+    send(
+        &mut pilot,
+        json!({"type":"input","to":owner,"from":"fake","value":42}),
+    );
+    assert_eq!(
+        receive(&mut host),
+        json!({"type":"input","to":owner,"from":guest,"value":42})
+    );
+    send(&mut host, json!({"type":"frame","time":5}));
+    assert_eq!(receive(&mut pilot)["time"], 5);
+    drop(host);
+    let _ = h.join().unwrap();
+    for mut peer in [pilot, watcher] {
+        assert_eq!(receive(&mut peer), json!({"type":"closed","from":owner}));
+        peer.close(None).unwrap();
+    }
+    assert!(p.join().unwrap() && w.join().unwrap());
+}
+
+#[test]
 fn rejects_oversized_messages() {
     let service = TestServer::new();
     let (mut socket, worker) = service.websocket("/mission");

@@ -1,3 +1,4 @@
+mod rooms;
 mod service;
 #[cfg(test)]
 mod tests;
@@ -12,25 +13,49 @@ use std::thread;
 use std::time::Duration;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const MAX_CLIENTS: usize = 8;
+const MAX_CLIENTS: usize = 40;
 
 fn main() -> Result<()> {
     let mut port = None;
     let mut play = false;
+    let mut lan = false;
+    let mut room_origin = None;
     for arg in env::args().skip(1) {
         if arg == "--play" {
             play = true;
+        } else if arg == "--lan" {
+            lan = true;
+        } else if let Some(origin) = arg.strip_prefix("--room-origin=https://") {
+            if origin.is_empty() || origin.contains('/') {
+                return Err("Supply an HTTPS origin without a path".into());
+            }
+            room_origin = Some(format!("https://{origin}"));
         } else if port.is_none() {
             port = Some(arg.parse::<u16>()?);
         } else {
-            return Err("Usage: skystrike-socket [port] [--play]".into());
+            return Err(
+                "Usage: skystrike-socket [port] [--play] [--lan] [--room-origin=https://host]"
+                    .into(),
+            );
         }
     }
 
-    let service = Service::load(&backend_dir()?)?;
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port.unwrap_or(8766)))?;
-    let url = format!("http://{}/", listener.local_addr()?);
+    let mut service = Service::load(&backend_dir()?)?;
+    service.room_origin = room_origin;
+    let address = if lan {
+        Ipv4Addr::UNSPECIFIED
+    } else {
+        Ipv4Addr::LOCALHOST
+    };
+    let listener = TcpListener::bind((address, port.unwrap_or(8766)))?;
+    let port = listener.local_addr()?.port();
+    let url = format!("http://127.0.0.1:{port}/");
     println!("Skystrike listening on {url}");
+    if lan {
+        println!(
+            "LAN play enabled. Share http://<this PC's LAN IPv4 address>:{port}/ with your pilots."
+        );
+    }
     if play {
         if let Err(error) = open_browser(&url) {
             eprintln!("Could not launch a browser ({error}). Open {url} manually.");
