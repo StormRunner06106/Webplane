@@ -158,12 +158,14 @@ def keyboard(page):
 
 
 def check_slide(page, direction):
-    page.wait_for_function(
-        "sign => parseInt(document.querySelector('#strip').getAttribute('aria-description').split(' ')[1]) * sign >= 10",
-        arg=direction, timeout=5000,
-    )
+    bank = f'Bank {16 * direction}°'
+    expect(page.locator('#strip')).to_have_attribute('aria-description', bank)
+    # Keep the control down through the old automatic leveling point.
+    page.evaluate("""async () => {
+        for (let i = 0; i < 16; i++) await new Promise(requestAnimationFrame)
+    }""")
+    assert page.locator('#strip').get_attribute('aria-description') == bank
     expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
-    expect(page.locator('#strip')).to_have_attribute('aria-description', 'Bank 0°')
 
 
 def touch(page):
@@ -181,7 +183,10 @@ def touch(page):
             points.append(point('#boost', 0.5, 0.5, 1))
         session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': points})
         try:
-            page.wait_for_function(condition)
+            if callable(condition):
+                condition()
+            else:
+                page.wait_for_function(condition)
         finally:
             session.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
 
@@ -195,11 +200,10 @@ def touch(page):
     launch()
     page.locator('#bomb').tap()
     expect(page.locator('#bomb-feed')).to_be_visible()
-    page.locator('#slide-left').tap()
-    check_slide(page, -1)
-    page.locator('#slide-right').tap()
-    check_slide(page, 1)
-    expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
+    for selector, direction in [('#slide-left', -1), ('#slide-right', 1)]:
+        press(selector, lambda: check_slide(page, direction))
+        expect(page.locator('#strip')).to_have_attribute('aria-description', 'Bank 0°')
+        expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
     press('#view', "document.querySelector('#look').textContent === 'Right view' && !document.querySelector('#look').hidden")
     expect(page.locator('#look')).to_be_hidden()
     press('#fire', "Number(document.querySelector('#gun-status').textContent) < 100")
@@ -259,6 +263,7 @@ def practice(page):
                 arg=direction, timeout=5000,
             )
             expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
+        expect(page.locator('#strip')).to_have_attribute('aria-description', 'Bank 0°')
     page.keyboard.press('b')
     expect(page.locator('#bomb-status')).not_to_have_text('Ready')
     expect(page.locator('#bomb-feed')).to_be_visible()

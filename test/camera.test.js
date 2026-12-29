@@ -35,21 +35,23 @@ test('side views follow the cockpit and never steer the plane', () => {
   }
 })
 
-test('a slide tap tilts the horizon and moves a fixed target across the centered sight', () => {
+test('a held slide keeps the horizon tilted and the sight centered until release', () => {
   for (const config of [definition, jetMission(definition)]) {
     for (const aspect of [16 / 9, 390 / 844]) {
       const p = new PlayerPlane(config)
       const camera = new FlightCamera(p)
       camera.resize(aspect)
-      const target = p.position.clone().addScaledVector(p.forward, 200)
+      const target = p.position.clone().addScaledVector(p.forward, 380)
       const neutral = { turn: 0, pitch: 0, throttle: 0 }
-      for (let i = 0; i < 90; i++) {
-        p.fly(1 / 90, i === 0 ? { ...neutral, strafe: 1 } : neutral)
+      for (let i = 0; i < 180; i++) {
+        p.fly(1 / 90, { ...neutral, strafe: 1 })
         camera.follow(0)
         const center = p.position.clone().project(camera)
         assert.ok(Math.abs(center.x) < 0.001 && center.y < -0.15)
-        if (i === 22) assert.ok(new Vector3(1, 0, 0).applyQuaternion(camera.quaternion).y < -0.2)
+        if (i >= 22) assert.ok(new Vector3(1, 0, 0).applyQuaternion(camera.quaternion).y < -0.2)
       }
+      for (let i = 0; i < 45; i++) p.fly(1 / 90, neutral)
+      camera.follow(0)
       const ahead = p.position.clone().addScaledVector(p.forward, 75)
       assert.ok(Math.abs(ahead.project(camera).x) < 0.001)
       assert.ok(target.project(camera).x < -0.08)

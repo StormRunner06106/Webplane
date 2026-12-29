@@ -14,7 +14,7 @@ const horizontalRight = new Vector3()
 const course = new Vector3()
 const wing = new Vector3()
 const gravity = 9.81
-const slideDuration = 0.46
+const maxSlideBank = MathUtils.degToRad(16)
 export const gearHeight = 2.05
 
 // The nose is local -Z. Integrate the flight direction separately from
@@ -44,7 +44,7 @@ export class Plane {
   }
 
   clearSlide() {
-    this.strafe = this.slideKey = this.slideTime = this.slideBank = 0
+    this.strafe = this.slideBank = 0
   }
 
   // The player and all AI pilots use the same ground roll and rotation.
@@ -122,18 +122,19 @@ export class Plane {
       this.sink = 0
       this.velocity.copy(this.forward).multiplyScalar(this.speed)
     } else {
-      // Use the pilot's wing axis before the brief entry bank. This keeps
-      // a level slide horizontal and preserves the airspeed budget.
+      // Build lateral speed with the bank. Use the original wing axis so
+      // the extra tilt does not push the plane down during a level slide.
       course.copy(this.forward)
       if (this.strafe) {
         wing.copy(xAxis).applyQuaternion(this.airframe)
-        const ramp = 1 - MathUtils.smoothstep(this.slideTime, slideDuration - 0.14, slideDuration)
-        const slip = this.strafe * ramp * Math.min(0.5, 40 / Math.max(1, this.speed))
+        const lean = Math.max(0, (-this.slideBank * this.strafe) / maxSlideBank)
+        const slip = this.strafe * lean * Math.min(0.5, 40 / Math.max(1, this.speed))
         course.multiplyScalar(Math.sqrt(1 - slip * slip)).addScaledVector(wing, slip)
       }
+      const response = !this.strafe && this.slideBank ? 10 : 5.5
       this.velocity
         .normalize()
-        .lerp(course, 1 - Math.exp(-5.5 * dt))
+        .lerp(course, 1 - Math.exp(-response * dt))
         .setLength(this.speed)
     }
     if (Math.hypot(this.forward.x, this.forward.z) > 0.001) {
@@ -251,15 +252,11 @@ export class PlayerPlane extends Plane {
   }
 
   slide(dt, direction) {
-    // A tap completes one shift. A held key keeps the lateral motion
-    // going, with a single bank on entry and no change to the nose.
-    if (direction && direction !== this.slideKey) this.slideTime = slideDuration
-    this.slideKey = direction
-    this.slideTime = Math.max(0, this.slideTime - dt)
-    if (direction || !this.slideTime) this.strafe = direction
-
-    const target = -this.strafe * 0.3 * MathUtils.smoothstep(this.slideTime, 0, 0.23)
-    const change = damp(this.slideBank, target, 10, dt) - this.slideBank
+    // Release cuts the side input immediately. The wings and flight path
+    // settle smoothly, independently of any roll commanded with the stick.
+    this.strafe = direction
+    const target = -direction * maxSlideBank
+    const change = damp(this.slideBank, target, direction ? 10 : 13, dt) - this.slideBank
     this.slideBank += clamp(change, -1.7 * dt, 1.7 * dt)
     if (!target && Math.abs(this.slideBank) < 0.001) this.slideBank = 0
   }

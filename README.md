@@ -30,7 +30,7 @@ Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You s
 | --- | --- | --- |
 | Pull up or dive, hold for a loop | ↓ / ↑ | ↓ / ↑ |
 | Roll left or right | ← / → | ← / → |
-| Slide left or right | Tap or hold Q / E | Tap or hold Q / E |
+| Bank and slide left or right | Hold Q / E | Hold Q / E |
 | Increase or decrease throttle | W / S | W / S |
 | Toggle landing assist | L | L |
 | Switch between cockpit and chase views | C | C |
@@ -59,7 +59,7 @@ A hard landing or a collision with water, terrain, trees, the carrier tower or o
 
 **Hull health** starts at 100%. Your gauge and the bars on damaged or missile-locked enemies show remaining health. Hits leave scorched panels and gray smoke. At 35% or lower, watch for heavy black smoke and sparks. Enemy bullets deal 10 damage and enemy missiles deal 40.
 
-**Slide to adjust your aim.** Tap **Q** or **E** to bank briefly and move left or right along the wings. Hold the key to keep sliding after the wings level out. The nose stays on heading. On touchscreens, use the arrows above the stick.
+**Slide to adjust your aim.** Hold **Q** to bank and move left or **E** to bank and move right. The plane stays banked while you hold the key, keeping its nose on heading. Release to level the wings and fly straight from the new position. On touchscreens, hold either arrow above the stick.
 
 **Enemy fighters** can open fire from 420 m away in five-round bursts. They make staggered passes, break away under fire and turn back for another run. A ridge can cut a burst short. In Modern, watch for gunfire while evading a missile.
 

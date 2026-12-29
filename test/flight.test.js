@@ -14,48 +14,57 @@ function fly(plane, controls, seconds) {
   }
 }
 
-test('a tap banks once, shifts at least a wingspan and settles on the original heading', () => {
+test('a slide holds its bank until release, then levels on the original heading', () => {
   for (const config of [definition, jetMission(definition)]) {
     for (const strafe of [-1, 1]) {
       const p = new PlayerPlane(config)
       const start = p.position.clone()
       const aim = p.forward.clone()
-      fly(p, { strafe }, 1 / 90)
-      fly(p, {}, 0.25)
-      assert.ok(p.roll * strafe > 0.22 && p.roll * strafe < 0.32)
-      assert.ok(p.velocity.x * strafe > 20)
-      fly(p, {}, 0.75)
-      assert.ok(Math.abs(p.roll) < 0.001)
-      assert.ok((p.position.x - start.x) * strafe > 12)
+      fly(p, { strafe }, 0.5)
+      for (let i = 0; i < 270; i++) {
+        fly(p, { strafe }, 1 / 90)
+        assert.ok(p.roll * strafe > 0.27 && p.roll * strafe < 0.29)
+        assert.ok(p.velocity.x * strafe > 28)
+      }
+      const releaseX = p.position.x
+      const speed = Math.abs(p.velocity.x)
+      assert.ok((releaseX - start.x) * strafe > 100)
+      fly(p, {}, 1 / 90)
+      assert.equal(p.strafe, 0)
+      assert.ok(p.roll * strafe > 0 && p.roll * strafe < 0.27)
+      assert.ok(Math.abs(p.velocity.x) < speed)
+      fly(p, {}, 0.5)
+      assert.ok(Math.abs(p.roll) < 0.001 && Math.abs(p.velocity.x) < 0.5)
       assert.equal(p.position.y, start.y)
       assert.ok(p.forward.equals(aim))
       fly(p, {}, 1)
       assert.ok(Math.abs(p.velocity.x) < 0.02)
-      assert.ok(Math.abs(p.position.x - start.x) < 17)
+      assert.ok(Math.abs(p.position.x - releaseX) < 4)
     }
   }
 })
 
-test('holding a slide levels the wings while lateral speed builds, then reverses smoothly', () => {
+test('a slide reverses through level without snapping the bank or velocity', () => {
   for (const config of [definition, jetMission(definition)]) {
     const p = new PlayerPlane(config)
     fly(p, { strafe: 1 }, 0.25)
     assert.ok(p.roll > 0.22)
     fly(p, { strafe: 1 }, 0.75)
-    assert.ok(Math.abs(p.roll) < 0.001)
-    assert.ok(p.position.x > 25 && p.velocity.x > 33)
+    assert.ok(p.roll > 0.27)
+    assert.ok(p.position.x > 24 && p.velocity.x > 33)
     fly(p, { strafe: -1 }, 1 / 90)
-    assert.ok(p.velocity.x > 0 && p.roll < 0)
-    fly(p, { strafe: -1 }, 0.25)
+    assert.ok(p.velocity.x > 0 && p.roll > 0)
+    fly(p, { strafe: -1 }, 0.45)
     assert.ok(p.roll < -0.22 && p.velocity.x < 0)
     fly(p, { strafe: -1 }, 1)
     assert.ok(p.velocity.x < -33)
-    assert.ok(Math.abs(p.roll) < 0.001)
+    assert.ok(p.roll < -0.27)
     assert.ok(Math.abs(p.heading) < 0.001)
     assert.equal(p.speed, config.player.speed)
     p.reset()
     fly(p, {}, 1)
     assert.equal(p.position.x, 0)
+    assert.ok(Math.abs(p.roll) < 0.001)
   }
 })
 
@@ -73,9 +82,11 @@ test('a slide follows a manual bank and returns to it without changing aim or ai
       fly(p, { strafe }, 1)
       const path = p.position.clone().sub(start)
       assert.ok(path.z * strafe > 16 && Math.abs(path.y + path.z) < 0.001)
-      assert.ok(p.mesh.quaternion.angleTo(orientation) < 1e-6)
+      assert.ok(p.mesh.quaternion.angleTo(orientation) > 0.27)
       assert.ok(Math.abs(p.velocity.length() - p.speed) < 1e-6)
-      fly(p, {}, 1.1)
+      fly(p, {}, 0.5)
+      assert.ok(p.mesh.quaternion.angleTo(orientation) < 1e-6)
+      fly(p, {}, 0.6)
       assert.ok(Math.abs(p.velocity.z) < 0.1)
       p.reset()
       fly(p, {}, 0.1)

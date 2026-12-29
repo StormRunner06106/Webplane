@@ -26,14 +26,20 @@ function setup() {
   )
   return { mission, pilots }
 }
-test('a slide tapped between simulation ticks is acted on once', () => {
+test('releasing a slide cancels the input even between physics ticks', () => {
   const { mission: m } = setup()
   m.reset(false, true)
+  m.update(8.5 / 90, { ...input, strafe: -1 })
+  const bank = Math.abs(m.player.roll)
+  const speed = Math.abs(m.player.velocity.x)
+  assert.ok(bank > 0 && speed > 0)
   m.update(0.002, { ...input, strafe: -1 })
-  m.update(0.25, input)
-  assert.ok(m.player.roll < -0.22)
+  m.update(1 / 90, input)
+  assert.equal(m.player.strafe, 0)
+  assert.ok(Math.abs(m.player.roll) < bank)
+  assert.ok(Math.abs(m.player.velocity.x) < speed)
   m.update(1, input)
-  assert.ok(m.player.position.x < -12 && m.player.position.x > -15)
+  assert.ok(m.player.position.x < 0 && m.player.position.x > -2)
   assert.ok(Math.abs(m.player.roll) < 0.001)
 })
 

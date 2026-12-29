@@ -87,13 +87,12 @@ export class Controls {
     const shift = active('ShiftLeft') || active('ShiftRight')
     const intercept = modern && (active('ControlLeft') || active('ControlRight'))
     const touchBoost = this.keys.has('TouchBoost')
-    const strafe = Number(active('KeyE')) - Number(active('KeyQ'))
     const bomb = this.tapped.has('KeyB')
     this.tapped.clear()
     return {
       pitch: MathUtils.clamp(axis('ArrowDown', 'ArrowUp') - this.stick.y, -1, 1),
       turn: MathUtils.clamp(axis('ArrowRight', 'ArrowLeft') + this.stick.x, -1, 1),
-      strafe,
+      strafe: axis('KeyE', 'KeyQ'),
       throttle: Number(touchBoost || this.keys.has('KeyW')) - Number(this.keys.has('KeyS')),
       boost: touchBoost || (!modern && shift),
       fire,
