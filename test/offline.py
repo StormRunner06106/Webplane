@@ -74,7 +74,9 @@ def keyboard(page):
     restart(page)
     page.keyboard.press('c')
     expect(page.locator('#camera')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('#aim .sight-frame')).to_be_visible()
     takeoff(page)
+    expect(page.locator('#aim .sight-frame')).to_be_visible()
 
     for key, label in [('a', 'Left view'), ('d', 'Right view')]:
         with hold(page, key):

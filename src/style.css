@@ -294,6 +294,17 @@ nav svg {
   width: clamp(50px, 4.5vw, 76px);
   filter: drop-shadow(0 1px 3px #08304f91);
 }
+#aim .sight-frame {
+  display: none;
+}
+.inside #aim {
+  color: #82ffb8;
+  width: clamp(56px, 9vmin, 86px);
+  filter: drop-shadow(0 0 1px #001d20) drop-shadow(0 1px 3px #002826);
+}
+.inside #aim .sight-frame {
+  display: block;
+}
 #aim.locked {
   color: #ffda3b;
 }

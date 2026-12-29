@@ -458,7 +458,7 @@ export class Mission {
     if (guns && this.gunRounds && this.time >= this.nextShot) {
       const lock = this.target(false)
       if (lock) lock.threatUntil = this.time + 0.75
-      this.combat.fire(this.player, lock)
+      this.combat.fire(this.player, lock, false, this)
       this.nextShot = this.time + this.rules.fireInterval
       if (--this.gunRounds === 0) this.reload.gun = this.rules.gunReload
       this.sound('shoot')

@@ -12,7 +12,7 @@ import {
 const viewport = new Vector2()
 const exhaustShader = `
   attribute float birth;
-  uniform float time, lifetime, scale;
+  uniform float time, lifetime, scale, friendly;
   uniform vec3 glow;
   varying vec4 smoke;
   void main() {
@@ -23,12 +23,14 @@ const exhaustShader = `
     vec4 p = modelViewMatrix * vec4(position + wind * t, 1.);
     gl_Position = projectionMatrix * p;
     float size = 2.6 + sqrt(t) * (8. + 2.4 * noise);
+    size *= mix(1., .46 + smoothstep(8., 85., -p.z)*.62, friendly);
     gl_PointSize = clamp(size * scale * projectionMatrix[1][1] / max(1., -p.z), 2., 65.);
     float heat = 1. - smoothstep(.0, .045, t);
     vec3 color = mix(vec3(1., .985, .93), vec3(.75, .82, .9), t);
     float opacity = (.36 + .58 * heat) * (1. - t) * (1. - t);
     // The launch plume clears the cockpit before becoming opaque.
-    opacity *= smoothstep(35., 95., -p.z) * (1. - smoothstep(1300., 1850., -p.z));
+    float nearFade = mix(smoothstep(35., 95., -p.z), smoothstep(4., 23., -p.z), friendly);
+    opacity *= nearFade * (1. - smoothstep(1300., 1850., -p.z));
     smoke = vec4(mix(color, glow, heat), opacity);
   }
 `
@@ -97,7 +99,8 @@ class Trail extends Points {
 export class MissileTrail extends Trail {
   constructor(kind) {
     const color = kind === 'hostile' ? 0xff6832 : kind === 'interceptor' ? 0x6bffff : 0xffcb53
-    super(exhaustShader, 2.15, color)
+    super(exhaustShader, kind === 'hostile' ? 2.15 : 3.2, color)
+    this.material.uniforms.friendly = { value: Number(kind !== 'hostile') }
   }
 }
 

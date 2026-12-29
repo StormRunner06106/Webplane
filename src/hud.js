@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import { bombAim } from './combat.js'
+import { bombAim, gunAim } from './combat.js'
 export const elem = (id) => document.getElementById(id)
 const radarCanvas = elem('radar')
 const ctx = radarCanvas.getContext('2d')
@@ -331,7 +331,7 @@ export function redraw(mission, camera, time) {
   while (symbols.length > contacts.length) symbols.pop().remove()
   const side = camera.side
   elem('look').hidden = !side
-  elem('aim').style.display = side || ground ? 'none' : 'block'
+  elem('aim').style.display = side || (ground && !camera.inside) ? 'none' : 'block'
   elem('hints').classList.toggle(
     'fade',
     !!side ||
@@ -341,10 +341,8 @@ export function redraw(mission, camera, time) {
   )
   if (side) label('look', side < 0 ? 'Left view' : 'Right view')
   else {
-    projected
-      .copy(player.position)
-      .addScaledVector(player.forward, mission.definition.hud.reticleDistance)
-      .project(camera)
+    const gunLock = ground ? null : mission.modern ? mission.target(false) : lock
+    gunAim(player, gunLock, mission, projected).project(camera)
     elem('aim').style.left = 50 + 50 * projected.x + '%'
     elem('aim').style.top = 50 - 50 * projected.y + '%'
     elem('aim').classList.toggle('locked', (mission.modern || mission.time > 0) && !!lock)

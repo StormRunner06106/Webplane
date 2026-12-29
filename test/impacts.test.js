@@ -6,7 +6,16 @@ import { Mission } from '../src/mission.js'
 
 function range(ground, jet = true) {
   const sounds = []
-  const m = new Mission(new Scene(), definition, null, ground, (type) => sounds.push(type), jet, null, true)
+  const m = new Mission(
+    new Scene(),
+    definition,
+    null,
+    ground,
+    (type) => sounds.push(type),
+    jet,
+    null,
+    true
+  )
   m.player.attitude.setFromAxisAngle(new Vector3(1, 0, 0), -0.35)
   m.player.sync()
   return { m, sounds }
@@ -16,10 +25,64 @@ function advance(m, seconds) {
   for (let i = 0; i < seconds * 90; i++) m.combat.advance(1 / 90, m)
 }
 
+test('both muzzle paths close without crossing and continue down the same sight line', () => {
+  for (const jet of [true, false]) {
+    const { m } = range(() => 0, jet)
+    const p = m.player
+    p.position.y = 600
+    p.bank = 1.2
+    p.sync(0.052)
+    m.weapons(jet ? { gun: true } : { fire: true })
+    const [left, right] = m.combat.rounds.map((r) => r.mesh.position)
+    const across = right.clone().sub(left).normalize()
+    let separation = right.distanceTo(left)
+    assert.ok(separation > 3)
+    for (let i = 0; i < 100; i++) {
+      m.combat.advance(1 / 90, m)
+      const gap = right.clone().sub(left).dot(across)
+      assert.ok(gap >= 0 && gap <= separation + 1e-8)
+      separation = gap
+      if (i >= 19) {
+        assert.ok(left.equals(right))
+        assert.ok(left.clone().sub(p.position).angleTo(p.forward) < 1e-6)
+      }
+    }
+  }
+})
+
+test('a near wall and a distant hillside each receive both rounds at one point', () => {
+  for (const distance of [32, 310]) {
+    const { m } = range(() => 0)
+    m.player.position.y = 400
+    m.world = { obstacle: (p) => -p.z >= distance }
+    m.weapons({ gun: true })
+    const [left, right] = m.combat.rounds.map((r) => r.mesh.position)
+    advance(m, 1.2)
+    assert.equal(m.combat.rounds.length, 0)
+    assert.ok(left.equals(right))
+    assert.ok(Math.abs(left.z + distance) < 1 && Math.abs(left.x) < 1e-6)
+  }
+})
+
+test('both player rails emit a persistent exhaust path starting behind the rocket', () => {
+  const { m } = range(() => 0)
+  m.player.sync()
+  m.weapons({ fire: true, intercept: true })
+  for (const round of m.combat.rounds) {
+    const start = round.position.clone()
+    assert.ok(Math.abs(start.x) > 3)
+    m.combat.advance(1 / 90, m)
+    const samples = round.trail.geometry.attributes.position
+    const tail = new Vector3().fromBufferAttribute(samples, round.trail.cursor - 1)
+    assert.ok(Math.abs(tail.distanceTo(round.position) - 2) < 0.001)
+    assert.ok(round.trail.lifetime > 3)
+  }
+})
+
 test('both guns kick up dust on sloped ground and spray on water, then release the batch', () => {
   for (const jet of [true, false]) {
     for (const water of [true, false]) {
-      const ground = (x, s) => water ? 0 : 8 + s * 0.1
+      const ground = (x, s) => (water ? 0 : 8 + s * 0.1)
       const { m, sounds } = range(ground, jet)
       m.weapons(jet ? { gun: true } : { fire: true })
       advance(m, 0.1)

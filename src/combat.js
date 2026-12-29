@@ -31,12 +31,12 @@ const direction = new Vector3()
 const course = new Vector3()
 const surfaceNormal = new Vector3()
 const dropVelocity = new Vector3()
+const exhaustPoint = new Vector3()
 const relative = new Vector3(),
   impact = new Vector3(),
   muzzle = new Vector3()
 
 // Solve |target + velocity * t - muzzle| = projectileSpeed * t.
-// Bullets fly in straight lines after leaving the guns, including missed shots.
 export function lead(origin, target, speed, out) {
   const v = target.velocity
   relative.subVectors(target.position, origin)
@@ -45,6 +45,25 @@ export function lead(origin, target, speed, out) {
   if (a <= 0) return out.copy(target.position)
   const t = (b + Math.sqrt(b * b + a * relative.lengthSq())) / a
   return out.copy(target.position).addScaledVector(v, t)
+}
+
+// Both the sight and the gun pair use the same aim point. A nearby
+// surface moves the convergence in front of the obstruction.
+export function gunAim(plane, target, mission, out) {
+  if (target) return lead(plane.position, target, plane.definition.combat.projectileSpeed, out)
+  const range = plane.definition.hud.reticleDistance
+  if (mission) {
+    for (let d = 4; d < range; d++) {
+      out.copy(plane.position).addScaledVector(plane.forward, d)
+      if (
+        out.y <= mission.ground(out.x, -out.z) ||
+        mission.world?.obstacle(out, 0.12) ||
+        mission.defenses?.at(out)
+      )
+        return out
+    }
+  }
+  return out.copy(plane.position).addScaledVector(plane.forward, range)
 }
 
 // Use the same downward impulse for the sight and the released bomb.
@@ -81,6 +100,7 @@ export function bombAim(mission, out) {
 
 export class Combat {
   nextId = 0
+  rail = 1
   rounds = []
   particles = []
   trails = new Set()
@@ -127,6 +147,10 @@ export class Combat {
     plume.position.z = -4.6
     mesh.add(plume)
     mesh.position.copy(plane.position)
+    if (!hostile) {
+      mesh.position.add(muzzle.set(this.rail * 3.2, -0.55, 0).applyQuaternion(plane.airframe))
+      this.rail *= -1
+    }
     direction.copy(plane.forward)
     if (interceptor && target) direction.subVectors(target.position, plane.position).normalize()
     mesh.position.addScaledVector(direction, 3)
@@ -197,10 +221,24 @@ export class Combat {
     }
   }
 
-  fire(plane, target, hostile = false) {
+  fire(plane, target, hostile = false, mission = null) {
     const speed = hostile ? this.rules.enemyProjectileSpeed : this.rules.projectileSpeed
-    if (target) lead(plane.position, target, speed, impact)
-    else impact.copy(plane.position).addScaledVector(plane.forward, 100)
+    let merge
+    if (hostile) lead(plane.position, target, speed, impact)
+    else {
+      gunAim(plane, target, mission, impact)
+      const distance = Math.max(
+        4,
+        Math.min(plane.definition.hud.reticleDistance, impact.distanceTo(plane.position) - 5)
+      )
+      const axis = impact.clone().sub(plane.position).normalize()
+      merge = {
+        point: plane.position.clone().addScaledVector(axis, distance),
+        velocity: axis.multiplyScalar(speed),
+        time: (distance - 2.15) / speed,
+      }
+      impact.copy(merge.point)
+    }
     for (const side of hostile ? [0] : [-1, 1]) {
       muzzle
         .set(side * 1.95, 0.025, hostile ? -3.9 : -2.15)
@@ -217,12 +255,16 @@ export class Combat {
         mesh.add(core)
       }
       this.scene.add(mesh)
-      const velocity = impact.clone().sub(muzzle).normalize().multiplyScalar(speed)
+      const velocity = impact.clone().sub(muzzle)
+      if (merge) velocity.divideScalar(merge.time)
+      else velocity.setLength(speed)
       this.rounds.push({
         id: this.nextId++,
         kind: 'gun',
         mesh,
         hostile,
+        merge,
+        mergeIn: merge?.time,
         velocity,
         ttl: hostile ? 2.8 : velocity.y < -1 ? 3.5 : 1.35,
       })
@@ -297,6 +339,23 @@ export class Combat {
   }
 
   moveShot(shot, dt, mission) {
+    // Finish the two inward paths at the same instant, even when a
+    // physics tick straddles the join. Both rounds then follow one ray.
+    if (shot.merge) {
+      const before = Math.min(dt, shot.mergeIn)
+      if (this.moveSegment(shot, before, mission)) return true
+      shot.mergeIn -= before
+      if (shot.mergeIn > 0) return false
+      shot.mesh.position.copy(shot.merge.point)
+      shot.velocity.copy(shot.merge.velocity)
+      shot.mesh.quaternion.setFromUnitVectors(nose, direction.copy(shot.velocity).normalize())
+      shot.merge = null
+      dt -= before
+    }
+    return this.moveSegment(shot, dt, mission)
+  }
+
+  moveSegment(shot, dt, mission) {
     const point = shot.mesh.position
     const floor = mission.ground
     // A tracer travels almost four meters per tick. Probe the segment so
@@ -357,7 +416,10 @@ export class Combat {
       if (shot.kind === 'bomb') shot.velocity.y -= gravity * dt * 0.5
       if (shot.ceiling !== undefined && point.y >= shot.ceiling) shot.ttl = 0
       if (shot.ttl > 0) {
-        shot.trail?.emit(point, this.time)
+        if (shot.trail) {
+          exhaustPoint.copy(point).addScaledVector(shot.velocity, -2 / shot.speed)
+          shot.trail.emit(exhaustPoint, this.time)
+        }
         if (struckSurface) {
           shot.ttl = 0
           if (shot.kind === 'hostile' && !this.incoming && !mission.message)
@@ -425,6 +487,7 @@ export class Combat {
     }
   }
   clear() {
+    this.rail = 1
     this.lastBomb = null
     this.impacts?.dispose()
     this.impacts = null

@@ -61,6 +61,8 @@ A hard landing or a collision with water, terrain, trees, the carrier tower or o
 
 **Slide to adjust your aim.** Hold **Q** to bank and move left or **E** to bank and move right. The plane stays banked while you hold the key, keeping its nose on heading. Release to level the wings and fly straight from the new position. On touchscreens, hold either arrow above the stick.
 
+**Gunsight.** The two wing guns converge on one line and stay together beyond the sight. The green cockpit sight turns gold on lock. In Modern, missiles launch from the wings and leave a visible exhaust trail.
+
 **Enemy fighters** can open fire from 420 m away in five-round bursts. They make staggered passes, break away under fire and turn back for another run. A ridge can cut a burst short. In Modern, watch for gunfire while evading a missile.
 
 **Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 100 paired shots per magazine and a 2.4-second automatic reload. Each bullet deals 5 damage. A full-strength fighter takes 10 direct pairs or two 55-damage missiles to destroy.
