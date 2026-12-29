@@ -250,6 +250,29 @@ def touch(page):
     ready(page)
 
 
+def high_flight(page):
+    page.keyboard.press('c')
+    expect(page.locator('#aim .sight-frame')).to_be_visible()
+    with hold(page, 'w'):
+        with hold(page, 'ArrowDown'):
+            page.wait_for_function("Number(document.querySelector('#alt').textContent) > 115")
+        expect(page.locator('#mist')).to_be_visible(timeout=45_000)
+        expect(page.locator('#mist')).to_be_hidden(timeout=45_000)
+        expect(page.locator('#runway')).to_contain_text('Flight ceiling', timeout=60_000)
+        expect(page.locator('#runway')).to_contain_text('Engine out', timeout=30_000)
+        expect(page.locator('#speed')).to_have_text('0')
+    expect(page.locator('#launch-help')).to_contain_text('Restart below')
+    expect(page.locator('#launch-help')).to_contain_text('to restart', timeout=60_000)
+    if page.evaluate("matchMedia('(pointer: coarse)').matches"):
+        page.locator('#boost').tap()
+    else:
+        page.keyboard.press('w')
+    expect(page.locator('#runway')).to_contain_text('Engine restarted')
+    expect(page.locator('#launch')).to_be_hidden(timeout=30_000)
+    assert int(page.locator('#speed').inner_text()) > 50
+    assert 1000 < int(page.locator('#alt').inner_text()) < 1500
+
+
 def practice(page):
     switch = page.locator('#test-flight')
     expect(switch).to_have_attribute('aria-checked', 'true')
@@ -274,6 +297,7 @@ def practice(page):
     expect(page.locator('#missile-status')).not_to_have_text('Ready')
     expect(page.locator('#interceptor-status')).not_to_have_text('Ready')
     assert not page.workers
+    high_flight(page)
     page.keyboard.press('Escape')
     page.locator('#restart').click()
     expect(switch).to_have_attribute('aria-checked', 'true')

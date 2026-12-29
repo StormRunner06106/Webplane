@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { CloudLayer } from './clouds.js'
 import { bay, clearing, flatten, landmarks, nearestField, onStrip, stripAt } from './sites.js'
 
 const { sin, cos, max, abs, min, PI } = Math
@@ -12,7 +13,13 @@ function surfaceMaterial() {
   paint.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <fog_vertex>',
-      '#ifdef USE_FOG\nvFogDepth = length(mvPosition.xyz);\n#endif'
+      `#ifdef USE_FOG
+       vec3 offset = (modelMatrix * vec4(transformed,1.)).xyz - cameraPosition;
+       // The streamed terrain has a horizontal radius. Keep the ground
+       // beneath the aircraft visible through gaps in the cloud layer.
+       offset.y *= mix(1., .32, smoothstep(340., 1200., cameraPosition.y));
+       vFogDepth = length(offset);
+       #endif`
     )
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <fog_fragment>',
@@ -518,11 +525,6 @@ function skyline({ config, sun, colors }) {
     const { density, distance, height, radius } = clouds.ring
     if (rng() < density) cloud(distance * sin(a), sample(height), distance * cos(a), sample(radius))
   }
-  for (let i = 0; i < clouds.overhead.count; i++) {
-    const a = i * 2.4
-    const r = sample(clouds.overhead.distance)
-    cloud(r * sin(a), sample(clouds.overhead.height), r * cos(a), sample(clouds.overhead.radius))
-  }
   return batch.mesh(
     new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false })
   )
@@ -560,26 +562,33 @@ export class Valley {
           horizon: { value: display(colors.horizon) },
           zenith: { value: display(colors.zenith) },
           sunshine: { value: display(colors.sun) },
+          altitude: { value: 0 },
+          mist: { value: 0 },
         },
         vertexShader: `varying vec3 v;
       void main(){ v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
         fragmentShader: `varying vec3 v;
       uniform vec3 sunDirection, haze, horizon, zenith, sunshine;
+      uniform float altitude, mist;
       void main(){
         vec3 d=normalize(v);
         float t=smoothstep(-.075,.42,d.y);
-        vec3 col=mix(horizon,zenith,pow(t,.71));
+        vec3 high=mix(zenith,vec3(.025,.088,.245),altitude);
+        vec3 rim=mix(horizon,vec3(.24,.55,.83),altitude);
+        vec3 col=mix(rim,high,pow(t,.71));
         col+=vec3(.28,.17,.075)*pow(max(0.,dot(d,normalize(vec3(-.63,.39,-1.)))),12.);
         float light=max(0.,dot(d,sunDirection));
         col+=sunshine*(.3*pow(light,18.)+.55*pow(light,360.)+smoothstep(.9986,.9988,light));
-        col=mix(haze,col,smoothstep(-.06,.065,d.y));
+        col=mix(haze,col,smoothstep(-.06-.22*altitude,.065,d.y));
+        col=mix(col,vec3(.84,.91,.96),mist);
         gl_FragColor=vec4(col,1.);
       }`,
       })
     )
     this.sky.renderOrder = -100
     this.peaks = skyline(this)
-    scene.add(this.sky, this.peaks)
+    this.clouds = new CloudLayer(config.clouds.overhead, random(sky.seed))
+    scene.add(this.sky, this.peaks, this.clouds)
     scene.fog = new THREE.FogExp2(colors.haze, sky.fogDensity)
     const light = new THREE.DirectionalLight(colors.sun, sky.sunIntensity)
     light.position.copy(this.sun)
@@ -615,7 +624,12 @@ export class Valley {
 
   stream(s, x, y) {
     this.sky.position.set(x, y, -s)
-    this.peaks.position.set(x, max(0, y - this.config.sky.horizonHeight), -s)
+    this.peaks.position.set(x, 0, -s)
+    const { sky } = this.config
+    const uniforms = this.sky.material.uniforms
+    uniforms.altitude.value = THREE.MathUtils.smoothstep(y, 100, sky.darkAbove)
+    this.mist = uniforms.mist.value = this.clouds.follow(x, y, -s)
+    this.scene.fog.density = THREE.MathUtils.lerp(sky.fogDensity, 0.012, this.mist)
     // Manage a disk of sections around the pilot. No camera direction is
     // privileged, so a tight turn never exposes a missing strip behind us.
     const radius = 1450

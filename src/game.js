@@ -142,6 +142,7 @@ class Game {
     this.aircraft.visible = false
     elem('hud').hidden = elem('targets').hidden = elem('overlay').hidden = elem('warning').hidden = true
     elem('damage').style.opacity = 0
+    elem('mist').hidden = true
     elem('versions').hidden = false
     this.resize()
   }
@@ -257,6 +258,8 @@ class Game {
     this.camera.follow(this.controls.side)
     this.vapor(this.time, player)
     this.world.stream(-p.z, p.x, p.y)
+    elem('mist').hidden = !this.world.mist
+    elem('mist').style.opacity = this.world.mist
     redraw(this.mission, this.camera, this.time)
     this.renderer.render(this.scene, this.camera)
     this.bombView.render(this.renderer, this.scene, this.mission)

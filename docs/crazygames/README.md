@@ -19,7 +19,8 @@ Every fighter starts at 100% health. Guns carry 100 paired shots between reloads
 - **Down** pulls up and **Up** dives. Hold either for a loop. **Left** and **Right** roll the wings while you fly straight. Bank and pull down to turn.
 - Hold **Q** or **E** to stay banked and slide left or right with the nose steady. Release to level out and fly straight. On touchscreens use the two arrows above the stick.
 - Line up with the carrier or runway, slow to about 40 m/s in Classic or 60 m/s in Modern, then center the controls and hold the wings level. The wheels drop and the plane settles. Press **L** for optional landing assist. Hard landings and scenery collisions end the flight.
-- **W / S** increase or decrease speed up to 150 m/s. Slow down for tighter turns. When the speed turns orange, you lose altitude. Reaching zero in flight ends the run.
+- **W / S** increase or decrease speed up to 150 m/s. Slow down for tighter turns. When the speed turns orange, you lose altitude. Braking to zero in flight ends the run.
+- Clouds reduce visibility between 700 and 1,000 m. At 2,000 m the engine cuts out. Release **W** or **Boost** and press it again below 1,500 m to restart and pull out of the dive.
 - Press **C** or tap the camera icon to switch between cockpit and chase views. Hold **A / D** to look out over the left or right wing.
 - In Classic, **Space** fires the guns and **Shift** boosts speed.
 - With either aircraft, press **B** or tap **Bomb** to drop a bomb at the gold circle. Look for the **Drop bomb** cue over an enemy airfield gun. Destroying it earns 150 points. Fly at least 150 m above the runway to clear its fire. Bombs reload in four seconds.

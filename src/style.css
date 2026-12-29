@@ -47,6 +47,7 @@ body {
 }
 #game,
 #view,
+#mist,
 #vignette,
 #damage,
 #hud,
@@ -62,6 +63,11 @@ body {
 #view {
   width: 100%;
   height: 100%;
+}
+#mist {
+  pointer-events: none;
+  background: radial-gradient(ellipse, #e9f7ff2b 20%, #e3f3ffab);
+  backdrop-filter: blur(1.5px);
 }
 #vignette {
   background:
@@ -486,6 +492,13 @@ nav svg {
 }
 #launch.stable span {
   color: #77f6b6;
+}
+#launch.engine-out {
+  background: #411828ed;
+  border-color: #ff7c69;
+}
+#launch.engine-out span {
+  color: #ffab96;
 }
 #launch div {
   height: 4px;

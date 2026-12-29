@@ -243,12 +243,29 @@ export function redraw(mission, camera, time) {
   elem('camera').setAttribute('aria-pressed', String(camera.inside))
   const ground = player.grounded
   const launching = ground || player.climbing
+  const { ceiling, restartBelow } = player.definition.flight
+  const high = player.engineOut || player.recovering || player.position.y >= ceiling * 0.9
   const guide = !player.approach && !mission.combat.incoming && !mission.message && mission.landingGuide
-  elem('launch').hidden = (!launching && !guide) || !!camera.side
-  elem('land').hidden = launching || !!camera.side || !mission.world
-  elem('launch').classList.toggle('stable', !!guide && !guide.issue)
+  elem('launch').hidden = !high && ((!launching && !guide) || !!camera.side)
+  elem('land').hidden = launching || high || !!camera.side || !mission.world
+  elem('launch').classList.toggle('stable', player.recovering || (!!guide && !guide.issue))
+  elem('launch').classList.toggle('engine-out', player.engineOut)
   elem('takeoff-speed').parentElement.hidden = !launching
-  if (launching) {
+  if (player.engineOut) {
+    const key = matchMedia('(pointer: coarse)').matches ? 'Boost' : 'W'
+    label('runway', 'Engine out · ↓ ' + Math.round(-player.velocity.y) + ' m/s')
+    label('launch-help', !player.restartArmed
+      ? 'Release ' + key
+      : player.position.y > restartBelow
+        ? 'Restart below ' + restartBelow + ' m'
+        : 'Press ' + key + ' to restart')
+  } else if (player.recovering) {
+    label('runway', 'Engine restarted')
+    label('launch-help', 'Pulling out of dive')
+  } else if (high) {
+    label('runway', 'Flight ceiling · ' + ceiling + ' m')
+    label('launch-help', 'Descend to avoid engine cutoff')
+  } else if (launching) {
     const rotation = player.definition.flight.rotationSpeed
     const touch = matchMedia('(pointer: coarse)').matches
     const name = player.strip === mission.world.config.carrier ? 'Carrier 03' : 'Airstrip'
@@ -297,7 +314,7 @@ export function redraw(mission, camera, time) {
   label('score', String(mission.score).padStart(6, '0'))
   label('wave', mission.testFlight ? 'Test flight' : 'Wave ' + String(mission.wave).padStart(2, '0'))
   label('count', mission.kills + ' / ' + mission.quota)
-  label('message', ground ? '' : mission.message)
+  label('message', ground || high ? '' : mission.message)
   weaponStatus(mission, 'bomb', 'bomb', 'touch-bomb')
   groundTargets(mission, camera, launching || camera.side || player.approach || mission.onFinal)
   if (mission.modern) {

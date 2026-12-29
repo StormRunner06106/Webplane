@@ -121,7 +121,7 @@ export function instruments() {
         text(name, x, 200, 19)
       }
       gauge(276, speed, 'M/S', 150)
-      gauge(748, altitude, 'ALT M', 1000)
+      gauge(748, altitude, 'ALT M', plane.definition.flight.ceiling)
       circle(512, 119, 108, '#8597a3')
       ctx.save()
       circle(512, 119, 101, '#152531')

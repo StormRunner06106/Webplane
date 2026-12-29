@@ -26,6 +26,59 @@ function setup() {
   )
   return { mission, pilots }
 }
+for (const modern of [false, true]) {
+  test(`${modern ? 'jet' : 'propeller'} loses power at the ceiling and needs fresh throttle to recover`, () => {
+    const m = new Mission(new Scene(), definition, null, () => 0, undefined, modern, null, true)
+    const p = m.player
+    const power = { ...input, throttle: 1 }
+    const { ceiling, restartBelow } = definition.flight
+    m.update(1.45, { ...power, pitch: 1 })
+    while (m.time < 40 && !p.engineOut && p.health) m.update(1 / 90, power)
+    assert.equal(p.position.y, ceiling)
+    assert.equal(p.speed, 0)
+    assert.equal(p.throttle, 0)
+    assert.equal(p.velocity.length(), 0)
+    const peak = p.position.clone()
+    p.animateEngine(1)
+    const stopped = p.propeller?.rotation.z
+    m.update(12, power)
+    p.animateEngine(2)
+    if (modern) assert.equal(p.exhaust.visible, false)
+    else assert.equal(p.propeller.rotation.z, stopped)
+    assert.equal(p.engineOut, true)
+    assert.equal(p.speed, 0)
+    assert.equal(p.position.x, peak.x)
+    assert.equal(p.position.z, peak.z)
+    assert.ok(p.velocity.y < -50 && p.position.y < restartBelow)
+    m.update(0.1, input)
+    if (modern) {
+      m.update(0.0001, { ...input, restart: true })
+      m.update(0.1, input)
+    } else m.update(0.1, power)
+    assert.ok(p.speed > 50 && p.recovering && !p.engineOut)
+    m.update(4, input)
+    p.animateEngine(3)
+    if (modern) assert.equal(p.exhaust.visible, true)
+    else assert.notEqual(p.propeller.rotation.z, stopped)
+    assert.ok(!p.recovering && p.speed > 50 && Math.abs(p.velocity.y) < 0.1)
+    assert.equal(p.health, definition.player.health)
+  })
+}
+
+test('throttle above restart altitude cannot prevent an unpowered fall to the terrain', () => {
+  const m = new Mission(new Scene(), definition, null, () => 0, undefined, true, null, true)
+  const p = m.player
+  p.position.y = definition.flight.ceiling - 1
+  m.update(1, { ...input, pitch: 1 })
+  m.update(2, { ...input, throttle: 1 })
+  assert.ok(p.engineOut && p.position.y > definition.flight.restartBelow)
+  m.update(40, input)
+  assert.equal(p.health, 0)
+  assert.equal(m.crash, 'Terrain')
+  m.reset()
+  assert.ok(!p.engineOut && !p.recovering && p.speed > 0)
+})
+
 test('releasing a slide cancels the input even between physics ticks', () => {
   const { mission: m } = setup()
   m.reset(false, true)

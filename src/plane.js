@@ -108,9 +108,11 @@ export class Plane {
   }
 
   animateEngine(time) {
-    if (this.propeller) this.propeller.rotation.z = time * 37
-    if (this.exhaust)
+    if (this.propeller && !this.engineOut) this.propeller.rotation.z = time * 37
+    if (this.exhaust) {
+      this.exhaust.visible = !this.engineOut
       this.exhaust.scale.z = 0.14 + (this.speed / this.topSpeed) ** 3 + 0.04 * Math.sin(time * 52)
+    }
   }
 
   sync(trim = 0, dt = 0) {
@@ -215,6 +217,7 @@ export class PlayerPlane extends Plane {
     this.position.fromArray(this.spec.position)
     this.attitude.fromArray(this.spec.rotation).normalize()
     this.speed = this.throttle = this.spec.speed
+    this.engineOut = this.recovering = false
     this.pitch = this.turn = this.bank = this.bankRate = this.bankHold = 0
     this.clearSlide()
     this.health = this.spec.health
@@ -261,9 +264,58 @@ export class PlayerPlane extends Plane {
     if (!target && Math.abs(this.slideBank) < 0.001) this.slideBank = 0
   }
 
+  cutEngine(input) {
+    this.position.y = this.definition.flight.ceiling
+    this.engineOut = true
+    this.restartArmed = input.throttle <= 0
+    this.speed = this.throttle = this.sink = 0
+    this.velocity.set(0, 0, 0)
+    this.gear.visible = false
+    this.pitch = this.turn = this.bankRate = this.bankHold = 0
+    this.clearSlide()
+    this.recoveryYaw = -MathUtils.degToRad(this.heading)
+  }
+
+  fall(dt, input) {
+    // Stop forward flight at the ceiling. Gravity builds vertical speed
+    // independently of the throttle, with drag limiting the descent.
+    const down = -this.velocity.y
+    const fallSpeed = down + gravity * (1 - (down / 100) ** 2) * dt
+    glide.setFromAxisAngle(yAxis, this.recoveryYaw).multiply(rotation.setFromAxisAngle(xAxis, -1.42))
+    this.attitude.rotateTowards(glide, 0.7 * dt)
+    this.bank = damp(this.bank, 0, 2, dt)
+    this.sync()
+    this.velocity.y = -fallSpeed
+    this.position.y -= fallSpeed * dt
+
+    // Holding the climb key through cutoff must not restart the engine.
+    if (input.throttle <= 0) this.restartArmed = true
+    if (
+      this.restartArmed &&
+      input.throttle > 0 &&
+      this.position.y <= this.definition.flight.restartBelow
+    ) {
+      this.engineOut = false
+      this.recovering = true
+      this.speed = fallSpeed
+      this.throttle = Math.max(this.speed, this.spec.speed)
+    }
+  }
+
+  recover(dt) {
+    // Feed the downward momentum into a load-limited pullout. A late
+    // restart can still run out of altitude before the wings level.
+    glide.setFromAxisAngle(yAxis, this.recoveryYaw)
+    this.attitude.rotateTowards(glide, Math.min(0.8, this.rateLimit) * dt)
+    this.advance(dt, 0.052, this.throttle, 1)
+    if (this.attitude.angleTo(glide) < 0.001) this.recovering = false
+  }
+
   fly(dt, input, glideSink = 0) {
     const rules = this.definition.flight
     this.protection = Math.max(0, this.protection - dt)
+    if (this.engineOut) return this.fall(dt, input)
+    if (this.recovering) return this.recover(dt)
     if (this.grounded) {
       if (this.landed && (input.throttle > 0 || input.boost)) {
         this.landed = false
@@ -321,15 +373,7 @@ export class PlayerPlane extends Plane {
     const pitch = clamp(this.pitch * rules.pitchRate, -limit, limit)
     horizontalRight.set(Math.cos(this.bank), Math.sin(this.bank), 0)
     this.attitude.multiply(rotation.setFromAxisAngle(horizontalRight, pitch * dt)).normalize()
-    // Ease an unattended climb back toward the horizon above the valley.
-    // An active pull or push always keeps full authority for loops.
-    if (this.position.y > rules.levelAbove && this.forward.y > 0 && !input.pitch) {
-      const heading = MathUtils.degToRad(this.heading)
-      horizontalRight.set(Math.cos(heading), 0, Math.sin(heading))
-      const level = MathUtils.smoothstep(this.position.y, rules.levelAbove, rules.levelAbove + 130)
-      const correction = Math.min(1.25, this.forward.y * 3) * level * dt
-      this.attitude.premultiply(rotation.setFromAxisAngle(horizontalRight, -correction))
-    }
     this.advance(dt, 0.052 + 0.045 * this.pitch, target, pitch / limit, glideSink)
+    if (this.position.y >= rules.ceiling) this.cutEngine(input)
   }
 }

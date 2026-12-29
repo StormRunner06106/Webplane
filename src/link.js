@@ -35,7 +35,13 @@ export function snapshot(game, seq) {
     kills: mission.kills,
     quota: mission.quota,
     score: mission.score,
-    player: { ...aircraft(player), throttle: player.throttle, protection: player.protection },
+    player: {
+      ...aircraft(player),
+      throttle: player.throttle,
+      protection: player.protection,
+      engineOut: player.engineOut,
+      recovering: player.recovering,
+    },
     camera: {
       position: camera.position.toArray(),
       rotation: camera.quaternion.toArray(),

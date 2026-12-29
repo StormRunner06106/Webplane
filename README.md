@@ -47,7 +47,11 @@ Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You s
 
 Both views rotate with the aircraft. Hold **←** or **→** to roll while flying straight. To turn, bank toward the turn and pull **↓**. At 45° of right bank you climb diagonally right. At 90° you turn right along the horizon. On touch, move the stick sideways to roll, then pull it down. Centering the controls eases the roll back. The plane carries momentum through control changes. Slow down to turn more tightly or pull out of a dive in less space. Climbing trades speed for height.
 
-**Speed** is shown in meters per second and tops out at 150. Hold **S** or **Brake**, then release near 10 m/s for a tight turn. An orange reading warns of lost lift. Make sure you have altitude to spare and accelerate before reaching zero. Zero airspeed ends the flight unless the wheels are on the ground.
+**Speed** is shown in meters per second and tops out at 150. Hold **S** or **Brake**, then release near 10 m/s for a tight turn. An orange reading warns of lost lift. Braking to zero in flight causes a fatal stall.
+
+**High-altitude flight** — After takeoff, pull **↓** to raise the nose, then release the stick to keep climbing. The sky darkens with altitude. Expect reduced visibility in clouds between 700 and 1,000 m.
+
+At **2,000 m** the engine cuts out. Forward speed drops to zero while the red warning shows your descent speed. Release **W** or **Boost**. When you fall below **1,500 m**, press it again to restart. The plane pulls out of the dive automatically. Leave room above the terrain for recovery.
 
 **Land by hand** on the carrier or any airstrip. Approach from either end, aiming down the centerline. When the distance prompt appears, slow down with **S** or **Brake** and release it around 40 m/s in Classic or 60 m/s in Modern. Keep the wings level and center the controls. The gear lowers and the plane settles gently as you approach. Add power and pull up to try again if you miss the runway.
 

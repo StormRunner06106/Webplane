@@ -192,14 +192,12 @@ test('pulling after a half roll with the right arrow takes the aircraft down', (
   assert.ok(plane.velocity.y < -15)
 })
 
-test('a long climb levels off but leaves room for an inverted pass', () => {
+test('releasing the stick holds a climb through the old altitude limit', () => {
   const plane = new PlayerPlane(definition)
   fly(plane, { pitch: 1 }, 1.45)
   fly(plane, {}, 16)
-  assert.ok(plane.position.y > 530 && plane.position.y < 730)
-  assert.ok(Math.abs(plane.forward.y) < 0.01)
-  fly(plane, { pitch: 1 }, 3.9)
-  assert.ok(up.clone().applyQuaternion(plane.attitude).y < -0.99)
+  assert.ok(plane.position.y > 900 && plane.position.y < definition.flight.ceiling)
+  assert.ok(plane.forward.y > 0.8)
 })
 
 test('reversing the stick preserves roll momentum and the flight path lags a banked pull', () => {

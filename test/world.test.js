@@ -6,6 +6,30 @@ import { Valley } from '../src/world.js'
 import { Mission } from '../src/mission.js'
 import definition from '../backend/mission.json' with { type: 'json' }
 
+test('clouds stay at a fixed altitude and visibility returns above and below them', () => {
+  const scene = new Scene()
+  const world = new Valley(scene, config)
+  const { base, top } = config.clouds.overhead
+  const middle = (base + top) / 2
+  const sky = world.sky.material.uniforms
+  world.stream(0, 0, 100)
+  assert.equal(sky.altitude.value, 0)
+  assert.equal(world.mist, 0)
+  world.stream(0, 0, middle)
+  assert.ok(world.mist > 0 && scene.fog.density > config.sky.fogDensity)
+  assert.equal(world.mist, sky.mist.value)
+  const shade = sky.altitude.value
+  assert.ok(shade > 0)
+  world.stream(125, 110, definition.flight.ceiling)
+  assert.ok(sky.altitude.value > shade)
+  assert.equal(world.clouds.position.y, middle)
+  assert.equal(world.peaks.position.y, 0)
+  assert.equal(world.mist, 0)
+  assert.equal(scene.fog.density, config.sky.fogDensity)
+  world.stream(125, 110, base - 1)
+  assert.equal(world.mist, 0)
+})
+
 test('carrier and airfields have level, unobstructed runways', () => {
   const world = new Valley(new Scene(), config)
   for (const site of [config.carrier, ...config.airfields.locations]) {

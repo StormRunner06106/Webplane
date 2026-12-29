@@ -178,7 +178,16 @@ export class Mission {
   manualLanding(input) {
     this.landingGuide = null
     const p = this.player
-    if (!this.world || p.grounded || p.climbing || p.approach || p.position.y > 120) return 0
+    if (
+      !this.world ||
+      p.grounded ||
+      p.climbing ||
+      p.approach ||
+      p.engineOut ||
+      p.recovering ||
+      p.position.y > 120
+    )
+      return 0
     const direction = p.forward.z < 0 ? 1 : -1
     for (const strip of this.landingSites()) {
       const range = (strip.s + p.position.z) * direction - strip.length / 2
@@ -212,7 +221,7 @@ export class Mission {
 
   assistLanding() {
     const p = this.player
-    if (p.grounded || !this.world) return
+    if (p.grounded || p.engineOut || p.recovering || !this.world) return
     if (p.speed < p.definition.flight.lowSpeed) {
       this.announce('Speed up before landing', 1.5)
       return
@@ -259,6 +268,7 @@ export class Mission {
 
   checkLanding() {
     const plane = this.player
+    if (plane.engineOut || plane.recovering) return
     const p = plane.position
     const rules = this.definition.flight
     if (plane.grounded) {
@@ -484,6 +494,8 @@ export class Mission {
   }
 
   update(elapsed, input) {
+    // Keep a quick W or Boost tap even between physics ticks.
+    if (this.player.engineOut && input.restart) this.pending.restart = true
     this.pending.bomb ||= input.bomb
     this.pending.fire ||= input.fire
     this.pending.gun ||= input.gun
@@ -493,8 +505,13 @@ export class Mission {
       this.remainder -= step
       this.time += step
       if (this.time >= this.noticeUntil) this.message = ''
+      if (this.pending.restart) {
+        input = { ...input, throttle: 1 }
+        this.player.restartArmed = true
+        this.pending.restart = false
+      }
       this.player.fly(step, input, this.manualLanding(input))
-      if (!this.player.grounded && this.player.speed <= 0) {
+      if (!this.player.grounded && !this.player.engineOut && this.player.speed <= 0) {
         this.wreck('Stall')
         break
       }

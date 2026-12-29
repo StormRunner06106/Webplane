@@ -20,7 +20,8 @@
     "bankRate": 1.55,
     "maxLoad": 5.2,
     "thrust": 20,
-    "levelAbove": 530,
+    "ceiling": 2000,
+    "restartBelow": 1500,
     "rotationSpeed": 36,
     "landingSpeed": 53,
     "maxSink": 6
