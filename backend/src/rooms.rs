@@ -129,14 +129,24 @@ impl Hub {
                 }
             }
             "frame" if owner => {
+                let final_score = data["state"]["winner"].is_string();
                 let msg = packet(data);
                 for peer in self
                     .peers
                     .values_mut()
                     .filter(|p| p.joined.as_deref() == Some(id))
                 {
-                    // Drop superseded motion, never queue seconds of stale flight.
-                    peer.frame = Some(msg.clone());
+                    if final_score {
+                        // Preserve results even if the owner closes immediately.
+                        peer.frame = None;
+                        peer.push(msg.clone());
+                    } else {
+                        // Drop superseded motion, never queue seconds of stale flight.
+                        peer.frame = Some(msg.clone());
+                    }
+                }
+                if final_score {
+                    self.leave(id);
                 }
             }
             "leave" => self.leave(id),

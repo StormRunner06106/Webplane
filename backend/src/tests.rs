@@ -280,6 +280,14 @@ fn lobby_announces_hosts_routes_only_admitted_controls_and_removes_closed_rooms(
     );
     send(&mut host, json!({"type":"frame","time":5}));
     assert_eq!(receive(&mut pilot)["time"], 5);
+    send(&mut host, json!({"type":"frame","state":{"winner":"B"}}));
+    assert_eq!(receive(&mut pilot)["state"]["winner"], "B");
+    for peer in [&mut pilot, &mut watcher] {
+        assert_eq!(receive(peer), json!({"type":"closed","from":owner}));
+    }
+    send(&mut host, json!({"type":"room","name":"SkyHunter"}));
+    assert_eq!(receive(&mut pilot), ad);
+    assert_eq!(receive(&mut watcher), ad);
     drop(host);
     let _ = h.join().unwrap();
     for mut peer in [pilot, watcher] {
