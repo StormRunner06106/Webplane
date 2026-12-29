@@ -176,6 +176,16 @@ def departure(page, url):
     assert not airborne['player']['grounded']
     assert airborne['enemies'][0]['speed'] > airborne['enemies'][2]['speed'] > 0
     wait_for(url, 'squadron takeoff', lambda r: all(not e['grounded'] for e in r['state']['enemies']))
+    page.keyboard.press('Escape')
+    page.locator('#restart').click()
+    page.locator('#single').click()
+    page.locator('#friendly').fill('30')
+    page.locator('#enemy').fill('30')
+    page.locator('#classic').click()
+    sortie = wait_for(url, 'full escort roster', lambda r: r['connected'] and r['state'].get('escort'))
+    assert len(sortie['enemies']) == 30 and len(sortie['escort']['friends']) == 29
+    assert sortie['escort']['friends'][0]['bomber'] and sortie['player']['grounded']
+    assert not sortie['escort']['cleared'] and sortie['status'] == 'flying'
 
 
 if __name__ == '__main__':

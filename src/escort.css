@@ -171,8 +171,11 @@
 #objectives div:last-child b {
   color: var(--gold);
 }
+.escort {
+  --guide-top: calc(var(--top) + 118px);
+}
 .escort #launch {
-  top: calc(var(--top) + 118px);
+  top: var(--guide-top);
 }
 .escort #message {
   top: 31%;
@@ -218,6 +221,12 @@
 }
 #bomber-mark {
   z-index: 1;
+}
+#bomber-mark.above {
+  transform: translate(-50%, 60%);
+}
+#bomber-mark.above::after {
+  top: -10px;
 }
 .waypoint.beside,
 #strip-mark.beside {
@@ -289,8 +298,10 @@
   #objectives div {
     width: 74px;
   }
+  .escort {
+    --guide-top: calc(var(--safe-top) + 85px);
+  }
   .escort #launch {
-    top: calc(var(--safe-top) + 85px);
     font-size: 14px;
   }
   .escort #message {
@@ -312,8 +323,8 @@
   #objectives {
     top: calc(var(--safe-top) + 196px);
   }
-  .escort #launch {
-    top: calc(var(--safe-top) + 237px);
+  .escort {
+    --guide-top: calc(var(--safe-top) + 237px);
   }
   .escort #message {
     top: 36%;
@@ -323,8 +334,8 @@
   #objectives {
     top: calc(var(--safe-top) + 53px);
   }
-  .escort #launch {
-    top: calc(var(--safe-top) + 91px);
+  .escort {
+    --guide-top: calc(var(--safe-top) + 91px);
   }
   #versions {
     padding: 6px 12px;

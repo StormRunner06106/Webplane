@@ -122,6 +122,25 @@ fn serves_current_game_and_composed_mission_then_retains_last_snapshot() {
 }
 
 #[test]
+fn tracks_crashes_and_escort_outcomes_through_the_final_result() {
+    let service = TestServer::new();
+    let (mut socket, worker) = service.websocket("/mission");
+    receive(&mut socket);
+    for (i, status) in ["exploding", "lost", "flying", "outcome", "won"]
+        .iter()
+        .enumerate()
+    {
+        let mut state = example(i as u64 + 1);
+        state["status"] = json!(status);
+        assert_eq!(report(&mut socket, &state)["type"], "tracked");
+        assert_eq!(service.json("/state")["state"], state);
+    }
+    socket.close(None).unwrap();
+    assert_eq!(socket.read().unwrap(), Message::Close(None));
+    assert!(worker.join().unwrap());
+}
+
+#[test]
 fn rejects_stale_and_invalid_reports_and_handles_abrupt_disconnect() {
     let service = TestServer::new();
     let (mut socket, worker) = service.websocket("/mission");

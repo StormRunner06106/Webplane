@@ -84,7 +84,7 @@ impl Drop for Session<'_> {
 fn valid_state(s: &Value) -> bool {
     matches!(
         s["status"].as_str(),
-        Some("ready" | "flying" | "paused" | "lost")
+        Some("ready" | "flying" | "paused" | "exploding" | "outcome" | "lost" | "won")
     ) && s["time"].as_f64().is_some_and(|n| n >= 0.0)
         && ["wave", "score", "kills", "quota"]
             .iter()

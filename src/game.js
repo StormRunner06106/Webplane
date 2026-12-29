@@ -264,20 +264,20 @@ class Game {
     elem('damage').style.opacity = 0
   }
 
-  dialog(dead) {
+  dialog(finished) {
+    const result = this.mission.escort?.result
     this.beforePause = this.mode
-    this.mode = dead ? 'lost' : 'paused'
+    this.mode = !finished ? 'paused' : result?.won ? 'won' : 'lost'
     this.controls.clear()
     this.input = this.controls.sample()
     engine(0)
     this.link.track(this, true)
     elem('overlay').hidden = false
-    const result = this.mission.escort?.result
     elem('title').textContent = result
       ? result.won
         ? 'Mission complete'
         : 'Mission failed'
-      : dead
+      : finished
         ? 'Flight over'
         : 'Flight paused'
     const cause = this.mission.crash ? this.mission.crashDescription + ' · ' : ''
@@ -292,13 +292,13 @@ class Game {
         (this.testFlight
           ? 'Test flight'
           : 'Wave ' + this.mission.wave + '   ·   ' + this.mission.score + ' points')
-    elem('resume').textContent = dead ? 'Fly again' : 'Resume flight'
-    elem('restart').hidden = dead
+    elem('resume').textContent = finished ? 'Fly again' : 'Resume flight'
+    elem('restart').hidden = finished
     elem('resume').focus({ preventScroll: true })
   }
 
   resume() {
-    if (this.mode === 'lost') this.select()
+    if (this.mode === 'lost' || this.mode === 'won') this.select()
     else if (this.mode === 'paused') {
       elem('overlay').hidden = true
       this.mode = this.beforePause

@@ -249,8 +249,11 @@ function objectiveBoard(escort, camera, sightX, sightY) {
     el.style.left = close
       ? 'calc(' + (50 + 50 * sightX) + '% + ' + side * 62 + 'px)'
       : 50 + (outside ? 35 * Math.cos(angle) : v.x * 50) + '%'
-    el.style.top = 50 + (outside ? 30 * Math.sin(angle) : -v.y * 50) + '%'
-    el.style.setProperty('--bearing', (outside ? angle + Math.PI / 2 : Math.PI) + 'rad')
+    const y = 50 + (outside ? 30 * Math.sin(angle) : -v.y * 50)
+    const above = !close && id === 'bomber-mark' && y < 32 && (innerHeight < 550 || innerWidth < 670)
+    el.classList.toggle('above', above)
+    el.style.top = above ? 'max(' + y + '%, var(--guide-top))' : y + '%'
+    el.style.setProperty('--bearing', (outside ? angle + Math.PI / 2 : above ? 0 : Math.PI) + 'rad')
     label(
       id,
       name +
