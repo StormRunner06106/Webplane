@@ -8,9 +8,9 @@ Escort a bomber across a river plain, defend your carrier or fly against friends
 
 ## Play locally
 
-**On Windows, double-click [run.bat](run.bat).** On macOS, Linux, or Git Bash, run `sh run.sh`. Use a browser with WebGL 2 support.
+**On Windows, double-click [run.bat](run.bat)** to open the multiplayer lobby on your local network. The launcher selects a private IPv4 address on Ethernet or Wi-Fi and reuses the game server on port 8766 if it's already running. With no suitable LAN address, it opens the lobby on this computer only. Use `run.bat --local` for the solo start screen with local flight tracking.
 
-The launcher opens your browser and starts a local Rust service on an available port. Leave its terminal open while playing. The green **Tracking** indicator confirms that Rust has received your flight data. Press Ctrl+C in the terminal to stop the service.
+On macOS, Linux, or Git Bash, run `sh run.sh`. Use a browser with WebGL 2 support. Leave the server terminal open while playing. The green **Tracking** indicator in local solo mode confirms that Rust has received your flight data. Press Ctrl+C in the terminal to stop the service.
 
 For tracking, install Rust and Cargo or place a [compiled server](backend/README.md) in `backend/`. Cargo downloads dependencies on the first build. If neither Cargo nor a compiled server is available, the launcher opens the offline game.
 
@@ -39,7 +39,7 @@ Choose the size of each force, then select **Classic** or **Modern**. Your side 
 
 **On one computer**, open two windows in the same browser profile at the same game URL. Keep both windows visible. The standalone game and GitHub Pages use browser messaging by default. A locally served game connects to its WebSocket server automatically.
 
-**On the same trusted network**, start the host from the project directory with `./run.bat --lan` on Windows or `sh run.sh --lan` on macOS and Linux. To run the server directly without opening the host browser, use Cargo.
+**On the same trusted network**, start the host from the project directory with `run.bat` on Windows or `sh run.sh --lan` on macOS and Linux. To run the server directly without opening the host browser, use Cargo.
 
 ```sh
 cargo run --locked --release --manifest-path backend/Cargo.toml -- 8766 --lan

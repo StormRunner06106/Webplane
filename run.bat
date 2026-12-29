@@ -7,7 +7,30 @@ if not exist "%~dp0index.html" (
 )
 if /i "%~1"=="--offline" goto offline
 set "SKYSTRIKE_ARGS=0 --play"
-if /i "%~1"=="--lan" set "SKYSTRIKE_ARGS=8766 --lan --play"
+if /i "%~1"=="--local" goto launch
+
+rem Pick a physical LAN adapter, preferring the route with the lowest metric.
+rem A second launch should open the existing game without starting another server.
+set "LAN_IP=127.0.0.1"
+set "LAN_PORT=8766"
+for /f "tokens=1,2" %%A in ('powershell.exe -NoProfile -NonInteractive -Command ^
+    "$physical = (Get-NetAdapter -Physical | Where-Object Status -eq Up).ifIndex;" ^
+    "$adapters = Get-NetIPConfiguration | Where-Object InterfaceIndex -In $physical | Sort-Object { !$_.IPv4DefaultGateway }, { $_.NetIPv4Interface.InterfaceMetric };" ^
+    "$ip = $adapters.IPv4Address.IPAddress | Where-Object { $_ -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)' } | Select-Object -First 1;" ^
+    "if (!$ip) { $ip = '127.0.0.1' };" ^
+    "$listener = Get-NetTCPConnection -State Listen -LocalPort 8766 -ErrorAction SilentlyContinue | Where-Object { $_.LocalAddress -in $ip,'0.0.0.0','::' } | Select-Object -First 1;" ^
+    "if (!$listener) { Write-Output ($ip + ' 8766') } elseif ((Get-Process -Id $listener.OwningProcess).ProcessName -eq 'skystrike-socket') { Write-Output ($ip + ' reuse') } else { Write-Output ($ip + ' 0') }"') do (
+    set "LAN_IP=%%A"
+    set "LAN_PORT=%%B"
+)
+if "%LAN_PORT%"=="reuse" (
+    start "" "http://%LAN_IP%:8766/?mode=multi"
+    exit /b
+)
+if "%LAN_IP%"=="127.0.0.1" echo No private LAN address found. Opening on this computer only.
+set "SKYSTRIKE_ARGS=%LAN_PORT% --lan=%LAN_IP% --play"
+
+:launch
 if exist "%~dp0backend\skystrike-socket.exe" goto portable
 if not exist "%~dp0backend\Cargo.toml" goto offline
 if exist "%USERPROFILE%\.cargo\bin\cargo.exe" set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
