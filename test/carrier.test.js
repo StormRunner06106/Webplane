@@ -208,9 +208,22 @@ test('manual landing accepts a gentle approach and rejects high speed, sink rate
   }
 })
 
-test('accelerating off the end of the deck without pulling up ends the flight', () => {
-  const m = flight()
-  advance(m, 7, () => ({ ...neutral, throttle: 1 }))
-  assert.equal(m.player.health, 0)
-  assert.equal(m.crash, 'Runway overrun')
+test('an aborted carrier launch falls beyond the bow before the sea impact', () => {
+  for (const modern of [false, true]) {
+    const m = flight(modern)
+    const p = m.player
+    const bow = config.carrier.s + config.carrier.length / 2
+    p.position.z = -bow + 1
+    p.speed = p.throttle = 15
+    p.sync()
+    m.update(0.65, { ...neutral, pitch: 1 })
+    assert.ok(p.offDeck && !p.grounded && p.health && !m.wreckage)
+    assert.ok(p.position.y < 16 && p.position.y > 10 && p.velocity.y < 0)
+    assert.ok(-p.position.z > bow + 7)
+    m.update(2, takeoff)
+    assert.equal(m.crash, 'Sea')
+    assert.ok(m.wreckage.position.y <= gearHeight && -m.wreckage.position.z > bow + 20)
+    m.reset()
+    assert.ok(!p.offDeck && p.grounded)
+  }
 })

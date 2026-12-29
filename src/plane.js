@@ -219,6 +219,7 @@ export class PlayerPlane extends Plane {
     this.attitude.fromArray(this.spec.rotation).normalize()
     this.speed = this.throttle = this.spec.speed
     this.engineOut = this.recovering = false
+    this.offDeck = false
     this.pitch = this.turn = this.bank = this.bankRate = this.bankHold = 0
     this.clearSlide()
     this.health = this.spec.health
@@ -315,6 +316,18 @@ export class PlayerPlane extends Plane {
   fly(dt, input, glideSink = 0) {
     const rules = this.definition.flight
     this.protection = Math.max(0, this.protection - dt)
+    if (this.offDeck) {
+      // The wheels have rolled past the bow. Carry the actual deck speed
+      // into the fall and lower the nose toward the flight path.
+      this.velocity.y -= gravity * dt
+      this.position.addScaledVector(this.velocity, dt)
+      const pitch = Math.atan2(this.velocity.y, this.speed)
+      this.attitude.setFromAxisAngle(yAxis, this.yaw).multiply(rotation.setFromAxisAngle(xAxis, pitch))
+      this.forward.set(0, 0, -1).applyQuaternion(this.attitude)
+      this.mesh.quaternion.copy(this.attitude)
+      this.airframe.copy(this.attitude)
+      return
+    }
     if (this.engineOut) return this.fall(dt, input)
     if (this.recovering) return this.recover(dt)
     if (this.grounded) {

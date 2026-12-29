@@ -240,7 +240,7 @@ export class Mission {
 
   assistLanding() {
     const p = this.player
-    if (p.grounded || p.engineOut || p.recovering || !this.world) return
+    if (p.grounded || p.offDeck || p.engineOut || p.recovering || !this.world) return
     if (p.speed < p.definition.flight.lowSpeed) {
       this.announce('Speed up before landing', 1.5)
       return
@@ -291,7 +291,11 @@ export class Mission {
     const p = plane.position
     const rules = this.definition.flight
     if (plane.grounded) {
-      if (!onStrip(plane.strip, p.x, -p.z)) this.wreck('Runway overrun')
+      if (onStrip(plane.strip, p.x, -p.z)) return
+      if (plane.strip !== this.world?.config.carrier) return this.wreck('Runway overrun')
+      plane.offDeck = true
+      plane.grounded = plane.shade.visible = plane.landed = false
+      this.announce('Off the deck', 1)
       return
     }
     const strip = this.world && stripAt(this.world.config, p.x, -p.z)
@@ -473,7 +477,7 @@ export class Mission {
     if (!this.reload.gun && !this.gunRounds) this.gunRounds = this.rules.gunCapacity
     const drop = this.pending.bomb || input.bomb
     this.pending.bomb = false
-    if (this.player.grounded) {
+    if (this.player.grounded || this.player.offDeck) {
       this.pending.fire = this.pending.gun = this.pending.intercept = false
       return
     }
@@ -529,14 +533,17 @@ export class Mission {
         this.player.restartArmed = true
         this.pending.restart = false
       }
-      this.player.fly(step, input, this.manualLanding(input))
-      if (!this.player.grounded && !this.player.engineOut && this.player.speed <= 0) {
+      this.player.fly(step, input, this.player.offDeck ? 0 : this.manualLanding(input))
+      if (!this.player.grounded && !this.player.engineOut && !this.player.offDeck && this.player.speed <= 0) {
         this.wreck('Stall')
         break
       }
-      this.checkLanding()
+      if (!this.player.offDeck) this.checkLanding()
       if (!this.player.health) break
-      const crash = this.collision(this.player)
+      const p = this.player.position
+      const crash = this.player.offDeck
+        ? p.y <= this.ground(p.x, -p.z) + gearHeight ? 'Sea' : null
+        : this.collision(this.player)
       if (crash) {
         this.wreck(crash)
         break

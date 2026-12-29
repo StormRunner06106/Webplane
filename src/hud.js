@@ -247,7 +247,7 @@ export function redraw(mission, camera, time) {
   const high = player.engineOut || player.recovering || player.position.y >= ceiling * 0.9
   const guide = !player.approach && !mission.combat.incoming && !mission.message && mission.landingGuide
   elem('launch').hidden = !high && ((!launching && !guide) || !!camera.side)
-  elem('land').hidden = launching || high || !!camera.side || !mission.world
+  elem('land').hidden = launching || player.offDeck || high || !!camera.side || !mission.world
   elem('launch').classList.toggle('stable', player.recovering || (!!guide && !guide.issue))
   elem('launch').classList.toggle('engine-out', player.engineOut)
   elem('takeoff-speed').parentElement.hidden = !launching

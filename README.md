@@ -24,7 +24,7 @@ For tracking, install Rust and Cargo or place a [compiled server](backend/README
 
 Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You start parked on Carrier 03. Enemies take off from airstrips over 3 km away. Each pilot searches a different route, needs time to spot you and breaks away after a pass. A ridge can hide you while the enemy searches near your last sighting. **Restart** and **Fly again** return to aircraft selection.
 
-**Take off** by holding **W + ↓** together. On a touchscreen, hold **Boost** and pull the stick down. The plane lifts off at 36 m/s in Classic or 54 m/s in Modern. Release the controls when the climb begins. Rolling off the end of the deck without lifting off ends the flight.
+**Take off** by holding **W + ↓** together. On a touchscreen, hold **Boost** and pull the stick down. The plane lifts off at 36 m/s in Classic or 54 m/s in Modern. Release the controls when the climb begins. If you run off the deck without lifting off, the plane falls into the sea and explodes on impact.
 
 | Action | Classic | Modern |
 | --- | --- | --- |
