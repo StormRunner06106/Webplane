@@ -214,6 +214,7 @@ export class PlayerPlane extends Plane {
   }
 
   reset() {
+    this.mesh.visible = true
     this.position.fromArray(this.spec.position)
     this.attitude.fromArray(this.spec.rotation).normalize()
     this.speed = this.throttle = this.spec.speed

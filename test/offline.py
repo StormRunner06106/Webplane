@@ -126,13 +126,15 @@ def keyboard(page):
     expect(page.locator('#warning')).to_be_hidden()
     expect(page.locator('#message')).to_have_text('Missile intercepted')
     expect(page.locator('#health-value')).to_have_text('100%')
-    # Fly the approach by hand. The plane should settle without pressing L.
-    expect(page.locator('#launch-help')).to_have_text('Slow to 73 m/s', timeout=60_000)
-    with hold(page, 's'):
-        page.wait_for_function("Number(document.querySelector('#speed').textContent) <= 60")
-    expect(page.locator('#land-text')).to_have_text('Assist')
-    expect(page.locator('#launch-help')).to_contain_text('Hold level')
-    expect(page.locator('#runway')).to_contain_text('Airstrip · Landed', timeout=150_000)
+    # Defend against follow-up missiles on the way to the airfield.
+    # The plane should still settle by hand without pressing L.
+    with hold(page, 'Control'):
+        expect(page.locator('#launch-help')).to_have_text('Slow to 73 m/s', timeout=60_000)
+        with hold(page, 's'):
+            page.wait_for_function("Number(document.querySelector('#speed').textContent) <= 60")
+        expect(page.locator('#land-text')).to_have_text('Assist')
+        expect(page.locator('#launch-help')).to_contain_text('Hold level')
+        expect(page.locator('#runway')).to_contain_text('Airstrip · Landed', timeout=150_000)
     expect(page.locator('#speed')).to_have_text('0', timeout=45_000)
     page.keyboard.press('Escape')
     page.locator('#restart').click()
@@ -227,6 +229,9 @@ def touch(page):
     expect(page.locator('#strip')).to_have_attribute('aria-label', 'Heading 0°')
     press('#stick', "Number(document.querySelector('#alt').textContent) < 47", vertical=0.2)
     # A low-altitude dive continues into the ground after the stick is released.
+    expect(page.locator('#hud')).to_be_hidden(timeout=15_000)
+    expect(page.locator('#overlay')).to_be_hidden()
+    expect(page.locator('#warning')).to_be_hidden()
     expect(page.locator('#title')).to_have_text('Flight over', timeout=15_000)
     expect(page.locator('#result')).to_contain_text('impact')
     page.locator('#resume').tap()
@@ -239,7 +244,7 @@ def touch(page):
     page.locator('#intercept').tap()
     expect(page.locator('#intercept-status')).not_to_have_text('Ready')
     expect(page.locator('#warning')).to_be_hidden()
-    expect(page.locator('#launch-help')).to_have_text('Slow to 73 m/s', timeout=60_000)
+    press('#intercept', lambda: expect(page.locator('#launch-help')).to_have_text('Slow to 73 m/s', timeout=60_000))
     page.locator('#land').tap()
     expect(page.locator('#land-text')).to_have_text('Cancel')
     page.locator('#land').tap()

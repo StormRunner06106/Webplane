@@ -61,6 +61,8 @@ Touch down below 53 m/s in Classic or 73 m/s in Modern, with less than 14° of b
 
 You can fly through treetops without taking damage. Watch your wingtips near mountain slopes, the carrier tower, factories and picnic sites. Hard landings and collisions with solid structures, terrain or water end the flight.
 
+When you crash or lose all hull health, the camera pulls back to show the explosion and falling wreckage. Select **Fly again** after the explosion to choose your next aircraft.
+
 **Hull health** starts at 100%. Your gauge and the bars on damaged or missile-locked enemies show remaining health. Hits leave scorched panels and gray smoke. At 35% or lower, watch for heavy black smoke and sparks. Enemy bullets deal 10 damage and enemy missiles deal 40.
 
 **Slide to adjust your aim.** Hold **Q** to bank and move left or **E** to bank and move right. The plane stays banked while you hold the key, keeping its nose on heading. Release to level the wings and fly straight from the new position. On touchscreens, hold either arrow above the stick.

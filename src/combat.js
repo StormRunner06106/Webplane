@@ -435,9 +435,8 @@ export class Combat {
           (shot.ceiling === undefined || player.y < shot.ceiling) &&
           point.distanceToSquared(player) < this.rules.playerRadius ** 2
         ) {
-          mission.damage(
-            shot.kind === 'hostile' ? this.rules.enemyMissileDamage : this.rules.enemyGunDamage
-          )
+          if (shot.kind === 'hostile') mission.damage(this.rules.enemyMissileDamage, 'Missile')
+          else mission.damage(this.rules.enemyGunDamage)
           shot.ttl = 0
         }
       } else if (shot.ttl > 0 && shot.kind !== 'interceptor' && shot.kind !== 'bomb') {
@@ -451,9 +450,10 @@ export class Combat {
       }
       if (shot.ttl <= 0) {
         if (shot.kind === 'bomb') shot.viewUntil = this.time + 1.4
-        if (!struckSurface && shot.kind !== 'gun') this.explode(shot, 8)
+        if (!struckSurface && shot.kind !== 'gun' && mission.player.health) this.explode(shot, 8)
         shot.mesh.removeFromParent()
         this.rounds.splice(i, 1)
+        if (!mission.player.health) break
       }
     }
     if (this.lastBomb && this.time >= this.lastBomb.viewUntil) this.lastBomb = null

@@ -172,6 +172,57 @@ test('terrain must touch the airframe and bypasses damage protection', () => {
   }
 })
 
+test('a terrain crash emits a single explosion, even through damage protection', () => {
+  const { mission: m } = setup()
+  const sounds = []
+  m.sound = (name) => sounds.push(name)
+  m.player.position.y = 0.5
+  m.player.protection = 2
+  m.update(0.1, input)
+  const wreck = m.wreckage
+  assert.ok(wreck.blast.geometry.instanceCount > 0)
+  assert.equal(m.player.mesh.visible, false)
+  m.wreck('Terrain')
+  assert.equal(m.wreckage, wreck)
+  assert.deepEqual(sounds, ['boom'])
+  assert.equal(m.crashDescription, 'Terrain impact')
+})
+
+test('fatal gun and missile hits break up the aircraft and a fresh flight restores it', () => {
+  const { mission: m } = setup()
+  for (const modern of [false, true]) {
+    m.reset(modern, true)
+    const p = m.player
+    m.damage(100 - (modern ? m.rules.enemyMissileDamage : m.rules.enemyGunDamage))
+    m.update(0.05, input)
+    assert.ok(p.damage && p.mesh.visible && !m.wreckage)
+    p.protection = 0
+    const source = { ...p, position: p.position.clone() }
+    source.position.z += 20
+    if (modern) m.combat.launch(source, p, 'hostile')
+    else m.combat.fire(source, p, true)
+    m.update(1, input)
+    assert.equal(p.health, 0)
+    assert.equal(m.crashDescription, modern ? 'Missile impact' : 'Shot down')
+    assert.ok(!p.mesh.visible && !p.damage)
+    const wreck = m.wreckage
+    assert.ok(wreck.parts.length >= 5)
+    const first = wreck.parts[0].mesh
+    const initial = first.position.clone()
+    const rotation = first.quaternion.clone()
+    wreck.advance(0.2)
+    assert.ok(first.position.distanceTo(initial) > 0)
+    assert.ok(first.quaternion.angleTo(rotation) > 0)
+    assert.equal(wreck.blast.material.uniforms.time.value, 0.2)
+    const stopped = m.time
+    m.update(2, input)
+    assert.equal(m.time, stopped)
+    m.reset()
+    assert.ok(!wreck.parent && !wreck.blast.parent && !m.wreckage)
+    assert.ok(p.mesh.visible && p.health === 100)
+  }
+})
+
 test('zero airspeed ends a flight while still high above the ground', () => {
   const { mission: m } = setup()
   for (const jet of [false, true]) {

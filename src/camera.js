@@ -4,6 +4,7 @@ import { instruments } from './instruments.js'
 const xAxis = new THREE.Vector3(1, 0, 0)
 const yAxis = new THREE.Vector3(0, 1, 0)
 const rotation = new THREE.Quaternion()
+const focus = new THREE.Vector3()
 
 // Eye-level canopy rails sit just inside the glass, locked to the airframe.
 function cockpit() {
@@ -104,6 +105,27 @@ export class FlightCamera extends THREE.PerspectiveCamera {
         .copy(plane.mesh.quaternion)
         .multiply(rotation.setFromAxisAngle(xAxis, this.config.chasePitch))
     }
+    this.updateMatrixWorld()
+  }
+
+  watchImpact(wreck) {
+    // Keep the explosion in view even from the cockpit or an inverted dive.
+    const t = wreck.time
+    const back = Math.max(23, 21 / this.aspect) + 6 * (1 - Math.exp(-3 * t))
+    const heading = THREE.MathUtils.degToRad(this.plane.heading)
+    const { x, y, z } = wreck.position
+    const dx = -Math.sin(heading) * back
+    const dz = Math.cos(heading) * back
+    let lift = 0.48 * back
+    for (let i = 1; i <= 8; i++) {
+      const f = i / 8
+      const slope = wreck.ground(x + dx * f, -(z + dz * f))
+      lift = Math.max(lift, (slope - y) / f + 4)
+    }
+    const shake = 0.5 * Math.exp(-5 * t)
+    this.position.set(x + dx + shake * Math.sin(45 * t), y + lift + shake * Math.cos(64 * t), z + dz)
+    focus.set(x, y + 3.5 * t, z)
+    this.lookAt(focus)
     this.updateMatrixWorld()
   }
 }

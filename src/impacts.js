@@ -15,17 +15,21 @@ const puff = 0,
   fleck = 1,
   flash = 2,
   ring = 3,
-  scorch = 4
+  scorch = 4,
+  fireball = 5,
+  shrapnel = 6
 const color = new Color()
 const vertexShader = `
   attribute vec4 origin, motion, shape, tint;
   uniform float time;
   varying vec2 coord;
   varying vec4 paint;
+  varying float progress;
   flat varying float kind;
   void main() {
     float age = time - origin.w;
     float t = age / motion.w;
+    progress = t;
     if (t >= 1.) {
       gl_Position = vec4(2., 2., 2., 1.);
       return;
@@ -37,7 +41,7 @@ const vertexShader = `
     paint.a *= 1. - smoothstep(kind == 4. ? .48 : .05, 1., t);
     vec3 center = origin.xyz;
     vec4 p;
-    if (kind >= 3.) {
+    if (kind == 3. || kind == 4.) {
       // Rings and scorch marks lie on the local tangent of the surface.
       vec3 right = normalize(cross(motion.xyz, vec3(0., 0., 1.)));
       vec3 along = cross(motion.xyz, right);
@@ -47,12 +51,13 @@ const vertexShader = `
       center += motion.xyz * age;
       center.y -= shape.w * age * age;
       p = modelViewMatrix * vec4(center, 1.);
-      if (kind == 1.) {
+      if (kind == 1. || kind == 6.) {
         // Stretch fragments along the projection of their ballistic path.
         vec3 velocity = motion.xyz - vec3(0., 2. * shape.w * age, 0.);
         vec2 axis = (modelViewMatrix * vec4(velocity, 0.)).xy;
         axis /= max(.001, length(axis));
-        p.xy += radius * (axis * coord.y * 3. + vec2(axis.y, -axis.x) * coord.x);
+        float stretch = kind == 6. ? 7. : 3.;
+        p.xy += radius * (axis * coord.y * stretch + vec2(axis.y, -axis.x) * coord.x);
       } else {
         p.xy += coord * radius;
       }
@@ -64,18 +69,30 @@ const vertexShader = `
 const fragmentShader = `
   varying vec2 coord;
   varying vec4 paint;
+  varying float progress;
   flat varying float kind;
   void main() {
     float r = length(coord);
     if (r > 1.) discard;
     vec4 c = paint;
-    if (kind == 3.) {
+    if (kind == 5.) {
+      // Hot cores cool into dark, rolling smoke at the edges first.
+      vec2 p = coord * 6. + vec2(0., -progress*8.);
+      float churn = sin(p.x + cos(p.y*1.9)) * sin(p.y + cos(p.x*1.7));
+      churn += .45*sin(p.x*3.2 + p.y*2.)*cos(p.y*3.8 - p.x);
+      float rim = r + .11*churn;
+      float heat = 1.16 - 1.55*progress - .57*rim + .16*churn;
+      c.rgb = mix(vec3(.048,.041,.049), vec3(.99,.066,.003), smoothstep(.03,.3,heat));
+      c.rgb = mix(c.rgb, vec3(1.,.53,.018), smoothstep(.29,.63,heat));
+      c.rgb = mix(c.rgb, vec3(1.,.975,.70), smoothstep(.61,.92,heat));
+      c.a *= 1. - smoothstep(.53, .96, rim);
+    } else if (kind == 3.) {
       c.a *= 1. - smoothstep(.01, .14, abs(r - .84));
     } else if (kind == 2.) {
       c.rgb = mix(vec3(1., .96, .69), c.rgb, smoothstep(.14, .48, r));
       c.a *= 1. - smoothstep(.22, .96, r);
     } else {
-      c.a *= 1. - smoothstep(kind == 1. ? .55 : .12, 1., r);
+      c.a *= 1. - smoothstep(kind == 1. || kind == 6. ? .55 : .12, 1., r);
     }
     gl_FragColor = c;
     #include <colorspace_fragment>
@@ -115,6 +132,7 @@ export class Impacts extends Mesh {
 
   burst(point, time, heavy, surface, normal) {
     const water = surface === 'water'
+    const aircraft = surface === 'aircraft'
     const scale = heavy ? 3.7 : 1
     const { origin, motion, shape, tint } = this.geometry.attributes
     const add = (kind, rgb, alpha, start, finish, life, x, y, z, gravity = 0) => {
@@ -128,7 +146,7 @@ export class Impacts extends Mesh {
       this.geometry.instanceCount = Math.min(capacity, this.geometry.instanceCount + 1)
       this.end = Math.max(this.end, time + life)
     }
-    if (surface !== 'object') {
+    if (!aircraft && surface !== 'object') {
       if (!water) add(scorch, 0x26160e, 0.85, 0.6, 1.2, heavy ? 7 : 3, normal.x, normal.y, normal.z)
       add(
         ring,
@@ -161,7 +179,24 @@ export class Impacts extends Mesh {
         r * Math.sin(a)
       )
     }
-    if (!water) {
+    if (aircraft) {
+      for (let i = 0; i < 15; i++) {
+        const a = i * 2.4
+        const r = 2 + Math.random() * 8
+        add(
+          fireball,
+          0xffffff,
+          1,
+          0.44,
+          1.5 + Math.random(),
+          1.25 + Math.random() * 0.85,
+          r * Math.cos(a),
+          1 + 10 * Math.random(),
+          r * Math.sin(a)
+        )
+      }
+      add(flash, 0xff7308, 1, 1.6, 4, 0.25, 0, 2, 0)
+    } else if (!water) {
       add(flash, 0xff5d0a, 1, 0.8, 2.6, heavy ? 0.46 : 0.15, 0, 4, 0)
       if (heavy) {
         for (let i = 0; i < 7; i++) {
@@ -180,22 +215,24 @@ export class Impacts extends Mesh {
         }
       }
     }
-    for (let i = 0; i < (heavy ? 36 : 9); i++) {
+    for (let i = 0; i < (aircraft ? 95 : heavy ? 36 : 9); i++) {
       const a = Math.random() * Math.PI * 2
-      const r = (2 + Math.random() * 9) * Math.sqrt(scale)
-      const speed = (water ? 14 : 10) * (0.6 + Math.random()) * Math.sqrt(scale)
+      const r = (2 + Math.random() * (aircraft ? 14 : 9)) * Math.sqrt(scale)
+      const speed = aircraft
+        ? Math.random() * 48 - 12
+        : (water ? 14 : 10) * (0.6 + Math.random()) * Math.sqrt(scale)
       const ember = i % 3 ? 0xffbc35 : 0xfffaab
       add(
-        fleck,
+        aircraft ? shrapnel : fleck,
         water ? 0xf7ffff : ember,
         1,
-        (water ? 0.27 : 0.19) * (0.45 + Math.random() * 0.8),
-        0.035,
+        (aircraft ? 0.066 : water ? 0.27 : 0.19) * (0.45 + Math.random() * 0.8),
+        aircraft ? 0.012 : 0.035,
         (0.44 + Math.random() * 0.32) * Math.sqrt(scale),
         r * Math.cos(a),
         speed,
         r * Math.sin(a),
-        12
+        aircraft ? 15 : 12
       )
     }
     for (const buffer of [origin, motion, shape, tint]) buffer.needsUpdate = true

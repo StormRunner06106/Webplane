@@ -5,6 +5,7 @@ import { Enemy } from './enemy.js'
 import { clearView } from './patrol.js'
 import { gearHeight, PlayerPlane } from './plane.js'
 import { nearestField, onStrip, stripAt } from './sites.js'
+import { Wreckage } from './wreckage.js'
 
 const delta = new Vector3()
 const predicted = new Vector3()
@@ -83,6 +84,8 @@ export class Mission {
   }
 
   clear() {
+    this.wreckage?.dispose()
+    this.wreckage = null
     this.defenses?.clear()
     for (const e of this.enemies) e.dispose()
     this.enemies.length = 0
@@ -133,10 +136,11 @@ export class Mission {
     this.noticeUntil = this.time + duration
   }
 
-  damage(amount = this.rules.enemyGunDamage) {
+  damage(amount = this.rules.enemyGunDamage, cause = 'Shot down') {
     const player = this.player
     if (player.protection > 0 || player.health === 0) return
-    player.health = Math.max(0, player.health - amount)
+    if (amount >= player.health) return this.wreck(cause)
+    player.health -= amount
     player.protection = this.rules.protection
     this.sound('boom')
     this.announce('Taking fire', 0.92)
@@ -155,9 +159,13 @@ export class Mission {
   }
 
   wreck(reason) {
+    if (this.wreckage) return
     this.crash = reason
     this.player.health = 0
-    this.combat.explode(this.player)
+    this.player.mesh.visible = false
+    this.player.updateDamage(this.time)
+    this.wreckage = new Wreckage(this.player, this.ground)
+    this.scene.add(this.wreckage)
     this.sound('boom')
     this.announce(this.crashDescription, 2)
   }
@@ -165,6 +173,7 @@ export class Mission {
   get crashDescription() {
     if (
       !this.crash ||
+      this.crash === 'Shot down' ||
       this.crash === 'Hard landing' ||
       this.crash === 'Runway overrun' ||
       this.crash === 'Stall'

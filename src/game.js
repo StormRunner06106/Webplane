@@ -193,6 +193,20 @@ class Game {
     this.link.track(this, true)
   }
 
+  beginCrash() {
+    this.mode = 'exploding'
+    this.controls.clear()
+    this.input = this.controls.sample()
+    engine(0)
+    this.camera.follow(0, false)
+    // Show only the wreck and the valley while combat is stopped.
+    this.scene.add(this.mission.wreckage)
+    this.aircraft.visible = false
+    elem('hud').hidden = elem('targets').hidden = elem('warning').hidden = true
+    elem('mist').hidden = true
+    elem('damage').style.opacity = 0
+  }
+
   dialog(dead) {
     this.beforePause = this.mode
     this.mode = dead ? 'lost' : 'paused'
@@ -231,6 +245,13 @@ class Game {
   frame(now) {
     const dt = THREE.MathUtils.clamp((now - this.last) / 1000, 0, 0.1)
     this.last = now
+    if (this.mode === 'exploding') {
+      const { wreckage } = this.mission
+      wreckage.advance(dt)
+      this.draw()
+      if (wreckage.time >= 1.65) this.dialog(true)
+      return
+    }
     if (!this.active) {
       this.link.track(this)
       return
@@ -239,7 +260,7 @@ class Game {
     if (this.mode === 'flying') {
       this.input = this.controls.sample()
       this.mission.update(dt, this.input)
-      if (!this.mission.player.health) this.dialog(true)
+      if (!this.mission.player.health) this.beginCrash()
       else engine(this.mission.player.speed, this.mission.modern)
     }
     this.draw()
@@ -247,6 +268,11 @@ class Game {
   }
 
   draw() {
+    if (this.mission.wreckage) {
+      this.camera.watchImpact(this.mission.wreckage)
+      this.renderer.render(this.scene, this.camera)
+      return
+    }
     const { player } = this.mission
     const p = player.position
     if (this.mode === 'ready' && !player.grounded) {
