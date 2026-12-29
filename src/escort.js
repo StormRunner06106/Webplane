@@ -1,5 +1,6 @@
 import { MathUtils, Mesh, MeshBasicMaterial, CircleGeometry, Quaternion, Vector3 } from 'three'
 import { Fighter } from './fighter.js'
+import { EnemyFlight } from './flight.js'
 import { lead } from './combat.js'
 import { nearestField, onStrip } from './sites.js'
 import { clearView, Patrol } from './patrol.js'
@@ -116,17 +117,14 @@ export class Escort {
       this.friends.push(p)
     }
     this.bomber = this.friends[0]
-    for (let i = 0; i < this.hostiles; i++)
-      m.enemies.push(
-        new Wingman(
-          m,
-          i,
-          true,
-          false,
-          this.field,
-          i * Math.min(this.rules.launchInterval, 18 / this.hostiles),
-        ),
-      )
+    const interval = Math.min(this.rules.launchInterval, 18 / this.hostiles)
+    let flight
+    for (let i = 0; i < this.hostiles; i++) {
+      if (i % 4 === 0) flight = new EnemyFlight(this)
+      const p = new Wingman(m, i, true, false, this.field, i * interval)
+      flight.add(p)
+      m.enemies.push(p)
+    }
     m.quota = this.hostiles
     this.effects = new Impacts()
     m.scene.add(this.effects)
@@ -200,6 +198,8 @@ export class Escort {
     unit.health = Math.max(0, unit.health - damage)
     if (unit.hostile) {
       unit.hitUntil = this.m.time + 0.65
+      if (unit.health && unit.healthPercent <= 35 && unit.recoverUntil <= this.m.time)
+        unit.flight.breakOff(unit, this.m.time)
       if (playerKill) unit.engagedUntil = this.m.time + 5
     }
     if (unit.health) return
@@ -215,6 +215,7 @@ export class Escort {
     }
     const roster = unit.hostile ? m.enemies : this.friends
     roster.splice(roster.indexOf(unit), 1)
+    unit.flight?.members.delete(unit)
     unit.dispose()
     if (playerKill) {
       m.kills++
@@ -270,33 +271,7 @@ export class Escort {
     if (p === this.bomber) {
       p.target = nearest(enemies, p.position, 580)
     } else if (p.hostile) {
-      // Nearby escorts take priority. Strike flights resume the carrier
-      // run and interceptors return to the bomber once contact breaks.
-      let escort
-      let reach = 400
-      for (const ally of this.friends) {
-        if (ally === this.bomber || !airborne(ally)) continue
-        const d = p.position.distanceTo(ally.position)
-        if (d < reach && p.patrol.visible(p, ally, time, this.m.ground)) {
-          reach = d
-          escort = ally
-        }
-      }
-      if (p.threatUntil > time) p.engagedUntil = time + 5
-      // The wing covering an inbound group can intercept a closing
-      // player before the merge. The rest stay on the bomber or carrier.
-      const closing = delta.subVectors(p.position, player.position).dot(player.velocity) > 0
-      const cover = p.id % 4 === 1 && closing
-      const playerRange = p.engagedUntil > time || cover ? p.patrol.range : Math.max(220, reach)
-      if (
-        airborne(player) &&
-        p.position.distanceTo(player.position) < playerRange &&
-        p.patrol.visible(p, player, time, this.m.ground)
-      )
-        escort = player
-      const strike = p.id % 4 === 2 || (this.hostiles < 3 && p.id === 0 && time > 65)
-      p.target = escort || (strike ? null : this.bomber)
-      p.patrol.scan(p, this.m, p.target)
+      p.flight.scan(p)
     } else if (p.id % 4 === 0) {
       p.target = nearest(enemies, this.ship, 1850)
     } else {
@@ -320,21 +295,22 @@ export class Escort {
   flyEnemy(p, dt) {
     const m = this.m
     p.age = m.time - p.launchAt
+    const recovering = p.recoverUntil > m.time
     if (m.time >= p.nextDecision) {
       p.nextDecision = m.time + 1 / 12
       const patrol = p.patrol
-      const goal = p.target ? patrol.goal(p, m.time) : this.ship
+      const goal = p.flight.goal(p, m.time)
       p.decide(
         m,
         goal,
-        patrol.contact ? patrol.velocity : null,
+        patrol.contact && !recovering ? patrol.velocity : null,
         m.time - p.lastAttack < 0.85,
         this.threatened(p),
       )
     }
     // The strike route needs precise deck alignment.
     // Defensive maneuvers and terrain avoidance override the strike route.
-    if (!p.target && p.command.mode === 'patrol') this.steer(p, dt)
+    if (!recovering && !p.target && p.command.mode === 'patrol') this.steer(p, dt)
     else p.followCommand(dt, m)
   }
 
@@ -390,7 +366,8 @@ export class Escort {
   shoot(p) {
     const m = this.m,
       target = p.target
-    if (!target || !airborne(target) || p.extend > m.time) return
+    if (!target || !airborne(target) || p.extend > m.time || p.recoverUntil > m.time) return
+    if (target === m.player && m.onFinal) return
     if (p.hostile && (!p.patrol.contact || !['regroup', 'pursue', 'attack'].includes(p.command.mode)))
       return
     delta.subVectors(target.position, p.position)

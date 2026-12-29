@@ -23,6 +23,7 @@ Choose the size of each force, then select **Classic** or **Modern**. Your side 
 - **Launch last.** The bomber and friendly fighters launch from Carrier 03. Wait for the takeoff cue or hold the takeoff controls through the countdown. The enemy launches from one runway across the plain.
 - **Escort the bomber.** Follow the cyan marker. Enemy fighters pursue the bomber and turn their fire on escorts that engage them. The bomber has defensive guns and makes repeated passes. Three direct bomb hits destroy the runway.
 - **Protect the carrier.** Watch the bomber and carrier health bars. Enemy strike aircraft come in from the flanks. If you lose the bomber, the carrier or your aircraft, the mission ends.
+- **Break contact.** Enemy pilots accelerate to intercept, slow for tight turns and break away after firing. Groups of up to four share bomber sightings and split up to engage escorts. A ridge can hide you while they search. Heavily damaged fighters pull away for a few seconds before rejoining.
 - **Watch the runway.** Three gun batteries cover the airfield. You can destroy them and land from either end. Fly over fields, villages and factories to approach from another direction.
 
 ## Waves and test flight

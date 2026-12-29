@@ -137,6 +137,67 @@ test('a covering jet can launch from range while its leader stays on the bomber'
   assert.equal(m.enemies[1].target, m.player)
 })
 
+test('a flight shares only observed bomber positions and each fighter still needs its own sighting', () => {
+  const m = sortie(2, 5)
+  m.update(12, neutral)
+  const [lead, wing, , , next] = m.enemies
+  const { bomber } = m.escort
+  assert.equal(lead.flight, wing.flight)
+  assert.notEqual(lead.flight, next.flight)
+  bomber.position.copy(lead.position).addScaledVector(lead.forward, 720)
+  for (let i = 0; i < 6; i++) {
+    m.time += 0.2
+    m.escort.scan(lead)
+  }
+  assert.ok(lead.patrol.contact && !wing.patrol.contact)
+  const point = wing.flight.goal(wing, m.time).clone()
+  assert.ok(point.distanceTo(bomber.position) < 250)
+  assert.equal(next.flight.lastSeen, -Infinity)
+  bomber.position.x += 900
+  assert.deepEqual(wing.flight.goal(wing, m.time), point)
+  m.escort.flyEnemy(wing, 1 / 90)
+  assert.equal(wing.command.mode, 'patrol')
+  assert.ok(!wing.command.fire)
+  assert.deepEqual(wing.flight.goal(wing, m.time + 7), wing.patrol.route[0])
+})
+
+test('wingmen split nearby escorts and release assignments on destruction', () => {
+  const m = sortie(4, 2)
+  m.update(10, neutral)
+  const [lead, wing] = m.enemies
+  const [, left, right] = m.escort.friends
+  wing.position.copy(lead.position).addScaledVector(lead.forward, -45)
+  left.position.copy(lead.position).addScaledVector(lead.forward, 250)
+  right.position.copy(lead.position).addScaledVector(lead.forward, 310)
+  m.time += 0.2
+  m.escort.scan(lead)
+  m.escort.scan(wing)
+  assert.equal(lead.target, left)
+  assert.equal(wing.target, right)
+  m.escort.hit(lead, lead.health)
+  assert.deepEqual([...wing.flight.members], [wing])
+})
+
+test('a heavily damaged fighter breaks off, trades excess speed for height and rejoins', () => {
+  const m = sortie(2, 2)
+  m.update(9, neutral)
+  const [fast, slow] = m.enemies
+  for (const p of [fast, slow]) {
+    p.position.y = 155
+    p.speed = p === fast ? 140 : 65
+    p.sync()
+    m.escort.hit(p, 70)
+  }
+  assert.ok(fast.rejoin.y > slow.rejoin.y + 50)
+  m.update(2, neutral)
+  assert.ok(fast.recoverUntil > m.time && !fast.command.fire)
+  assert.equal(fast.flight.goal(fast, m.time), fast.rejoin)
+  m.update(4, neutral)
+  assert.ok(fast.recoverUntil < m.time)
+  assert.notEqual(fast.flight.goal(fast, m.time), fast.rejoin)
+  assert.equal(fast.health, 30)
+})
+
 test('three physical bombing runs destroy the runway and end the mission in either era', () => {
   for (const modern of [true, false]) {
     const m = sortie(2, 1, modern)

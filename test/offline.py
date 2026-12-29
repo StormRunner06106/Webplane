@@ -335,6 +335,7 @@ def escort(page):
         page.wait_for_function("Number(document.querySelector('#alt').textContent)>17")
     expect(page.locator('#launch')).to_be_hidden(timeout=45_000)
     expect(page.locator('#bomber-mark')).to_be_visible()
+    assert not page.workers, 'Single Player pilots share the game thread'
     expect(page.locator('#carrier-hp')).to_have_text('100%')
     page.keyboard.press('Shift')
     expect(page.locator('#gun-status')).not_to_have_text('100')
