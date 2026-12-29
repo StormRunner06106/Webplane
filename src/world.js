@@ -602,7 +602,7 @@ export class Valley {
   river = (s) => this.surface.channel(s, 0)
   floor = (x, s) => stripAt(this.config, x, s)?.height ?? this.terrain(x, s)
 
-  obstacle(point, radius = 0) {
+  obstacle(point, radius = 0, ignore = null) {
     if (point.y > 90 + radius) return null
     const lane = Math.round(point.x / this.config.valleySpacing)
     const section = Math.floor(-point.z / span)
@@ -610,6 +610,8 @@ export class Valley {
       const chunk = this.sections.get(lane + '/' + j)
       if (!chunk) continue
       for (const b of chunk.mesh.userData.solids) {
+        // Aircraft can brush through foliage. Bullets and bombs still hit it.
+        if (b.name === ignore) continue
         if (point.y > b.top + radius || point.y < b.bottom - radius) continue
         if (abs(point.x - b.x) <= b.rx + radius && abs(point.z - b.z) <= b.rz + radius) return b.name
       }

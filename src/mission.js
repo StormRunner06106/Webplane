@@ -9,14 +9,27 @@ import { nearestField, onStrip, stripAt } from './sites.js'
 const delta = new Vector3()
 const predicted = new Vector3()
 const contact = new Vector3()
-const airframePoints = [
-  [0, 0, 0],
-  [-2.9, 0, 0],
-  [2.9, 0, 0],
-  [-5.6, 0, 0],
-  [5.6, 0, 0],
-  [0, 0, -3.6],
-  [0, 0, 4],
+// Sample the aircraft skin in model coordinates. A banked wing or a
+// diving nose can touch the slope while the fuselage is still clear.
+const propContacts = [
+  [0, -0.72, 0],
+  [0, -0.74, -2.25],
+  [0, 0, -3.99],
+  [0, 1.34, 0.1],
+  [0, 0.16, 4.36],
+  [0, 1.65, 3.88],
+  [-2.9, -0.02, -0.9], [2.9, -0.02, -0.9],
+  [-5.84, 0.2, -0.35], [5.84, 0.2, -0.35],
+]
+const jetContacts = [
+  [0, -0.76, 0.25],
+  [0, -0.59, -3.2],
+  [0, 0, -6.65],
+  [0, 1.4, -1.18],
+  [-0.85, -0.42, 4.68], [0.85, -0.42, 4.68],
+  [-2, 2.4, 4.1], [2, 2.4, 4.1],
+  [-3.68, -0.47, -0.54], [3.68, -0.47, -0.54],
+  [-5.78, -0.07, 1.62], [5.78, -0.07, 1.62],
 ]
 const step = 1 / 90
 
@@ -131,15 +144,12 @@ export class Mission {
 
   collision(plane) {
     if (plane.position.y > 340) return null
-    for (const [x, y, z] of airframePoints) {
-      contact
-        .set(x, y, plane.definition.modern && z < 0 ? -5.8 : z)
-        .applyQuaternion(plane.airframe)
-        .add(plane.position)
-      const obstacle = this.world?.obstacle(contact, 0.85)
+    for (const [x, y, z] of plane.definition.modern ? jetContacts : propContacts) {
+      contact.set(x, y, z).applyQuaternion(plane.mesh.quaternion).add(plane.position)
+      if (contact.y <= this.ground(contact.x, -contact.z)) return 'Terrain'
+      const obstacle = this.world?.obstacle(contact, 0.2, 'Tree')
       if (obstacle) return obstacle
       if (this.defenses?.at(contact)) return 'Airfield gun'
-      if (contact.y <= this.ground(contact.x, -contact.z) + 0.6) return 'Terrain'
     }
     return null
   }
@@ -517,11 +527,9 @@ export class Mission {
       }
       this.checkLanding()
       if (!this.player.health) break
-      const p = this.player.position
-      const ground = this.ground(p.x, -p.z)
       const crash = this.collision(this.player)
-      if (crash || (!this.player.grounded && p.y <= ground + 1.6)) {
-        this.wreck(crash || 'Terrain')
+      if (crash) {
+        this.wreck(crash)
         break
       }
       if (!this.testFlight) this.reinforcements()

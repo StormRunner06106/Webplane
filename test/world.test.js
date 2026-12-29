@@ -44,11 +44,33 @@ test('carrier and airfields have level, unobstructed runways', () => {
   }
 })
 
-test('a wing strike on scenery ends the flight even with damage protection', () => {
+test('aircraft fly through treetops while projectiles still strike the foliage', () => {
+  const world = new Valley(new Scene(), config)
+  world.stream(500, 0, 55)
+  const tree = [...world.sections.values()]
+    .flatMap(({ mesh }) => mesh.userData.solids)
+    .find((b) => b.name === 'Tree' && b.top - b.bottom > 9)
+  const center = new Vector3(tree.x, tree.top - 1, tree.z)
+  assert.equal(world.obstacle(center), 'Tree')
+  for (const modern of [false, true]) {
+    const m = new Mission(new Scene(), definition, null, world.floor, undefined, modern, world, true)
+    m.player.position.copy(center)
+    m.player.position.z += 2
+    m.update(0.06, { turn: 0, pitch: 0, throttle: 0 })
+    assert.ok(m.player.position.z < tree.z)
+    assert.equal(m.player.health, 100)
+    assert.equal(m.crash, '')
+    m.player.position.copy(center)
+    m.player.position.y = tree.bottom
+    assert.equal(m.collision(m.player), 'Terrain')
+  }
+})
+
+test('a wing strike on solid scenery ends the flight even with damage protection', () => {
   const world = new Valley(new Scene(), config)
   world.stream(500, 0, 55)
   const solids = [...world.sections.values()].flatMap(({ mesh }) => mesh.userData.solids)
-  for (const name of ['Smokestack', 'Parasol', 'Tree', 'Carrier tower']) {
+  for (const name of ['Smokestack', 'Parasol', 'Carrier tower']) {
     const b = solids.find((item) => item.name === name)
     assert.ok(b)
     const m = new Mission(

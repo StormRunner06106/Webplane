@@ -59,7 +59,7 @@ Touch down below 53 m/s in Classic or 73 m/s in Modern, with less than 14° of b
 
 **Landing assist** is optional. Press **L** or tap **Assist** when lined up within 1.7 km. Steering or changing throttle cancels it. Enemy pilots hold fire on short final during a stable approach, but incoming rounds and missiles remain dangerous.
 
-A hard landing or a collision with water, terrain, trees, the carrier tower or other scenery ends the flight immediately. Watch your wingtips around the ruined factories and picnic sites.
+You can fly through treetops without taking damage. Watch your wingtips near mountain slopes, the carrier tower, factories and picnic sites. Hard landings and collisions with solid structures, terrain or water end the flight.
 
 **Hull health** starts at 100%. Your gauge and the bars on damaged or missile-locked enemies show remaining health. Hits leave scorched panels and gray smoke. At 35% or lower, watch for heavy black smoke and sparks. Enemy bullets deal 10 damage and enemy missiles deal 40.
 

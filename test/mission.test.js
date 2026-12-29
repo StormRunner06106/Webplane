@@ -156,13 +156,20 @@ test('a target behind the original spawn is hittable after turning around', () =
   assert.equal(enemy.health, 90)
   assert.equal(enemy.healthPercent, 90)
 })
-test('terrain ends a flight even during damage protection', () => {
+test('terrain must touch the airframe and bypasses damage protection', () => {
   const { mission } = setup()
-  mission.player.position.y = 1
-  mission.player.protection = 2
-  mission.update(0.02, input)
-  assert.equal(mission.player.health, 0)
-  assert.equal(mission.crash, 'Terrain')
+  for (const modern of [false, true]) {
+    mission.reset(modern, true)
+    const p = mission.player
+    p.position.y = 1
+    p.protection = 2
+    mission.update(0.1, input)
+    assert.equal(p.health, 100)
+    p.position.y = 0.65
+    mission.update(0.02, input)
+    assert.equal(p.health, 0)
+    assert.equal(mission.crash, 'Terrain')
+  }
 })
 
 test('zero airspeed ends a flight while still high above the ground', () => {
