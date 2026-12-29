@@ -223,16 +223,46 @@ test('fatal gun and missile hits break up the aircraft and a fresh flight restor
   }
 })
 
-test('zero airspeed ends a flight while still high above the ground', () => {
+test('a stall accelerates downward and adding power keeps the dive until the pilot pulls', () => {
   const { mission: m } = setup()
   for (const jet of [false, true]) {
-    m.reset(jet)
-    m.player.position.y = 600
-    m.update(12, { ...input, throttle: -1 })
-    assert.equal(m.player.speed, 0)
-    assert.equal(m.player.health, 0)
-    assert.equal(m.crash, 'Stall')
-    assert.ok(m.player.position.y > 500 && Number.isFinite(m.player.heading))
+    m.reset(jet, true)
+    const p = m.player
+    p.position.y = 1200
+    for (let i = 0; i < 150 && !p.stalled; i++) m.update(0.1, { ...input, throttle: -1 })
+    assert.ok(p.stalled && p.health === 100 && !m.crash && !p.engineOut)
+    assert.equal(p.speed, 0)
+    const y = p.position.y
+    const entry = p.velocity.y
+    m.update(1.5, input)
+    assert.ok(p.position.y < y && p.velocity.y < entry - 10 && p.forward.y < -0.99)
+    const before = p.velocity.clone()
+    m.update(1 / 90, { ...input, throttle: 1 })
+    assert.ok(p.velocity.distanceTo(before) < 0.5)
+    m.update(2, { ...input, throttle: 1 })
+    assert.ok(p.stalled && p.speed > 15 && p.velocity.y < before.y - 24)
+    assert.ok(p.velocity.angleTo(before) < 0.001)
+    const dive = p.velocity.clone()
+    m.update(1 / 90, { ...input, pitch: 1 })
+    assert.ok(p.velocity.distanceTo(dive) < 1)
+    for (let i = 0; i < 70 && p.velocity.y < 0; i++) m.update(0.1, { ...input, pitch: 1 })
+    assert.ok(!p.stalled && p.health && p.velocity.y >= 0)
+  }
+})
+
+test('power applied at the start of a stall does not save an unsteered plane from terrain', () => {
+  const { mission: m } = setup()
+  for (const jet of [false, true]) {
+    m.reset(jet, true)
+    const p = m.player
+    p.position.y = 450
+    p.speed = 0
+    p.sync()
+    m.update(0.8, { ...input, throttle: 1 })
+    assert.ok(p.health && p.stalled && p.velocity.y < -10 && p.speed > 0)
+    m.update(20, { ...input, throttle: 1 })
+    assert.equal(m.crash, 'Terrain')
+    assert.ok(m.wreckage && p.position.y < 8)
   }
 })
 

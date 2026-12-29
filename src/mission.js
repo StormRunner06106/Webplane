@@ -192,8 +192,7 @@ export class Mission {
       !this.crash ||
       this.crash === 'Shot down' ||
       this.crash === 'Hard landing' ||
-      this.crash === 'Runway overrun' ||
-      this.crash === 'Stall'
+      this.crash === 'Runway overrun'
     )
       return this.crash
     return this.crash + ' impact'
@@ -220,6 +219,7 @@ export class Mission {
       p.climbing ||
       p.approach ||
       p.engineOut ||
+      p.stalled ||
       p.recovering ||
       p.position.y > 120
     )
@@ -257,7 +257,7 @@ export class Mission {
 
   assistLanding() {
     const p = this.player
-    if (p.grounded || p.offDeck || p.engineOut || p.recovering || !this.world) return
+    if (p.grounded || p.offDeck || p.engineOut || p.recovering || p.stalled || !this.world) return
     if (p.speed < p.definition.flight.lowSpeed) {
       this.announce('Speed up before landing', 1.5)
       return
@@ -304,7 +304,7 @@ export class Mission {
 
   checkLanding() {
     const plane = this.player
-    if (plane.engineOut || plane.recovering) return
+    if (plane.engineOut || plane.recovering || plane.stalled) return
     const p = plane.position
     const rules = this.definition.flight
     if (plane.grounded) {
@@ -554,15 +554,6 @@ export class Mission {
       }
       if (!this.escort || this.escort.cleared)
         this.player.fly(step, input, this.player.offDeck ? 0 : this.manualLanding(input))
-      if (
-        !this.player.grounded &&
-        !this.player.engineOut &&
-        !this.player.offDeck &&
-        this.player.speed <= 0
-      ) {
-        this.wreck('Stall')
-        break
-      }
       if (!this.player.offDeck) this.checkLanding()
       if (!this.player.health) break
       const p = this.player.position

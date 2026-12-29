@@ -225,7 +225,7 @@ export class PlayerPlane extends Plane {
     this.position.fromArray(this.spec.position)
     this.attitude.fromArray(this.spec.rotation).normalize()
     this.speed = this.throttle = this.spec.speed
-    this.engineOut = this.recovering = false
+    this.engineOut = this.recovering = this.stalled = false
     this.offDeck = false
     this.pitch = this.turn = this.bank = this.bankRate = this.bankHold = 0
     this.clearSlide()
@@ -320,6 +320,43 @@ export class PlayerPlane extends Plane {
     if (this.attitude.angleTo(glide) < 0.001) this.recovering = false
   }
 
+  stall(dt, input) {
+    const rules = this.definition.flight
+    if (!this.stalled) {
+      this.stalled = true
+      this.approach = null
+      this.climbing = this.gear.visible = false
+      this.pitch = this.turn = this.bankRate = this.bankHold = 0
+      this.clearSlide()
+      this.recoveryYaw = -MathUtils.degToRad(this.heading)
+      this.throttle = 0
+    }
+    // Gravity builds speed even with zero engine power. The nose settles
+    // into the dive independently of the throttle setting.
+    const down = Math.max(0, -this.velocity.y)
+    this.throttle = clamp(this.throttle + input.throttle * rules.acceleration * dt, 0, this.topSpeed)
+    const target = input.boost ? this.topSpeed : this.throttle
+    const thrust = clamp((target - this.speed) * 0.85, -rules.thrust, rules.thrust)
+    const sink = Math.max(0, down - this.speed)
+    const fall = Math.min(this.topSpeed, down + (gravity * (1 - (sink / 100) ** 2) + thrust) * dt)
+    this.speed = clamp(this.speed + thrust * dt, 0, fall)
+    glide.setFromAxisAngle(yAxis, this.recoveryYaw).multiply(rotation.setFromAxisAngle(xAxis, -Math.PI / 2))
+    this.attitude.rotateTowards(glide, 1.35 * dt)
+    this.bankRate = damp(this.bankRate, -input.turn * rules.bankRate, 4.5, dt)
+    this.bank += this.bankRate * dt
+    this.sync()
+    this.velocity.set(0, -fall, 0)
+    this.position.y -= fall * dt
+
+    // Transfer the existing downward velocity into normal flight only on
+    // a deliberate pitch input. Pullout is subject to the usual load limit.
+    if (Math.abs(input.pitch) > 0.02 && this.forward.y < -0.995 && fall >= rules.lowSpeed * 0.45) {
+      this.stalled = false
+      this.speed = fall
+      this.throttle = Math.max(this.throttle, fall)
+    }
+  }
+
   fly(dt, input, glideSink = 0) {
     const rules = this.definition.flight
     this.protection = Math.max(0, this.protection - dt)
@@ -358,6 +395,7 @@ export class PlayerPlane extends Plane {
       if (!this.grounded) this.throttle = Math.max(this.throttle, this.spec.speed)
       return
     }
+    if (this.stalled || this.speed <= 0) return this.stall(dt, input)
     this.slide(dt, input.strafe || 0)
     if (this.approach) {
       if (input.turn || input.pitch || this.strafe || input.throttle || input.boost) this.approach = null

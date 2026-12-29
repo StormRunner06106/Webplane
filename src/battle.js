@@ -290,6 +290,7 @@ export class Battle {
         gear: a.gear.visible,
         offDeck: a.offDeck,
         engineOut: a.engineOut,
+        stalled: a.stalled,
         restartArmed: a.restartArmed,
         recovering: a.recovering,
         protection: rounded(a.protection),

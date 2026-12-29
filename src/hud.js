@@ -306,18 +306,21 @@ export function redraw(mission, camera, time) {
   const ground = player.grounded
   const launching = ground || player.climbing
   const { ceiling, restartBelow } = player.definition.flight
-  const high = player.engineOut || player.recovering || player.position.y >= ceiling * 0.9
+  const high = player.stalled || player.engineOut || player.recovering || player.position.y >= ceiling * 0.9
   const guide = !player.approach && !mission.combat.incoming && !mission.message && mission.landingGuide
   elem('launch').hidden = !high && ((!launching && !guide) || !!camera.side)
   elem('land').hidden = launching || player.offDeck || high || !!camera.side || !mission.world
   elem('launch').classList.toggle('stable', player.recovering || (!!guide && !guide.issue))
-  elem('launch').classList.toggle('engine-out', player.engineOut)
+  elem('launch').classList.toggle('engine-out', player.engineOut || player.stalled)
   elem('takeoff-speed').parentElement.hidden = !launching
   if (escort && !escort.cleared) {
     const remaining = escort.friends.filter((p) => p.grounded).length
     label('runway', 'Carrier 03 · Launching ' + (escort.allied - remaining) + ' / ' + escort.allied)
     label('launch-help', 'Hold position · You launch last')
     elem('takeoff-speed').style.width = 100 * (1 - remaining / (escort.allied - 1)) + '%'
+  } else if (player.stalled) {
+    label('runway', 'Stall · ↓ ' + Math.round(-player.velocity.y) + ' m/s')
+    label('launch-help', matchMedia('(pointer: coarse)').matches ? 'Pull stick down to recover' : 'Hold ↓ to pull out')
   } else if (player.engineOut) {
     const key = matchMedia('(pointer: coarse)').matches ? 'Boost' : 'W'
     label('runway', 'Engine out · ↓ ' + Math.round(-player.velocity.y) + ' m/s')

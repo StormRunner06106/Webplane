@@ -82,7 +82,7 @@ Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You s
 
 Both views rotate with the aircraft. Hold **←** or **→** to roll while flying straight. To turn, bank toward the turn and pull **↓**. At 45° of right bank you climb diagonally right. At 90° you turn right along the horizon. On touch, move the stick sideways to roll, then pull it down. Centering the controls eases the roll back. The plane carries momentum through control changes. Slow down to turn more tightly or pull out of a dive in less space. Climbing trades speed for height.
 
-**Speed** is shown in meters per second and tops out at 150. Hold **S** or **Brake**, then release near 10 m/s for a tight turn. An orange reading warns of lost lift. Braking to zero in flight causes a fatal stall.
+**Speed** is shown in meters per second and tops out at 150. Hold **S** or **Brake**, then release near 10 m/s for a tight turn. An orange reading warns of lost lift. At zero forward speed the nose falls into a dive. The stall warning shows your descent rate. **W** or **Boost** accelerates the dive. Hold **↓** or pull the stick down to recover while you still have room.
 
 **High-altitude flight** — After takeoff, pull **↓** to raise the nose, then release the stick to keep climbing. The sky darkens with altitude. Expect reduced visibility in clouds between 700 and 1,000 m.
 

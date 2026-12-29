@@ -83,6 +83,7 @@ export class Replica {
         'landed',
         'offDeck',
         'engineOut',
+        'stalled',
         'recovering',
         'restartArmed',
         'protection',
