@@ -24,7 +24,12 @@ export class Plane {
     this.definition = definition
     this.spec = spec
     this.topSpeed = definition.flight.maxSpeed
-    this.mesh = makePlane(enemy, enemy ? definition.enemyPaint : spec.paint, definition.modern)
+    this.mesh = makePlane(
+      enemy,
+      enemy ? definition.enemyPaint : spec.paint,
+      definition.modern,
+      spec.bomber
+    )
     const { gear, shade } = undercarriage(this.mesh, definition.modern)
     this.gear = gear
     this.shade = shade
@@ -108,10 +113,12 @@ export class Plane {
   }
 
   animateEngine(time) {
-    if (this.propeller && !this.engineOut) this.propeller.rotation.z = time * 37
+    if (this.propeller && !this.spec.bomber && !this.engineOut) this.propeller.rotation.z = time * 37
     if (this.exhaust) {
       this.exhaust.visible = !this.engineOut
-      this.exhaust.scale.z = 0.14 + (this.speed / this.topSpeed) ** 3 + 0.04 * Math.sin(time * 52)
+      const length = 0.14 + (this.speed / this.topSpeed) ** 3 + 0.04 * Math.sin(time * 52)
+      if (this.spec.bomber) for (const nozzle of this.exhaust.children) nozzle.scale.z = length
+      else this.exhaust.scale.z = length
     }
   }
 

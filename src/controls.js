@@ -31,6 +31,7 @@ export class Controls {
       if (event.altKey || event.metaKey) return
       const code = event.code
       if (game.mode === 'select') {
+        if (event.target instanceof HTMLInputElement) return
         if (!event.ctrlKey && !event.repeat && code === 'KeyT') game.chooseTest(!game.testFlight)
         if (!event.ctrlKey && !event.repeat && (code === 'Digit1' || code === 'Digit2')) {
           game.start(code === 'Digit2')

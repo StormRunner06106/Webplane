@@ -23,13 +23,27 @@ function aircraft(plane) {
 
 export function snapshot(game, seq) {
   const { mission, camera, controls } = game
-  const { player, enemies, combat } = mission
+  const { player, enemies, combat, escort } = mission
   return {
     seq,
     missionId: mission.definition.id,
     status: game.mode,
     aircraft: mission.modern ? 'modern' : 'classic',
     testFlight: mission.testFlight,
+    escort: escort && {
+      friendly: escort.allied,
+      enemy: escort.hostiles,
+      cleared: escort.cleared,
+      carrierHealth: escort.carrierHealth,
+      runwayHits: escort.hits,
+      result: escort.result?.reason,
+      friends: escort.friends.map((p) => ({
+        ...aircraft(p),
+        id: p.id,
+        bomber: p.spec.bomber,
+        waiting: p.waiting,
+      })),
+    },
     time: mission.time,
     wave: mission.wave,
     kills: mission.kills,
@@ -55,6 +69,7 @@ export function snapshot(game, seq) {
     enemies: enemies.map((e) => ({
       ...aircraft(e),
       id: e.id,
+      waiting: e.waiting,
       slot: e.slot,
       mode: e.command?.mode ?? 'form',
     })),

@@ -1,6 +1,12 @@
 {
   "seed": 0,
   "valleySpacing": 2000,
+  "escort": {
+    "valleySpacing": 4800,
+    "crestStart": 1350,
+    "field": { "x": 0, "s": 4050, "height": 17 },
+    "batteries": [[40, -140], [42, 120], [-37, 5]]
+  },
   "bay": { "halfWidth": 255, "extent": 320, "transition": 490 },
   "carrier": { "x": 0, "s": 112, "height": 14, "width": 64, "length": 340 },
   "airfields": {

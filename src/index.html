@@ -21,9 +21,30 @@
       </div>
       <div id="versions" hidden>
         <div class="brand">SKY<span>STRIKE</span></div>
-        <button id="test-flight" role="switch" aria-checked="false" aria-keyshortcuts="T">
-          <i aria-hidden="true"></i>Test flight <span>No enemies</span><kbd>T</kbd>
-        </button>
+        <div id="modes" role="group" aria-label="Game mode">
+          <button id="single" aria-pressed="true">Single player</button>
+          <button id="waves" aria-pressed="false">Waves</button>
+          <button id="test-flight" role="switch" aria-checked="false" aria-keyshortcuts="T">Test flight<kbd>T</kbd></button>
+        </div>
+        <div id="briefing">
+          <div class="orders"><strong>Bomber escort</strong><span>Protect the bomber and carrier through three strikes on the enemy runway.</span></div>
+          <div class="forces">
+            <div class="force">
+              <label for="friendly">Our force</label>
+              <button aria-label="Remove allied aircraft" data-step="-1">−</button>
+              <input id="friendly" type="number" inputmode="numeric" min="2" step="1" />
+              <button aria-label="Add allied aircraft" data-step="1">+</button>
+            </div>
+            <div class="force">
+              <label for="enemy">Enemy force</label>
+              <button aria-label="Remove enemy aircraft" data-step="-1">−</button>
+              <input id="enemy" type="number" inputmode="numeric" min="1" step="1" />
+              <button aria-label="Add enemy aircraft" data-step="1">+</button>
+            </div>
+          </div>
+          <div id="roster" aria-live="polite"></div>
+        </div>
+        <p id="mode-note" hidden></p>
         <h1>Choose your aircraft</h1>
         <div class="choices">
           <button id="classic" aria-keyshortcuts="1">
@@ -44,6 +65,14 @@
       </div>
       <div id="targets" hidden></div>
       <div id="hud" hidden>
+        <div id="objectives" class="glass" hidden>
+          <div>Bomber <b id="bomber-hp"></b><i></i></div>
+          <div>Carrier <b id="carrier-hp"></b><i></i></div>
+          <div>Runway <b id="sorties"></b><i></i></div>
+        </div>
+        <div id="bomber-mark" class="waypoint" hidden></div>
+        <div id="strip-mark" class="waypoint" hidden></div>
+        <div id="ship-mark" class="waypoint" hidden></div>
         <header>
           <div class="brand">
             <svg viewBox="0 0 86 42" fill="currentColor" aria-hidden="true">

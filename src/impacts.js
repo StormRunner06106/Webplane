@@ -124,7 +124,7 @@ export class Impacts extends Mesh {
         polygonOffsetUnits: -2,
         side: DoubleSide,
         forceSinglePass: true,
-      })
+      }),
     )
     this.frustumCulled = false
     this.renderOrder = 2
@@ -146,6 +146,15 @@ export class Impacts extends Mesh {
       this.geometry.instanceCount = Math.min(capacity, this.geometry.instanceCount + 1)
       this.end = Math.max(this.end, time + life)
     }
+    if (surface === 'burn') {
+      // Keep damaged locations visible between bombing runs. The wind
+      // carries the smoke to one side of the runway as it rises.
+      const drift = 3 + Math.random() * 2
+      add(puff, 0x292731, 0.61, 3, 14, 5.8, drift, 8 + Math.random() * 3, Math.random() * 2 - 1)
+      add(fireball, 0xffffff, 0.95, 1.6, 5, 1.4, Math.random() * 5 - 2, 7, Math.random() * 6 - 3)
+      for (const buffer of [origin, motion, shape, tint]) buffer.needsUpdate = true
+      return
+    }
     if (!aircraft && surface !== 'object') {
       if (!water) add(scorch, 0x26160e, 0.85, 0.6, 1.2, heavy ? 7 : 3, normal.x, normal.y, normal.z)
       add(
@@ -157,7 +166,7 @@ export class Impacts extends Mesh {
         water ? 1.35 : 0.44,
         normal.x,
         normal.y,
-        normal.z
+        normal.z,
       )
     }
     // Broad dust or mist near the surface, with a rising central column.
@@ -176,7 +185,7 @@ export class Impacts extends Mesh {
         (heavy ? 1.5 : 0.65) + Math.random() * 0.65,
         r * Math.cos(a),
         (high ? 5 : 1.3) * Math.sqrt(scale),
-        r * Math.sin(a)
+        r * Math.sin(a),
       )
     }
     if (aircraft) {
@@ -192,7 +201,7 @@ export class Impacts extends Mesh {
           1.25 + Math.random() * 0.85,
           r * Math.cos(a),
           1 + 10 * Math.random(),
-          r * Math.sin(a)
+          r * Math.sin(a),
         )
       }
       add(flash, 0xff7308, 1, 1.6, 4, 0.25, 0, 2, 0)
@@ -210,7 +219,7 @@ export class Impacts extends Mesh {
             0.35 + 0.5 * Math.random(),
             8 * Math.cos(a),
             6 + 14 * Math.random(),
-            8 * Math.sin(a)
+            8 * Math.sin(a),
           )
         }
       }
@@ -232,7 +241,7 @@ export class Impacts extends Mesh {
         r * Math.cos(a),
         speed,
         r * Math.sin(a),
-        aircraft ? 15 : 12
+        aircraft ? 15 : 12,
       )
     }
     for (const buffer of [origin, motion, shape, tint]) buffer.needsUpdate = true

@@ -76,16 +76,18 @@ export class AirfieldGuns {
     const config = m.world.config
     const p = m.player.position
     this.active = this.active.filter((gun) => {
-      if (gun.position.distanceTo(p) < 1400) return true
+      if (m.escort || gun.position.distanceTo(p) < 1400) return true
       gun.base.removeFromParent()
       return false
     })
-    for (let i = 0; i < config.airfields.locations.length; i++) {
-      const strip = nearestField(config, p.x, -p.z, i)
-      const key = strip.x + '/' + strip.s
+    const sites = m.escort ? config.escort.batteries : config.airfields.locations
+    for (let i = 0; i < sites.length; i++) {
+      const strip = m.escort?.field || nearestField(config, p.x, -p.z, i)
+      const [dx, ds] = m.escort ? sites[i] : [36, -115]
+      const key = strip.x + '/' + strip.s + (m.escort ? '/' + i : '')
       if (this.active.some((gun) => gun.key === key)) continue
-      const position = new Vector3(strip.x + 36, strip.height - 0.5, -strip.s + 115)
-      if (position.distanceTo(p) > 1220) continue
+      const position = new Vector3(strip.x + dx, strip.height - 0.5, -strip.s - ds)
+      if (!m.escort && position.distanceTo(p) > 1220) continue
       const health = this.rules.health - (this.damage.get(key) || 0)
       const gun = {
         ...battery(),
@@ -138,16 +140,34 @@ export class AirfieldGuns {
       this.stream(m)
       this.nextScan = m.time + 0.35
     }
-    const p = m.player
     for (const gun of this.active) {
       if (!gun.health) continue
       gunOrigin.copy(gun.position)
       gunOrigin.y += gun.mount.position.y
       for (const flash of gun.flashes) flash.visible = m.time < gun.flashUntil
-      const landing = p.approach || (m.landingGuide && !m.landingGuide.issue)
+      const landing = m.player.approach || (m.landingGuide && !m.landingGuide.issue)
+      let p = m.player
+      if (
+        m.escort &&
+        (p.grounded ||
+          landing ||
+          p.position.y >= gun.ceiling ||
+          p.position.distanceToSquared(gunOrigin) > this.rules.range ** 2)
+      ) {
+        for (const ally of m.escort.friends) {
+          if (
+            !ally.grounded &&
+            ally.position.y < gun.ceiling &&
+            ally.position.distanceToSquared(gunOrigin) < this.rules.range ** 2
+          ) {
+            p = ally
+            break
+          }
+        }
+      }
       const visible =
         !p.grounded &&
-        !landing &&
+        (p !== m.player || !landing) &&
         p.position.y > gunOrigin.y &&
         p.position.y < gun.ceiling &&
         gunOrigin.distanceTo(p.position) <= this.rules.range &&
@@ -168,7 +188,7 @@ export class AirfieldGuns {
         .set(gun.burst % 2 ? 1 : -1, 0, 6.8)
         .applyQuaternion(gun.mount.quaternion)
         .add(gunOrigin)
-      m.combat.fireGroundGun(muzzle, aim, gun.ceiling)
+      m.combat.fireGroundGun(muzzle, aim, gun.ceiling, p === m.player ? undefined : p)
       gun.flashUntil = m.time + 0.08
       gun.burst = (gun.burst + 1) % 5
       gun.nextShot = m.time + (gun.burst ? 0.14 : 2.1)

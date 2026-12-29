@@ -2,7 +2,7 @@
 
 [**Play Skystrike in your browser**](https://stormrunner06106.github.io/Webplane/) on desktop, tablet or phone. No installation or account is required.
 
-Fly a propeller fighter or a twin-engine jet through an alpine valley, dodge incoming fire, and take on squadrons of AI pilots. Skystrike is a single-player arcade flight game built with Three.js and Rust.
+Escort a bomber across a river plain, defend your carrier and fight enemy squadrons in a propeller fighter or a twin-engine jet. Skystrike is a single-player arcade flight game built with Three.js and Rust.
 
 [![Choose the Classic propeller fighter or the Modern jet in Skystrike.](docs/skystrike.png)](https://stormrunner06106.github.io/Webplane/)
 
@@ -16,13 +16,24 @@ For tracking, install Rust and Cargo or place a [compiled server](backend/README
 
 **To play offline**, open [index.html](https://github.com/StormRunner06106/Webplane/raw/refs/heads/main/index.html) from disk or pass `--offline` to the launcher. The HTML file includes the mission, scenery, models, fonts and AI. It runs without a server or flight tracking.
 
-## Test flight
+## Single player
+
+Choose the size of each force, then select **Classic** or **Modern**. Your side has 2–30 aircraft, including you and one bomber. The remaining slots are AI fighters. The enemy has 1–30 fighters. Both sides start with six aircraft by default.
+
+- **Launch last.** The bomber and friendly fighters launch from Carrier 03. Wait for the takeoff cue or hold the takeoff controls through the countdown. The enemy launches from one runway across the plain.
+- **Escort the bomber.** Follow the cyan marker. Enemy fighters pursue the bomber and turn their fire on escorts that engage them. The bomber has defensive guns and makes repeated passes. Three direct bomb hits destroy the runway.
+- **Protect the carrier.** Watch the bomber and carrier health bars. Enemy strike aircraft come in from the flanks. If you lose the bomber, the carrier or your aircraft, the mission ends.
+- **Watch the runway.** Three gun batteries cover the airfield. You can destroy them and land from either end. Fly over fields, villages and factories to approach from another direction.
+
+## Waves and test flight
+
+[Play Waves](https://stormrunner06106.github.io/Webplane/?mode=waves) for the original alpine dogfights. Enemy pilots search from multiple airstrips, break away after passes and regroup in successive waves.
 
 [Fly with no enemies](https://stormrunner06106.github.io/Webplane/?mode=test) or toggle **Test flight** with **T** on the aircraft selection screen before choosing Classic or Modern. Practice takeoffs, turns, shooting and landings without waves or a score. In a Modern test flight, **Space** and **Ctrl** launch straight ahead without a lock. All weapon timers and flight rules still apply. Restart and switch Test flight off to return to combat.
 
 ## Controls
 
-Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You start parked on Carrier 03. Enemies take off from airstrips over 3 km away. Each pilot searches a different route, needs time to spot you and breaks away after a pass. A ridge can hide you while the enemy searches near your last sighting. **Restart** and **Fly again** return to aircraft selection.
+Click or tap **Classic** or **Modern**, or press **1** or **2** to choose. You start parked on Carrier 03. **Restart** and **Fly again** return to aircraft selection.
 
 **Take off** by holding **W + ↓** together. On a touchscreen, hold **Boost** and pull the stick down. The plane lifts off at 36 m/s in Classic or 54 m/s in Modern. Release the controls when the climb begins. If you run off the deck without lifting off, the plane falls into the sea and explodes on impact.
 
@@ -88,7 +99,7 @@ On a touchscreen, drag the stick to fly, hold either side of the scenery to look
 ## What the backend does
 
 1. **Load the mission.** Rust combines [mission.json](backend/mission.json) and [world.json](backend/world.json) and sends the result over a local WebSocket. Three.js uses the aircraft settings, spawn positions, wave rules, camera settings, HUD parameters, terrain seeds and colors to build the scene.
-2. **Fly in the browser.** The browser applies controls, simulates combat and animates the instruments every frame. Each enemy runs a [Rust pilot compiled to WebAssembly](ai/README.md) in a dedicated Web Worker. If workers are unavailable, the same logic runs on the game thread.
+2. **Fly in the browser.** The browser applies controls, simulates combat and animates the instruments every frame. [Bomber escort](src/escort.js) runs staggered AI decisions on the flight simulation clock. In Waves, each enemy runs a [Rust pilot compiled to WebAssembly](ai/README.md) in a dedicated Web Worker. If workers are unavailable, the same logic runs on the game thread.
 3. **Track the flight.** The browser reports aircraft, controls, camera, projectiles, HUD, score and wave progress up to 12 times a second during flight, plus immediate updates for mode and view changes. Rust validates each report and keeps the latest snapshot in memory. If the connection drops, the game continues and shows **Local flight** while it retries.
 
 Open the address printed by the launcher with `/mission.json` appended to inspect the starting data or `/state` to inspect the latest snapshot. Only the newest game connection is tracked. Closing the server clears the snapshot. The [mission service](backend/README.md) listens only on this computer.

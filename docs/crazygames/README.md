@@ -2,13 +2,17 @@
 
 ## Short description
 
-Chase enemy fighters through an alpine river valley. Pull a loop, roll past incoming fire and clear the next wave before your hull gives out.
+Escort a bomber across a river plain and protect your carrier from enemy strikes. Roll through incoming fire in a propeller fighter or jet with up to 30 aircraft per side.
 
 ## How to play
 
+In **Single player**, choose 2–30 allied aircraft including yourself and the bomber, and 1–30 enemies. Your plane launches last. Follow the cyan bomber marker, draw enemy fire away from the bomber and stop strike aircraft attacking the carrier. Keep both alive for three bombing runs against the enemy runway. You can land on that strip, but watch for the three gun batteries.
+
 For practice, switch on **Test flight** before choosing an aircraft. Both planes can fly without enemies. Jet missiles and interceptors fire straight ahead in this mode. Aim down to see dust and sparks on land or spray and ripples on water.
 
-Choose Classic for a yellow propeller fighter or Modern for a jet. Hold **W + Down** to take off from the aircraft carrier, then release as you climb. Enemy fighters launch from airstrips over 3 km away and search the valleys for you. Shoot down five to clear the first wave. In Classic, a yellow crosshair means the guns lead the target. In Modern, use the radar to find enemies and wait for a yellow box to lock a missile onto a jet.
+Choose Classic for a yellow propeller fighter or Modern for a jet. Hold **W + Down** to take off from the aircraft carrier, then release as you climb. If you roll off the deck without lifting off, you fall into the sea. In Classic, a yellow crosshair means the guns lead the target. In Modern, use the radar to find enemies and wait for a yellow box to lock a missile onto a jet.
+
+In **Waves**, enemy fighters launch from several airstrips and search the valleys for you. Shoot down five to clear the first wave.
 
 Red screen edges warn you of an incoming missile. Watch its exhaust trail and turn across its path, duck behind a ridge or launch a guided interceptor. A late turn can still get you hit. Take your own shots head-on or from behind an enemy. Watch the weapon timers before your next attack.
 

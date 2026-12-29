@@ -317,6 +317,40 @@ def practice(page):
     assert page.workers
 
 
+def escort(page):
+    expect(page.locator('#single')).to_have_attribute('aria-pressed', 'true')
+    page.locator('#friendly').fill('31')
+    page.locator('#enemy').fill('30')
+    expect(page.locator('#friendly')).to_have_value('30')
+    page.locator('#friendly').fill('3')
+    page.get_by_role('button', name='Add allied aircraft').click()
+    page.locator('#enemy').fill('2')
+    page.locator('#modern').click()
+    expect(page.locator('#wave')).to_have_text('Allies 4')
+    expect(page.locator('#count')).to_have_text('Foes 2')
+    expect(page.locator('#launch-help')).to_contain_text('launch last')
+    expect(page.locator('#sorties')).to_have_text('0 / 3')
+    with hold(page, 'w'), hold(page, 'ArrowDown'):
+        expect(page.locator('#speed')).to_have_text('0')
+        page.wait_for_function("Number(document.querySelector('#alt').textContent)>17")
+    expect(page.locator('#launch')).to_be_hidden(timeout=45_000)
+    expect(page.locator('#bomber-mark')).to_be_visible()
+    expect(page.locator('#carrier-hp')).to_have_text('100%')
+    page.keyboard.press('Shift')
+    expect(page.locator('#gun-status')).not_to_have_text('100')
+    page.keyboard.press('Escape')
+    page.locator('#restart').click()
+    expect(page.locator('#friendly')).to_have_value('4')
+    page.locator('#classic').click()
+    with hold(page, 'w'):
+        page.wait_for_function("Number(document.querySelector('#speed').textContent)>18")
+    expect(page.locator('#message')).to_have_text('Off the deck', timeout=45_000)
+    expect(page.locator('#overlay')).to_be_hidden()
+    expect(page.locator('#result')).to_contain_text('Sea impact', timeout=15_000)
+    page.locator('#resume').click()
+    expect(page.locator('#versions')).to_be_visible()
+
+
 def check(browser, exercise, width, height):
     page = browser.new_page(
         offline=True, has_touch=exercise is touch, viewport={'width': width, 'height': height}
@@ -329,6 +363,8 @@ def check(browser, exercise, width, height):
     try:
         page.goto(GAME + ('?mode=test' if exercise is practice else ''))
         expect(page.locator('#versions')).to_be_visible()
+        if exercise in (keyboard, touch):
+            page.locator('#waves').click()
         page.keyboard.press('Space')
         page.keyboard.press('ArrowUp')
         expect(page.locator('#hud')).to_be_hidden()
@@ -341,7 +377,7 @@ def check(browser, exercise, width, height):
             page.locator('#classic').tap()
         elif exercise is keyboard:
             page.keyboard.press('1')
-        if exercise is not practice:
+        if exercise in (keyboard, touch):
             ready(page)
         exercise(page)
     finally:
@@ -361,4 +397,5 @@ if __name__ == '__main__':
         check(browser, keyboard, 1100, 680)
         check(browser, touch, 390, 844)
         check(browser, practice, 844, 390)
+        check(browser, escort, 1024, 650)
         browser.close()

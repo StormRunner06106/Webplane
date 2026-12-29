@@ -18,7 +18,7 @@ export function setupHud(definition, testFlight) {
   elem('game').classList.toggle('test-flight', testFlight)
   elem('view').setAttribute(
     'aria-label',
-    modern ? 'Jet fighter in an alpine valley' : 'Propeller fighter in an alpine valley'
+    modern ? 'Jet fighter in an alpine valley' : 'Propeller fighter in an alpine valley',
   )
   elem('radar').hidden = !modern
   elem('fire').setAttribute('aria-label', modern ? 'Fire missile' : 'Fire guns')
@@ -67,7 +67,7 @@ function circle(r, stroke, fill, line = 1.8, x = 0, y = 0) {
     ctx.stroke()
   }
 }
-function radar({ enemies, player, combat, definition }, lock, t) {
+function radar({ enemies, player, combat, definition, escort }, lock, t) {
   ctx.setTransform(1, 0, 0, 1, 180, 180)
   ctx.clearRect(-180, -180, 360, 360)
   circle(173, '#ffffffb8', '#08253ac9', 3)
@@ -99,7 +99,7 @@ function radar({ enemies, player, combat, definition }, lock, t) {
   const c = Math.cos(azimuth),
     s = Math.sin(azimuth)
   ctx.fillText('N', -133 * s, -133 * c + 9)
-  function contact(position, locked, hostile) {
+  function contact(position, locked, hostile, friend) {
     const dx = position.x - player.position.x,
       dz = position.z - player.position.z
     const a = dx * c + dz * s,
@@ -108,6 +108,17 @@ function radar({ enemies, player, combat, definition }, lock, t) {
     if (position.distanceToSquared(player.position) > range * range) return
     // Expand the center of the scope so close contacts remain distinct.
     const f = 150 / Math.sqrt(range * Math.max(36, Math.hypot(a, b)))
+    if (friend) {
+      circle(
+        friend.spec.bomber ? 11 : 5,
+        '#ccffff',
+        friend.spec.bomber ? '#ffcf36' : '#15cedb',
+        2,
+        a * f,
+        b * f,
+      )
+      return
+    }
     if (hostile) {
       circle(12, '#ff402f', '#ffeee6', 5, a * f, b * f)
       return
@@ -116,7 +127,8 @@ function radar({ enemies, player, combat, definition }, lock, t) {
     circle(9, null, '#fa463d55', 0, a * f, b * f)
     circle(7.8, '#ffd5c3', '#ff423b', 1.6, a * f, b * f)
   }
-  for (const e of enemies) contact(e.position, e === lock, false)
+  for (const e of enemies) if (!e.waiting) contact(e.position, e === lock, false)
+  if (escort) for (const p of escort.friends) if (!p.waiting) contact(p.position, false, false, p)
   for (const r of combat.rounds) if (r.kind === 'hostile') contact(r.position, false, true)
   ctx.beginPath()
   ctx.moveTo(0, -20)
@@ -204,6 +216,52 @@ function marker(i, enemy, camera, locked) {
 }
 
 const bombPoint = new Vector3()
+function objectiveBoard(escort, camera, sightX, sightY) {
+  elem('objectives').hidden = !escort
+  elem('game').classList.toggle('escort', !!escort)
+  for (const id of ['bomber-mark', 'strip-mark', 'ship-mark']) elem(id).hidden = true
+  if (!escort) return
+  const { bomber, rules, hits, carrierHealth } = escort
+  const meter = (id, progress, text) => {
+    label(id, text)
+    elem(id).parentElement.style.setProperty('--fill', progress + '%')
+  }
+  const ship = Math.ceil((100 * carrierHealth) / rules.carrierHealth)
+  meter('bomber-hp', bomber.healthPercent, bomber.healthPercent + '%')
+  meter('carrier-hp', ship, ship + '%')
+  meter('sorties', (100 * hits) / rules.runwayHits, hits + ' / ' + rules.runwayHits)
+  if (camera.plane.grounded || camera.side) return
+  function mark(id, point, name) {
+    const el = elem(id)
+    const distance = camera.plane.position.distanceTo(point)
+    const v = projected.copy(point).applyMatrix4(camera.matrixWorldInverse)
+    const behind = v.z >= 0
+    const angle = Math.atan2(-v.y, v.x)
+    v.applyMatrix4(camera.projectionMatrix)
+    const outside = behind || Math.abs(v.x) > 0.83 || Math.abs(v.y) > 0.66
+    if (outside && id !== 'bomber-mark') return
+    el.hidden = false
+    // Leave the moving gunsight clear even when aiming straight at the runway.
+    const close =
+      !outside && Math.abs(v.x - sightX) * innerWidth < 200 && Math.abs(v.y - sightY) * innerHeight < 165
+    const side = id === 'bomber-mark' ? -1 : 1
+    el.classList.toggle('beside', close)
+    el.style.left = close
+      ? 'calc(' + (50 + 50 * sightX) + '% + ' + side * 62 + 'px)'
+      : 50 + (outside ? 35 * Math.cos(angle) : v.x * 50) + '%'
+    el.style.top = 50 + (outside ? 30 * Math.sin(angle) : -v.y * 50) + '%'
+    el.style.setProperty('--bearing', (outside ? angle + Math.PI / 2 : Math.PI) + 'rad')
+    label(
+      id,
+      name +
+        ' ' +
+        (distance >= 1000 ? (distance / 1000).toFixed(1) + ' km' : Math.round(distance) + ' m'),
+    )
+  }
+  mark('bomber-mark', bomber.position, 'Bomber')
+  mark('strip-mark', escort.base, 'Runway')
+  mark('ship-mark', escort.ship, 'Carrier')
+}
 function groundTargets(mission, camera, hidden) {
   const aim = elem('bomb-aim')
   const marker = elem('gun-site')
@@ -238,7 +296,7 @@ function groundTargets(mission, camera, hidden) {
 }
 
 export function redraw(mission, camera, time) {
-  const { player, enemies } = mission
+  const { player, enemies, escort } = mission
   elem('hud').classList.toggle('inside', camera.inside)
   elem('camera').setAttribute('aria-pressed', String(camera.inside))
   const ground = player.grounded
@@ -251,14 +309,22 @@ export function redraw(mission, camera, time) {
   elem('launch').classList.toggle('stable', player.recovering || (!!guide && !guide.issue))
   elem('launch').classList.toggle('engine-out', player.engineOut)
   elem('takeoff-speed').parentElement.hidden = !launching
-  if (player.engineOut) {
+  if (escort && !escort.cleared) {
+    const remaining = escort.friends.filter((p) => p.grounded).length
+    label('runway', 'Carrier 03 · Launching ' + (escort.allied - remaining) + ' / ' + escort.allied)
+    label('launch-help', 'Hold position · You launch last')
+    elem('takeoff-speed').style.width = 100 * (1 - remaining / (escort.allied - 1)) + '%'
+  } else if (player.engineOut) {
     const key = matchMedia('(pointer: coarse)').matches ? 'Boost' : 'W'
     label('runway', 'Engine out · ↓ ' + Math.round(-player.velocity.y) + ' m/s')
-    label('launch-help', !player.restartArmed
-      ? 'Release ' + key
-      : player.position.y > restartBelow
-        ? 'Restart below ' + restartBelow + ' m'
-        : 'Press ' + key + ' to restart')
+    label(
+      'launch-help',
+      !player.restartArmed
+        ? 'Release ' + key
+        : player.position.y > restartBelow
+          ? 'Restart below ' + restartBelow + ' m'
+          : 'Press ' + key + ' to restart',
+    )
   } else if (player.recovering) {
     label('runway', 'Engine restarted')
     label('launch-help', 'Pulling out of dive')
@@ -273,11 +339,7 @@ export function redraw(mission, camera, time) {
       'runway',
       name +
         ' · ' +
-        (player.climbing
-          ? 'Climbing'
-          : player.landed
-            ? 'Landed'
-            : 'Takeoff at ' + rotation + ' m/s')
+        (player.climbing ? 'Climbing' : player.landed ? 'Landed' : 'Takeoff at ' + rotation + ' m/s'),
     )
     label(
       'launch-help',
@@ -295,7 +357,7 @@ export function redraw(mission, camera, time) {
               : 'Pull up ↓'
             : touch
               ? 'Hold Boost + pull stick down'
-              : 'Hold W + ↓ to take off'
+              : 'Hold W + ↓ to take off',
     )
     elem('takeoff-speed').style.width = Math.min(100, (100 * player.speed) / rotation) + '%'
   } else {
@@ -305,15 +367,22 @@ export function redraw(mission, camera, time) {
       const distance = guide.range > 0 ? Math.ceil(guide.range) + ' m' : 'Over runway'
       label('runway', name + ' · ' + distance)
       const sink = Math.max(0, -player.velocity.y).toFixed(1)
-      label('launch-help', guide.issue || ('Hold level · ↓ ' + sink + ' m/s'))
+      label('launch-help', guide.issue || 'Hold level · ↓ ' + sink + ' m/s')
     }
   }
   label('speed', String(player.speed > 0 ? Math.max(1, Math.round(player.speed)) : 0))
   elem('speed').classList.toggle('slow', !ground && player.speed < player.definition.flight.lowSpeed)
   label('alt', String(Math.round(player.position.y)))
   label('score', String(mission.score).padStart(6, '0'))
-  label('wave', mission.testFlight ? 'Test flight' : 'Wave ' + String(mission.wave).padStart(2, '0'))
-  label('count', mission.kills + ' / ' + mission.quota)
+  label(
+    'wave',
+    escort
+      ? 'Allies ' + (escort.friends.length + 1)
+      : mission.testFlight
+        ? 'Test flight'
+        : 'Wave ' + String(mission.wave).padStart(2, '0'),
+  )
+  label('count', escort ? 'Foes ' + enemies.length : mission.kills + ' / ' + mission.quota)
   label('message', ground || high ? '' : mission.message)
   weaponStatus(mission, 'bomb', 'bomb', 'touch-bomb')
   groundTargets(mission, camera, launching || camera.side || player.approach || mission.onFinal)
@@ -334,16 +403,26 @@ export function redraw(mission, camera, time) {
   }
   elem('damage').style.opacity = Math.min(
     0.8,
-    Math.max(0, (player.protection - mission.rules.protection + 0.65) * 1.3)
+    Math.max(0, (player.protection - mission.rules.protection + 0.65) * 1.3),
   )
   healthBar(elem('health'), player)
   label('health-value', player.healthPercent + '%')
   elem('strip').setAttribute('aria-label', 'Heading ' + ((Math.round(player.heading) + 360) % 360) + '°')
-  elem('strip').setAttribute('aria-description', 'Bank ' + Math.round((player.roll * 180) / Math.PI) + '°')
+  elem('strip').setAttribute(
+    'aria-description',
+    'Bank ' + Math.round((player.roll * 180) / Math.PI) + '°',
+  )
   drawCompass(player.heading)
   const lock = ground ? null : mission.target()
   if (mission.modern) radar(mission, lock, time)
-  const contacts = ground ? [] : enemies
+  let contacts = ground ? [] : enemies
+  if (escort && !ground) {
+    const range = (e) => (e === lock ? -1 : e.position.distanceToSquared(player.position))
+    contacts = enemies
+      .filter((e) => !e.waiting && range(e) < 2300 ** 2)
+      .sort((a, b) => range(a) - range(b))
+      .slice(0, 8)
+  }
   contacts.forEach((enemy, i) => marker(i, enemy, camera, mission.modern && enemy === lock))
   while (symbols.length > contacts.length) symbols.pop().remove()
   const side = camera.side
@@ -354,7 +433,7 @@ export function redraw(mission, camera, time) {
     !!side ||
       launching ||
       mission.time > mission.definition.hud.hintSeconds ||
-      Math.abs(player.turn) > 0.6
+      Math.abs(player.turn) > 0.6,
   )
   if (side) label('look', side < 0 ? 'Left view' : 'Right view')
   else {
@@ -364,4 +443,5 @@ export function redraw(mission, camera, time) {
     elem('aim').style.top = 50 - 50 * projected.y + '%'
     elem('aim').classList.toggle('locked', (mission.modern || mission.time > 0) && !!lock)
   }
+  objectiveBoard(escort, camera, projected.x, projected.y)
 }

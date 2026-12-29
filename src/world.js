@@ -111,12 +111,13 @@ class Terrain {
   channel(s, valley) {
     const { valleySpacing, river, airfields } = this.config
     const offset = this.river(s + valley * river.neighborOffset)
-    const bend =
-      THREE.MathUtils.euclideanModulo(
-        s - airfields.locations[0].s + airfields.interval / 2,
-        airfields.interval
-      ) -
-      airfields.interval / 2
+    const bend = airfields.single
+      ? s - airfields.locations[0].s
+      : THREE.MathUtils.euclideanModulo(
+          s - airfields.locations[0].s + airfields.interval / 2,
+          airfields.interval
+        ) -
+        airfields.interval / 2
     const detour = 1 - THREE.MathUtils.smoothstep(abs(bend), 392, 605)
     return valley * valleySpacing + THREE.MathUtils.lerp(offset, 170, detour)
   }
@@ -137,8 +138,9 @@ class Terrain {
     const [large, small] = terrain.crestVariation
     const summit =
       terrain.crestHeight + large * cos(0.016 * s + 0.006 * x) + small * sin(0.047 * s - 0.03 * x)
+    const plain = this.config.airfields.single ? 5 + 0.17 * Math.min(hills, 115) + 4 * hill : hills
     return THREE.MathUtils.lerp(
-      hills,
+      plain,
       summit,
       THREE.MathUtils.smoothstep(
         abs(x - center),
@@ -161,8 +163,10 @@ class Terrain {
     const vertices = Array.from({ length: columns }, (_, j) => {
       // Redistribute the high ridges between river bends to keep the triangles
       // compact whether looking along or across a valley.
+      const t = (j - banks.length + 1) / slopeSteps
       const d =
-        banks[j] ?? THREE.MathUtils.lerp(banks.at(-1), distance, (j - banks.length + 1) / slopeSteps)
+        banks[j] ??
+        THREE.MathUtils.lerp(banks.at(-1), distance, this.config.airfields.single ? t ** 1.8 : t)
       const dist = d + (local() - 0.5) * min(jitter, d * 0.105)
       const x = beach + side * dist
       const y =
@@ -170,7 +174,8 @@ class Terrain {
           ? 0
           : d <= 2.3
             ? 0.57 + local() * 0.25
-            : this.relief(x, s, dist, center) + (local() - 0.5) * min(dist * 0.092, 13)
+            : this.relief(x, s, dist, center) +
+              (local() - 0.5) * min(dist * 0.092, this.config.airfields.single ? 4 : 13)
       let height = d === 0 ? 0 : flatten(this.config, x, s, y * terrain.heightScale)
       if (site && d > 2.3) {
         const gap = max(abs(site.x - x) - site.width / 2, abs(site.s - s) - site.length / 2)
@@ -536,6 +541,7 @@ export class Valley {
 
   constructor(scene, config) {
     this.scene = scene
+    this.original = config
     this.config = config
     this.surface = new Terrain(config)
     this.paint = surfaceMaterial()
@@ -599,6 +605,35 @@ export class Valley {
   }
 
   terrain = (x, s) => this.surface.heightAt(x, s)
+
+  setEscort(enabled) {
+    if (enabled === !!this.config.airfields.single) return
+    const base = this.original
+    const map = base.escort
+    this.config = enabled
+      ? {
+          ...base,
+          valleySpacing: map.valleySpacing,
+          terrain: { ...base.terrain, crestStart: map.crestStart },
+          airfields: {
+            ...base.airfields,
+            single: true,
+            locations: [
+              {
+                ...map.field,
+                width: base.airfields.width,
+                length: base.airfields.length,
+              },
+            ],
+          },
+          forest: { ...base.forest, density: 0.62 },
+        }
+      : base
+    this.surface = new Terrain(this.config)
+    for (const { mesh } of this.sections.values()) this.discard(mesh)
+    this.sections.clear()
+    this.peaks.scale.set(enabled ? 1.45 : 1, enabled ? 0.78 : 1, enabled ? 1.45 : 1)
+  }
   river = (s) => this.surface.channel(s, 0)
   floor = (x, s) => stripAt(this.config, x, s)?.height ?? this.terrain(x, s)
 

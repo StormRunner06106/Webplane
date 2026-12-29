@@ -1,5 +1,6 @@
 import './style.css'
 import './selection.css'
+import './escort.css'
 import * as THREE from 'three'
 import { Valley } from './world.js'
 import { MissionLink } from './link.js'
@@ -81,7 +82,10 @@ class Game {
     elem('audio').onclick = () => this.sound()
     elem('resume').onclick = () => this.resume()
     elem('restart').onclick = () => this.select()
-    this.chooseTest(new URLSearchParams(location.search).get('mode') === 'test')
+    const mode = new URLSearchParams(location.search).get('mode')
+    this.configureForces()
+    this.chooseMode(['test', 'waves'].includes(mode) ? mode : 'single')
+    for (const id of ['single', 'waves']) elem(id).onclick = () => this.chooseMode(id)
     elem('test-flight').onclick = () => this.chooseTest(!this.testFlight)
     elem('classic').onclick = () => this.start(false)
     elem('modern').onclick = () => this.start(true)
@@ -148,12 +152,63 @@ class Game {
   }
 
   chooseTest(enabled) {
-    this.testFlight = enabled
-    elem('test-flight').setAttribute('aria-checked', String(enabled))
+    this.chooseMode(enabled ? 'test' : this.combatMode || 'waves')
+  }
+
+  configureForces() {
+    const rules = this.definition.escort
+    const show = () => {
+      const escorts = Math.max(0, Number(elem('friendly').value) - 2)
+      elem('roster').textContent =
+        'You fly last · 1 bomber + ' +
+        escorts +
+        ' escort' +
+        (escorts === 1 ? '' : 's') +
+        ' · Max ' +
+        rules.limit +
+        ' per side'
+    }
+    for (const id of ['friendly', 'enemy']) {
+      const field = elem(id)
+      field.value = rules[id]
+      field.max = rules.limit
+      field.oninput = show
+      field.onchange = () => {
+        field.value = THREE.MathUtils.clamp(
+          Math.round(field.valueAsNumber || 0),
+          Number(field.min),
+          rules.limit
+        )
+        show()
+      }
+      for (const button of field.parentElement.querySelectorAll('button'))
+        button.onclick = () => {
+          field.stepUp(Number(button.dataset.step))
+          field.onchange()
+        }
+    }
+    show()
+  }
+
+  chooseMode(mode) {
+    this.testFlight = mode === 'test'
+    if (!this.testFlight) this.combatMode = mode
+    this.single = mode === 'single'
+    elem('briefing').hidden = !this.single
+    elem('mode-note').hidden = this.single
+    elem('mode-note').textContent = this.testFlight
+      ? 'Practice takeoffs, combat controls and landings without enemies.'
+      : 'Survive successive waves of enemy fighters in the alpine valley.'
+    elem('test-flight').setAttribute('aria-checked', String(this.testFlight))
+    elem('single').setAttribute('aria-pressed', String(this.single))
+    elem('waves').setAttribute('aria-pressed', String(mode === 'waves'))
   }
 
   start(modern) {
     if (this.mode !== 'select') return
+    const forces = this.single
+      ? { friendly: elem('friendly').valueAsNumber, enemy: elem('enemy').valueAsNumber }
+      : null
     if (!this.mission) {
       this.mission = new Mission(
         this.aircraft,
@@ -163,17 +218,19 @@ class Game {
         report,
         modern,
         this.world,
-        this.testFlight
+        this.testFlight,
+        forces
       )
       this.camera = new FlightCamera(this.mission.player)
     } else {
-      this.mission.reset(modern, this.testFlight)
+      this.mission.reset(modern, this.testFlight, forces)
       this.camera.attachPlane(this.mission.player)
     }
     this.input = this.controls.sample()
     this.aircraft.visible = true
     setupHud(this.mission.definition, this.testFlight)
-    this.mode = 'ready'
+    this.mode = this.single ? 'flying' : 'ready'
+    if (this.single) unlockAudio()
     this.time = 0
     elem('versions').hidden = true
     elem('hud').hidden = elem('targets').hidden = false
@@ -215,13 +272,26 @@ class Game {
     engine(0)
     this.link.track(this, true)
     elem('overlay').hidden = false
-    elem('title').textContent = dead ? 'Flight over' : 'Flight paused'
+    const result = this.mission.escort?.result
+    elem('title').textContent = result
+      ? result.won
+        ? 'Mission complete'
+        : 'Mission failed'
+      : dead
+        ? 'Flight over'
+        : 'Flight paused'
     const cause = this.mission.crash ? this.mission.crashDescription + ' · ' : ''
-    elem('result').textContent =
-      cause +
-      (this.testFlight
-        ? 'Test flight'
-        : 'Wave ' + this.mission.wave + '   ·   ' + this.mission.score + ' points')
+    elem('result').textContent = this.mission.escort
+      ? (result?.reason || this.mission.crashDescription || 'Bomber escort') +
+        ' · ' +
+        this.mission.escort.hits +
+        ' runway hits · ' +
+        this.mission.kills +
+        ' kills'
+      : cause +
+        (this.testFlight
+          ? 'Test flight'
+          : 'Wave ' + this.mission.wave + '   ·   ' + this.mission.score + ' points')
     elem('resume').textContent = dead ? 'Fly again' : 'Resume flight'
     elem('restart').hidden = dead
     elem('resume').focus({ preventScroll: true })
@@ -245,6 +315,12 @@ class Game {
   frame(now) {
     const dt = THREE.MathUtils.clamp((now - this.last) / 1000, 0, 0.1)
     this.last = now
+    if (this.mode === 'outcome') {
+      this.mission.escort.aftermath(dt)
+      this.draw()
+      if (this.mission.escort.result.time >= 2.4) this.dialog(true)
+      return
+    }
     if (this.mode === 'exploding') {
       const { wreckage } = this.mission
       wreckage.advance(dt)
@@ -261,13 +337,30 @@ class Game {
       this.input = this.controls.sample()
       this.mission.update(dt, this.input)
       if (!this.mission.player.health) this.beginCrash()
-      else engine(this.mission.player.speed, this.mission.modern)
+      else if (this.mission.escort?.result) {
+        this.mode = 'outcome'
+        this.controls.clear()
+        engine(0)
+        this.camera.follow(0, false)
+        elem('hud').hidden = elem('targets').hidden = elem('warning').hidden = elem('mist').hidden = true
+        elem('damage').style.opacity = 0
+      } else engine(this.mission.player.speed, this.mission.modern)
     }
     this.draw()
     this.link.track(this)
   }
 
   draw() {
+    const escort = this.mission.escort
+    if (escort?.result) {
+      const { point, time } = escort.result
+      this.world.stream(-point.z, point.x, point.y)
+      const back = (escort.debris ? 32 : 105) + time * 16
+      this.camera.position.set(point.x + back * 0.45, point.y + back * 0.56, point.z + back)
+      this.camera.lookAt(point)
+      this.renderer.render(this.scene, this.camera)
+      return
+    }
     if (this.mission.wreckage) {
       this.camera.watchImpact(this.mission.wreckage)
       this.renderer.render(this.scene, this.camera)
@@ -280,6 +373,7 @@ class Game {
       player.sync(0.052 + 0.009 * Math.sin(this.time * 1.9))
     }
     player.animateEngine(this.time)
+    if (escort) for (const ally of escort.friends) ally.animateEngine(this.time)
     for (const enemy of this.mission.enemies) enemy.animateEngine(this.time)
     this.camera.follow(this.controls.side)
     this.vapor(this.time, player)

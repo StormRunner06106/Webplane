@@ -356,6 +356,83 @@ function jet(foe, paint) {
   return finish(glass)
 }
 
+function bomber(modern) {
+  const { box, hull, poly, finish } = geometryKit()
+  const skin = modern ? 0x9eafbd : 0x798854
+  const shade = modern ? 0x617385 : 0x505d38
+  hull(
+    [
+      [-10, 0.3, 0.4],
+      [-9, 1.1, 1],
+      [-7, 1.5, 1.45],
+      [-2, 1.6, 1.48],
+      [4, 1.5, 1.4],
+      [10, 0.65, 0.68, 0.5],
+      [12, 0.36, 0.39, 0.83],
+    ],
+    [navy, silver, skin, skin, shade, skin]
+  )
+  hull(
+    [
+      [-8, 0.8, 0.2, 1],
+      [-6.6, 1, 0.84, 1.18],
+      [-4, 1, 0.68, 1.18],
+      [-3, 0.8, 0.18, 1],
+    ],
+    0x264861
+  )
+  box(0, 1.4, 1.4, 1.8, 1.42, 2, navy)
+  for (const side of [-1, 1]) {
+    box(side * 0.32, 1.87, 3.45, 0.14, 0.14, 3.1, navy)
+    box(side * 0.26, 0.85, 12.8, 0.14, 0.14, 2.6, navy)
+    const sweep = modern ? 6 : 1.55
+    const wing = [
+      [side, -4],
+      [side * 15, -4 + sweep],
+      [side * 15, -2 + sweep],
+      [side, 2.9],
+    ]
+    for (let i = 0; i < 4; i++) {
+      const [x, z] = wing[i],
+        [u, v] = wing[(i + 1) % 4]
+      poly(
+        [
+          [x, 0, z],
+          [x, 0.55, z],
+          [u, 0.55, v],
+          [u, 0, v],
+        ],
+        shade
+      )
+    }
+    for (const h of [0, 0.55])
+      poly(
+        wing.map(([x, z]) => [x, h, z]),
+        h ? skin : shade
+      )
+    box(side * 12, 0.57, -2.3 + sweep * 0.83, 1.25, 0.05, 2.15, 0x44f0ff)
+    for (const x of [4.1, 8.4]) {
+      const z = -4 + (sweep * x) / 15
+      hull(
+        [
+          [z - 1.5, 0.62, 0.62, -0.33],
+          [z - 1.25, 0.89, 0.89, -0.33],
+          [z + 1.85, 0.82, 0.82, -0.33],
+          [z + 2.9, 0.42, 0.42, -0.33],
+        ],
+        [silver, shade, navy],
+        10,
+        side * x
+      )
+      if (!modern) box(side * x, -0.33, z - 1.65, 0.38, 0.38, 0.6, navy)
+    }
+    box(side * 3, 0.81, 9.4, 6, 0.36, 2.5, skin)
+    box(side * 4.6, 2.15, 9.86, 0.29, 3.8, 2.9, shade)
+    box(side * 4.6, 3.84, 9.86, 0.31, 0.48, 2.94, 0x44f0ff)
+  }
+  return finish([])
+}
+
 const bodies = new Map()
 const scars = new Map()
 
@@ -444,11 +521,24 @@ export function undercarriage(plane, modern) {
   return { gear, shade }
 }
 
-export function makePlane(foe, paint, modern = false) {
-  const key = [modern, foe, ...paint].join(':')
-  if (!bodies.has(key)) bodies.set(key, modern ? jet(foe, paint) : airframe(foe, paint))
+export function makePlane(foe, paint, modern = false, heavy = false) {
+  const key = [modern, foe, heavy, ...paint].join(':')
+  if (!bodies.has(key))
+    bodies.set(key, heavy ? bomber(modern) : modern ? jet(foe, paint) : airframe(foe, paint))
   const { body, canopy } = bodies.get(key)
   const plane = new THREE.Mesh(body, coated)
+  if (heavy) {
+    const engines = new THREE.Group()
+    engines.name = modern ? 'exhaust' : 'propeller'
+    for (const x of [-8.4, -4.1, 4.1, 8.4]) {
+      const engine = new THREE.Mesh(modern ? flame : propDisc, modern ? glow : blur)
+      engine.position.set(x, -0.33, modern ? 0 : -5.84 + (1.55 * Math.abs(x)) / 15)
+      if (modern) engine.position.z = -1.1 + (6 * Math.abs(x)) / 15
+      engines.add(engine)
+    }
+    plane.add(engines)
+    return plane
+  }
   if (modern) {
     const engines = new THREE.Group()
     engines.name = 'exhaust'

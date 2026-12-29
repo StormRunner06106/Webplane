@@ -6,6 +6,7 @@ import { clearView } from './patrol.js'
 import { gearHeight, PlayerPlane } from './plane.js'
 import { nearestField, onStrip, stripAt } from './sites.js'
 import { Wreckage } from './wreckage.js'
+import { Escort } from './escort.js'
 
 const delta = new Vector3()
 const predicted = new Vector3()
@@ -19,18 +20,24 @@ const propContacts = [
   [0, 1.34, 0.1],
   [0, 0.16, 4.36],
   [0, 1.65, 3.88],
-  [-2.9, -0.02, -0.9], [2.9, -0.02, -0.9],
-  [-5.84, 0.2, -0.35], [5.84, 0.2, -0.35],
+  [-2.9, -0.02, -0.9],
+  [2.9, -0.02, -0.9],
+  [-5.84, 0.2, -0.35],
+  [5.84, 0.2, -0.35],
 ]
 const jetContacts = [
   [0, -0.76, 0.25],
   [0, -0.59, -3.2],
   [0, 0, -6.65],
   [0, 1.4, -1.18],
-  [-0.85, -0.42, 4.68], [0.85, -0.42, 4.68],
-  [-2, 2.4, 4.1], [2, 2.4, 4.1],
-  [-3.68, -0.47, -0.54], [3.68, -0.47, -0.54],
-  [-5.78, -0.07, 1.62], [5.78, -0.07, 1.62],
+  [-0.85, -0.42, 4.68],
+  [0.85, -0.42, 4.68],
+  [-2, 2.4, 4.1],
+  [2, 2.4, 4.1],
+  [-3.68, -0.47, -0.54],
+  [3.68, -0.47, -0.54],
+  [-5.78, -0.07, 1.62],
+  [5.78, -0.07, 1.62],
 ]
 const step = 1 / 90
 
@@ -69,7 +76,8 @@ export class Mission {
     sound = () => {},
     modern = false,
     world = null,
-    testFlight = false
+    testFlight = false,
+    forces = null
   ) {
     this.world = world
     this.base = definition
@@ -80,10 +88,12 @@ export class Mission {
     this.sound = sound
     this.ground = ground
     this.combat = new Combat(scene, this.rules)
-    this.reset(modern, testFlight)
+    this.reset(modern, testFlight, forces)
   }
 
   clear() {
+    this.escort?.clear()
+    this.escort = null
     this.wreckage?.dispose()
     this.wreckage = null
     this.defenses?.clear()
@@ -92,8 +102,9 @@ export class Mission {
     this.combat.clear()
   }
 
-  reset(modern = this.modern, testFlight = this.testFlight) {
+  reset(modern = this.modern, testFlight = this.testFlight, forces = null) {
     this.clear()
+    this.world?.setEscort?.(!!forces)
     this.testFlight = testFlight
     this.defenses = !testFlight && this.world ? new AirfieldGuns(this) : null
     if (this.modern !== modern) {
@@ -117,6 +128,10 @@ export class Mission {
     this.gunRounds = this.rules.gunCapacity
     this.reload = { gun: 0, missile: 0, interceptor: 0, bomb: 0 }
     this.pending = {}
+    if (forces) {
+      this.escort = new Escort(this, forces)
+      return
+    }
     const count = Math.min(this.waves.initialCount, this.definition.enemies.length, this.quota)
     for (let i = 0; i < count; i++) this.spawn(true)
   }
@@ -322,6 +337,7 @@ export class Mission {
   }
 
   hit(enemy, damage = this.rules.gunDamage) {
+    if (this.escort) return this.escort.hit(enemy, damage, true)
     enemy.threatUntil = this.time + 0.65
     enemy.health = Math.max(0, enemy.health - damage)
     if (enemy.health > 0) return
@@ -368,6 +384,7 @@ export class Mission {
     let nearest = null,
       best = lockAngle
     for (const enemy of this.enemies) {
+      if (enemy.waiting) continue
       delta.subVectors(enemy.position, this.player.position)
       const range = delta.length()
       if (range > lockRange || range < 1) continue
@@ -524,7 +541,7 @@ export class Mission {
     this.pending.gun ||= input.gun
     this.pending.intercept ||= input.intercept
     this.remainder += elapsed
-    while (this.remainder >= step && this.player.health > 0) {
+    while (this.remainder >= step && this.player.health > 0 && !this.escort?.result) {
       this.remainder -= step
       this.time += step
       if (this.time >= this.noticeUntil) this.message = ''
@@ -533,8 +550,14 @@ export class Mission {
         this.player.restartArmed = true
         this.pending.restart = false
       }
-      this.player.fly(step, input, this.player.offDeck ? 0 : this.manualLanding(input))
-      if (!this.player.grounded && !this.player.engineOut && !this.player.offDeck && this.player.speed <= 0) {
+      if (!this.escort || this.escort.cleared)
+        this.player.fly(step, input, this.player.offDeck ? 0 : this.manualLanding(input))
+      if (
+        !this.player.grounded &&
+        !this.player.engineOut &&
+        !this.player.offDeck &&
+        this.player.speed <= 0
+      ) {
         this.wreck('Stall')
         break
       }
@@ -542,27 +565,31 @@ export class Mission {
       if (!this.player.health) break
       const p = this.player.position
       const crash = this.player.offDeck
-        ? p.y <= this.ground(p.x, -p.z) + gearHeight ? 'Sea' : null
+        ? p.y <= this.ground(p.x, -p.z) + gearHeight
+          ? 'Sea'
+          : null
         : this.collision(this.player)
       if (crash) {
         this.wreck(crash)
         break
       }
-      if (!this.testFlight) this.reinforcements()
+      if (!this.testFlight && !this.escort) this.reinforcements()
       this.defenses?.update(this)
-      for (let i = this.enemies.length - 1; i >= 0; i--) {
-        const enemy = this.enemies[i]
-        enemy.fly(step, this)
-        if (this.world && this.collision(enemy)) {
-          this.hit(enemy, enemy.health)
-          continue
+      if (this.escort) this.escort.update(step)
+      else
+        for (let i = this.enemies.length - 1; i >= 0; i--) {
+          const enemy = this.enemies[i]
+          enemy.fly(step, this)
+          if (this.world && this.collision(enemy)) {
+            this.hit(enemy, enemy.health)
+            continue
+          }
+          this.attack(enemy)
         }
-        this.attack(enemy)
-      }
       this.weapons(input)
       this.combat.advance(step, this)
       this.player.updateDamage(this.time)
-      for (const enemy of this.enemies) enemy.updateDamage(this.time)
+      if (!this.escort) for (const enemy of this.enemies) enemy.updateDamage(this.time)
     }
   }
 }

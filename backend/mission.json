@@ -2,6 +2,17 @@
   "version": 1,
   "id": "alpine-patrol",
   "title": "Alpine Patrol",
+  "escort": {
+    "limit": 30,
+    "friendly": 6,
+    "enemy": 6,
+    "bomberHealth": 450,
+    "carrierHealth": 360,
+    "runwayHits": 3,
+    "launchInterval": 1.05,
+    "bomberSpeed": 69,
+    "bomberAltitude": 185
+  },
   "player": {
     "start": "carrier",
     "position": [0, 104, 0],

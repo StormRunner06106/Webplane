@@ -271,7 +271,25 @@ export class Combat {
     }
   }
 
-  drop(plane) {
+  // AI gunners aim independently of the player's sight, including the
+  // bomber's rear turret. The round still has to reach its moving target.
+  fireUnit(plane, victim) {
+    this.fire(plane, victim, true)
+    const shot = this.rounds.at(-1)
+    shot.victim = victim
+    shot.hostile = plane.hostile
+    if (!plane.hostile) shot.mesh.material = cyan
+    if (plane.spec.bomber) {
+      const origin = shot.mesh.position
+      origin.copy(plane.position).addScaledVector(plane.forward, -10)
+      origin.y += 1.5
+      lead(origin, victim, this.rules.enemyProjectileSpeed, impact)
+      shot.velocity.subVectors(impact, origin).setLength(this.rules.enemyProjectileSpeed)
+      shot.mesh.lookAt(impact)
+    }
+  }
+
+  drop(plane, objective = null) {
     const mesh = new Mesh(bombBody, casing)
     const cap = new Mesh(spark, gold)
     cap.scale.set(0.39, 0.39, 0.5)
@@ -286,20 +304,22 @@ export class Combat {
     mesh.position.copy(plane.position)
     mesh.position.y -= bombOffset
     this.scene.add(mesh)
-    this.lastBomb = {
+    const bomb = {
+      objective,
       id: this.nextId++,
       kind: 'bomb',
-      hostile: false,
+      hostile: objective === 'carrier',
       mesh,
       position: mesh.position,
       velocity: bombVelocity(plane, new Vector3()),
       ttl: 30,
       viewUntil: Infinity,
     }
-    this.rounds.push(this.lastBomb)
+    if (!objective) this.lastBomb = bomb
+    this.rounds.push(bomb)
   }
 
-  fireGroundGun(origin, aim, ceiling) {
+  fireGroundGun(origin, aim, ceiling, victim) {
     const gun = this.rules.airfieldGun
     const mesh = new Mesh(tracer, red)
     mesh.position.copy(origin)
@@ -317,6 +337,7 @@ export class Combat {
       mesh,
       velocity,
       ceiling,
+      victim,
       ttl: gun.range / gun.speed,
     })
   }
@@ -386,7 +407,8 @@ export class Combat {
       const destroyed = !shot.hostile && mission.defenses?.strike(mission, point, shot.kind, gun)
       const heavy = shot.kind !== 'gun' || destroyed
       this.impacts.burst(point, this.time, heavy, surface, surfaceNormal)
-      if (shot.kind === 'bomb' && !destroyed && !mission.combat.incoming)
+      if (shot.objective) mission.escort.impact(shot.objective, point)
+      else if (shot.kind === 'bomb' && !destroyed && !mission.combat.incoming)
         mission.announce(surface === 'water' ? 'Bomb splash' : 'Bomb impact', 0.9)
       if (heavy || this.time >= this.nextImpactSound) {
         const distance = point.distanceTo(mission.player.position)
@@ -428,7 +450,18 @@ export class Combat {
       }
       // Physics steps are at most 1/90 s. Even at closing speed a round
       // crosses less than the collision diameter in one step.
-      if (shot.ttl > 0 && shot.hostile) {
+      if (shot.ttl > 0 && shot.victim) {
+        const victim = shot.victim
+        const radius = victim.spec.bomber ? 9 : this.rules.enemyRadius
+        if (
+          victim.health &&
+          point.distanceToSquared(victim.position) < radius ** 2 &&
+          (shot.ceiling === undefined || victim.position.y < shot.ceiling)
+        ) {
+          mission.escort.hit(victim, this.rules.enemyGunDamage)
+          shot.ttl = 0
+        }
+      } else if (shot.ttl > 0 && shot.hostile && shot.kind !== 'bomb') {
         const player = mission.player.position
         // The edge of the aircraft's hit sphere can extend below the gun ceiling.
         if (
@@ -441,6 +474,7 @@ export class Combat {
         }
       } else if (shot.ttl > 0 && shot.kind !== 'interceptor' && shot.kind !== 'bomb') {
         for (const enemy of mission.enemies) {
+          if (enemy.waiting) continue
           if (point.distanceToSquared(enemy.position) < this.rules.enemyRadius ** 2) {
             mission.hit(enemy, shot.kind === 'missile' ? this.rules.missileDamage : this.rules.gunDamage)
             shot.ttl = 0
@@ -456,6 +490,10 @@ export class Combat {
         if (!mission.player.health) break
       }
     }
+    this.updateEffects(dt)
+  }
+
+  updateEffects(dt) {
     if (this.lastBomb && this.time >= this.lastBomb.viewUntil) this.lastBomb = null
     if (this.impacts) {
       this.impacts.material.uniforms.time.value = this.time

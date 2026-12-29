@@ -15,6 +15,7 @@ export function airfield(config, lane, cycle, slot) {
 }
 
 export function nearestField(config, x, s, slot) {
+  if (config.airfields.single) return config.airfields.locations[0]
   const { interval, locations } = config.airfields
   const lane = Math.round(x / config.valleySpacing)
   let closest,
@@ -53,12 +54,14 @@ export function flatten(config, x, s, height) {
   // Cut high ground along each runway's extended centerline. The nearest
   // field can change before the end of the approach in a winding valley.
   const { interval, locations, length } = config.airfields
-  const laneX = Math.round(x / config.valleySpacing) * config.valleySpacing
+  const laneX = config.airfields.single ? 0 : Math.round(x / config.valleySpacing) * config.valleySpacing
   for (const site of locations) {
     const lateral = Math.abs(x - laneX - site.x)
     if (lateral > 165) continue
     const delta = s - site.s
-    const distance = Math.abs(delta - Math.round(delta / interval) * interval) - length / 2
+    const distance =
+      Math.abs(config.airfields.single ? delta : delta - Math.round(delta / interval) * interval) -
+      length / 2
     if (distance < 0 || distance > 1850) continue
     const ceiling = site.height + Math.max(0, distance - 150) * 0.032
     const blend = Math.max(
@@ -260,9 +263,67 @@ function picnic(batch, site, solids) {
   }
 }
 
+function settlement(batch, site, solids) {
+  const { box, at } = builder(batch, site, solids)
+  const farm = site.kind === 'farm'
+  box(0, -8, 0, site.width, 8, site.length, farm ? 0x9eae52 : 0x88ae60, 'Verge')
+  function house(x, s, barn, roof) {
+    const w = barn ? 12 : 7,
+      d = barn ? 10 : 5,
+      h = barn ? 9 : 6
+    box(x, 0, s, w * 2, h, d * 2, barn ? 0xaf4530 : 0xffe8bd, barn ? 'Barn' : 'House')
+    for (const side of [-1, 1]) {
+      const end = s + d * side
+      batch.tri(at(x - w, h, end), at(x + w, h, end), at(x, h + 4, end), barn ? 0xa63829 : 0xffefce)
+      const edge = x + side * (w + 1)
+      batch.quad(
+        at(edge, h, s - d - 1),
+        at(x, h + 4, s - d - 1),
+        at(x, h + 4, s + d + 1),
+        at(edge, h, s + d + 1),
+        roof,
+        side === 1 ? 0.7 : 1
+      )
+      box(x, 0.1, end, barn ? 9 : 2.4, barn ? 7 : 4, 0.28, 0x604037)
+      for (const dx of [-0.65, 0.65]) box(x + w * dx, 2.3, end, 2.5, 2.1, 0.32, 0x38596a)
+    }
+    box(x + 3, h, s + 2, 1.6, 5, 1.8, 0x6c4c40, 'Chimney')
+  }
+  if (farm) {
+    house(-38, 22, true, 0x4b5458)
+    box(-36, 0, -4, 9, 16, 9, 0xc5cfd6, 'Silo')
+    box(-36, 16, -4, 10, 2, 10, 0x753431)
+    for (let j = 0; j < 3; j++) {
+      box(16, 0.05, 32 * (j - 1), 79, 0.08, 29, [0x9a643b, 0xe6af42, 0x577831][j])
+      for (let i = 0; i < 14; i++)
+        box(-21 + 5.5 * i, 0.15, 32 * (j - 1), 3.2, 0.6, 27, [0x85a83b, 0xffd360, 0xb0c747][j])
+    }
+  } else {
+    box(0, 0.03, 0, site.width, 0.06, 8, 0x928c7f)
+    for (const side of [-1, 1]) {
+      for (let i = -2; i <= 2; i++)
+        house(
+          i * 21,
+          side * (18 + (i % 2) * 4),
+          false,
+          [0xb03b2c, 0x494c5f, 0xcd6741][(i + side + 3) % 3]
+        )
+    }
+  }
+}
+
 export function clearing(surface, lane, start, length) {
   const { config } = surface
   const s = start + length / 2
+  if (config.airfields.single) {
+    if (s < 850 && s > -850) return null
+    const n = Math.floor(start / length) + lane
+    const kind = ['farm', 'village', 'picnic', 'factory', 'farm', 'village'][
+      MathUtils.euclideanModulo(n, 6)
+    ]
+    const x = lane * config.valleySpacing + (n % 2 ? 1 : -1) * (225 + 80 * Math.abs(n % 4))
+    return { kind, x, s, height: 23, width: 120, length: 104, plant: kind === 'factory' }
+  }
   const row = MathUtils.euclideanModulo(Math.floor(start / length) + lane * 2, 6)
   if (row !== 3 && row !== 4) return null
   const plant = row === 3
@@ -280,10 +341,15 @@ export function landmarks(world, batch, lane, start, length, solids) {
   if (!lane && contains(carrier.s)) runway(batch, carrier, solids, true)
   for (let i = 0; i < airfields.locations.length; i++) {
     const cycle = Math.ceil((start - airfields.locations[i].s) / airfields.interval)
+    if (airfields.single && (lane || cycle)) continue
     const site = airfield(config, lane, cycle, i)
     if (contains(site.s)) runway(batch, site, solids, false)
   }
   const site = clearing(surface, lane, start, length)
-  if (site) (site.plant ? factory : picnic)(batch, site, solids)
+  if (site) {
+    const draw =
+      site.kind === 'farm' || site.kind === 'village' ? settlement : site.plant ? factory : picnic
+    draw(batch, site, solids)
+  }
   return site
 }

@@ -40,6 +40,7 @@ def check(browser, touch):
         page.goto(STORE)
         game = page.frame_locator('iframe')
         expect(game.locator('#versions')).to_be_visible()
+        game.locator('#waves').click()
         game.locator('#classic').click()
         expect(game.locator('#runway')).to_contain_text('Carrier')
         expect(game.locator('#speed')).to_have_text('0')

@@ -102,6 +102,7 @@ def exercise(page, url, mission):
     page.goto(url)
     expect(page.locator('#versions')).to_be_visible()
     assert get(url + 'state')['state'] is None
+    page.locator('#waves').click()
     page.locator('#classic').click()
     initial = tracked('mission ready', lambda s: s['status'] == 'ready')
     expect(page.locator('#link')).to_have_text('Tracking')
@@ -162,6 +163,7 @@ def exercise(page, url, mission):
 
 def departure(page, url):
     page.goto(url)
+    page.locator('#waves').click()
     page.locator('#modern').click()
     ready = wait_for(url, 'carrier', lambda r: r['connected'] and r['state'])
     assert ready['player']['grounded'] and ready['player']['speed'] == 0
