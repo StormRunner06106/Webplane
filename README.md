@@ -2,7 +2,7 @@
 
 [**Play Skystrike in your browser**](https://stormrunner06106.github.io/Webplane/) on desktop, tablet or phone. No installation or account is required.
 
-Escort a bomber across a river plain, defend your carrier and fight enemy squadrons in a propeller fighter or a twin-engine jet. Skystrike is a single-player arcade flight game built with Three.js and Rust.
+Escort a bomber across a river plain, defend your carrier or fly against friends over River Pass. Skystrike is a browser flight game built with Three.js and Rust.
 
 [![Choose the Classic propeller fighter or the Modern jet in Skystrike.](docs/skystrike.png)](https://stormrunner06106.github.io/Webplane/)
 
@@ -25,6 +25,29 @@ Choose the size of each force, then select **Classic** or **Modern**. Your side 
 - **Protect the carrier.** Watch the bomber and carrier health bars. Enemy strike aircraft come in from the flanks. If you lose the bomber, the carrier or your aircraft, the mission ends.
 - **Break contact.** Enemy pilots accelerate to intercept, slow for tight turns and break away after firing. Groups of up to four share bomber sightings and split up to engage escorts. A ridge can hide you while they search. Heavily damaged fighters pull away for a few seconds before rejoining.
 - **Watch the runway.** Three gun batteries cover the airfield. You can destroy them and land from either end. Fly over fields, villages and factories to approach from another direction.
+
+## Multiplayer
+
+[Open River Pass](https://stormrunner06106.github.io/Webplane/?mode=multi). Choose a pilot ID and **Team A** (carrier) or **Team B** (land airstrip). The host selects Classic or Modern and clicks **Create session**. Other pilots select **Join** beside the host's ID. The clock starts when both teams have pilots. Each side has eight roster slots.
+
+- Hold **Tab** or tap **Teams** for pilot IDs, kills, deaths, lives, HP and countdowns. A target lock shows the opposing pilot's ID and distance. Friendly fire is off.
+- Each pilot starts with three lives. Every shootdown counts. After the first two losses, wait 20 seconds to respawn at home with full HP and five seconds of protection. A pilot waiting to respawn still counts as alive. After the third loss, the pilot stays eliminated. Leaving forfeits remaining lives. The last team with lives wins.
+- Land on the green runway by the river and slow to 20 m/s or below to repair 20 HP per second. Try the arch and cave west of the runway. Keep your wings level through the openings.
+- Keep the host tab visible. Switching away pauses the match and all countdowns. **Esc** pauses the match for the host and opens a personal menu for guests. Ending the session or closing the host tab removes it from the lobby.
+
+### Play together
+
+**On one computer**, open two windows in the same browser profile at the same game URL. Keep both windows visible. The standalone game and GitHub Pages use browser messaging by default. A locally served game connects to its WebSocket server automatically.
+
+**On the same trusted network**, run this command once on the host computer from the project directory.
+
+```sh
+cargo run --locked --release --manifest-path backend/Cargo.toml -- 8766 --lan
+```
+
+Everyone opens `http://<host-LAN-IPv4>:8766/?mode=multi` in a WebGL 2 browser. Guests need only the browser. Keep the terminal open until everyone finishes.
+
+**Across networks**, the GitHub Pages site needs a shared [WebSocket relay](backend/README.md#multiplayer-relay). Enter its `wss://` address under **Connection settings** and press **Connect** on each device. GitHub Pages serves the game files only. Rooms, pilot names and scores live in memory. Use a trusted host, since the host browser simulates the match.
 
 ## Waves and test flight
 
@@ -103,7 +126,7 @@ On a touchscreen, drag the stick to fly, hold either side of the scenery to look
 2. **Fly in the browser.** The browser applies controls, simulates combat and animates the instruments every frame. Both modes use the same [Rust pilot compiled to WebAssembly](ai/README.md) for enemy combat. [Bomber escort](src/escort.js) staggers pilot decisions on the flight simulation clock. Waves uses a dedicated Web Worker for each pilot when available.
 3. **Track the flight.** The browser reports aircraft, controls, camera, projectiles, HUD, score and wave progress up to 12 times a second during flight, plus immediate updates for mode and view changes. Rust validates each report and keeps the latest snapshot in memory. If the connection drops, the game continues and shows **Local flight** while it retries.
 
-Open the address printed by the launcher with `/mission.json` appended to inspect the starting data or `/state` to inspect the latest snapshot. Only the newest game connection is tracked. Closing the server clears the snapshot. The [mission service](backend/README.md) listens only on this computer.
+Open the address printed by the launcher with `/mission.json` appended to inspect the starting data or `/state` to inspect the latest snapshot. Only the newest solo game connection is tracked. Closing the server clears the snapshot. The [mission service](backend/README.md) limits tracking to this computer. Multiplayer uses a separate `/rooms` connection for listings, admission, pilot controls and match updates.
 
 To change the scenario, edit the two JSON files and restart the service. For example, set `player.start` to `"airborne"` and `player.position[1]` to `150` in `backend/mission.json` to spawn at 150 meters with airborne opponents. Rebuild the HTML to include the change in offline flights.
 
@@ -130,6 +153,7 @@ Skystrike requests the high-performance WebGL 2 adapter. The browser chooses the
 
 ```sh
 python test/connected.py
+python test/multiplayer.py
 python test/offline.py
 python test/embed.py
 python ai/check_workers.py

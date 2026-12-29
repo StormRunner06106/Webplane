@@ -23,8 +23,36 @@
         <div class="brand">SKY<span>STRIKE</span></div>
         <div id="modes" role="group" aria-label="Game mode">
           <button id="single" aria-pressed="true">Single player</button>
+          <button id="multi" aria-pressed="false">Multiplayer</button>
           <button id="waves" aria-pressed="false">Waves</button>
           <button id="test-flight" role="switch" aria-checked="false" aria-keyshortcuts="T">Test flight<kbd>T</kbd></button>
+        </div>
+        <div id="lobby" hidden>
+          <div class="room-top"><strong>River Pass</strong><span id="connection" role="status"></span></div>
+          <p>Three lives each · 20s to respawn · Last team flying wins</p>
+          <div class="lobby-body">
+            <div>
+              <label for="callsign">Pilot ID</label>
+              <input id="callsign" placeholder="SkyHunter" autocomplete="off" maxlength="16" spellcheck="false"/>
+              <div class="team-choice" role="group" aria-label="Choose your team">
+                <button id="team-a" aria-pressed="false">Team A<small>Carrier</small></button>
+                <button id="team-b" aria-pressed="false">Team B<small>Airstrip</small></button>
+              </div>
+              <div class="room-actions">
+                <select id="era" aria-label="Aircraft for new session"><option value="jet">Modern</option><option value="prop">Classic</option></select>
+                <button id="create-room">Create session</button>
+              </div>
+            </div>
+            <div>
+              <div class="room-top"><b>Open sessions</b><span id="room-count"></span></div>
+              <div id="rooms"></div>
+            </div>
+          </div>
+          <p id="lobby-message" role="status">Enter a pilot ID and choose your team to create or join.</p>
+          <details id="network"><summary>Connection settings</summary>
+            <div class="room-actions"><input id="endpoint" aria-label="WebSocket server" placeholder="wss://your-server/rooms" /><button id="connect">Connect</button></div>
+            <button id="local-rooms">Use browser tabs only</button>
+          </details>
         </div>
         <div id="briefing">
           <div class="orders"><strong>Bomber escort</strong><span>Protect the bomber and carrier through three strikes on the enemy runway.</span></div>
@@ -234,6 +262,19 @@
           <button id="resume">Resume flight</button>
           <button id="restart">Restart · Choose aircraft</button>
         </section>
+      </div>
+      <div id="match-ui" hidden>
+        <div id="match-actions"><button id="show-board">Tab · Teams</button><button id="exit-match">Leave</button></div>
+        <div id="feed" role="status" hidden></div>
+        <div id="route"></div>
+        <div id="match-status" hidden><strong id="match-title"></strong><span id="match-info"></span>
+          <button id="match-resume" hidden>Resume</button></div>
+        <div id="board" hidden>
+          <div class="room-top"><strong id="board-title">River Pass</strong><button id="board-close">Close</button></div>
+          <div id="teams"></div>
+          <p>Land on the green runway and slow to 20 m/s to repair. Fly through the arch and the cave along the west bank.</p>
+          <button id="board-exit">Leave session</button>
+        </div>
       </div>
       <noscript>Enable JavaScript to fly Skystrike.</noscript>
     </main>

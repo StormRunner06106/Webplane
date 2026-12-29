@@ -169,7 +169,7 @@ export class MissionLink {
   }
 
   track(game, force = false) {
-    if (game.mode === 'select') return
+    if (game.mode === 'select' || game.mode === 'online') return
     if (!this.accepted || this.stopped || this.socket.readyState !== WebSocket.OPEN) return
     const now = performance.now()
     const changed = game.mode !== this.mode || game.camera.side !== this.side

@@ -1,6 +1,8 @@
 import './style.css'
 import './selection.css'
 import './escort.css'
+import './multiplayer.css'
+import { Multiplayer } from './multiplayer.js'
 import * as THREE from 'three'
 import { Valley } from './world.js'
 import { MissionLink } from './link.js'
@@ -88,14 +90,15 @@ class Game {
     elem('resume').onclick = () => this.resume()
     elem('restart').onclick = () => this.select()
     const mode = new URLSearchParams(location.search).get('mode')
+    this.online = new Multiplayer(this)
     this.configureForces()
-    this.chooseMode(['test', 'waves'].includes(mode) ? mode : 'single')
-    for (const id of ['single', 'waves']) elem(id).onclick = () => this.chooseMode(id)
+    this.chooseMode(['test', 'waves', 'multi'].includes(mode) ? mode : 'single')
+    for (const id of ['single', 'waves', 'multi']) elem(id).onclick = () => this.chooseMode(id)
     elem('test-flight').onclick = () => this.chooseTest(!this.testFlight)
     elem('classic').onclick = () => this.start(false)
     elem('modern').onclick = () => this.start(true)
     elem('land').onclick = () => {
-      if (this.active) this.mission.assistLanding()
+      if (this.active) this.land()
     }
     window.addEventListener('resize', () => this.resize())
     this.select()
@@ -104,7 +107,12 @@ class Game {
   }
 
   get active() {
-    return this.mode === 'flying' || this.mode === 'ready'
+    return this.mode === 'flying' || this.mode === 'ready' || (this.mode === 'online' && this.online.playing)
+  }
+
+  land() {
+    if (this.mode === 'online') this.online.assist = true
+    else this.mission.assistLanding()
   }
 
   resize() {
@@ -196,11 +204,12 @@ class Game {
   }
 
   chooseMode(mode) {
+    this.online.show(mode === 'multi')
     this.testFlight = mode === 'test'
     if (!this.testFlight) this.combatMode = mode
     this.single = mode === 'single'
     elem('briefing').hidden = !this.single
-    elem('mode-note').hidden = this.single
+    elem('mode-note').hidden = this.single || mode === 'multi'
     elem('mode-note').textContent = this.testFlight
       ? 'Practice takeoffs, combat controls and landings without enemies.'
       : 'Survive successive waves of enemy fighters in the alpine valley.'
@@ -209,9 +218,9 @@ class Game {
     elem('waves').setAttribute('aria-pressed', String(mode === 'waves'))
   }
 
-  start(modern) {
+  start(modern, arena = false) {
     if (this.mode !== 'select') return
-    const forces = this.single
+    const forces = arena ? {arena:true} : this.single
       ? { friendly: elem('friendly').valueAsNumber, enemy: elem('enemy').valueAsNumber }
       : null
     if (!this.mission) {
@@ -234,8 +243,8 @@ class Game {
     this.input = this.controls.sample()
     this.aircraft.visible = true
     setupHud(this.mission.definition, this.testFlight)
-    this.mode = this.single ? 'flying' : 'ready'
-    if (this.single) unlockAudio()
+    this.mode = arena ? 'online' : this.single ? 'flying' : 'ready'
+    if (this.single || arena) unlockAudio()
     this.time = 0
     elem('versions').hidden = true
     elem('hud').hidden = elem('targets').hidden = false
@@ -244,6 +253,7 @@ class Game {
   }
 
   pause() {
+    if (this.mode === 'online') return this.online.pause()
     if (this.mode === 'paused') this.resume()
     else if (this.active) this.dialog(false)
   }
@@ -320,6 +330,10 @@ class Game {
   frame(now) {
     const dt = THREE.MathUtils.clamp((now - this.last) / 1000, 0, 0.1)
     this.last = now
+    if (this.mode === 'online') {
+      this.online.tick(dt)
+      return
+    }
     if (this.mode === 'outcome') {
       this.mission.escort.aftermath(dt)
       this.draw()

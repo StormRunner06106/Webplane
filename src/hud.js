@@ -67,7 +67,7 @@ function circle(r, stroke, fill, line = 1.8, x = 0, y = 0) {
     ctx.stroke()
   }
 }
-function radar({ enemies, player, combat, definition, escort }, lock, t) {
+function radar({ enemies, player, combat, definition, escort, teammates }, lock, t) {
   ctx.setTransform(1, 0, 0, 1, 180, 180)
   ctx.clearRect(-180, -180, 360, 360)
   circle(173, '#ffffffb8', '#08253ac9', 3)
@@ -129,6 +129,7 @@ function radar({ enemies, player, combat, definition, escort }, lock, t) {
   }
   for (const e of enemies) if (!e.waiting) contact(e.position, e === lock, false)
   if (escort) for (const p of escort.friends) if (!p.waiting) contact(p.position, false, false, p)
+  if (teammates) for (const p of teammates) contact(p.position, false, false, p)
   for (const r of combat.rounds) if (r.kind === 'hostile') contact(r.position, false, true)
   ctx.beginPath()
   ctx.moveTo(0, -20)
@@ -203,7 +204,7 @@ function marker(i, enemy, camera, locked) {
     my = y
     symbol.style.setProperty('--width', Math.min(170, Math.max(46, size * 2.4)) + 'px')
     symbol.lastElementChild.textContent =
-      Math.round(enemy.position.distanceTo(camera.plane.position)) + ' m'
+      (enemy.name ? enemy.name + ' · ' : '') + Math.round(enemy.position.distanceTo(camera.plane.position)) + ' m'
   }
   symbol.style.transform =
     'translate(-50%,-50%) translate(' +
@@ -426,7 +427,7 @@ export function redraw(mission, camera, time) {
       .sort((a, b) => range(a) - range(b))
       .slice(0, 8)
   }
-  contacts.forEach((enemy, i) => marker(i, enemy, camera, mission.modern && enemy === lock))
+  contacts.forEach((enemy, i) => marker(i, enemy, camera, (mission.modern || mission.arena) && enemy === lock))
   while (symbols.length > contacts.length) symbols.pop().remove()
   const side = camera.side
   elem('look').hidden = !side

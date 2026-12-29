@@ -137,6 +137,21 @@ export class Combat {
     return nearest
   }
 
+  // Display a round from the match host. Its hit tests and guidance are
+  // already simulated there, so the viewer only animates the model/trail.
+  remoteRound(kind, opposing) {
+    const mesh = new Mesh(kind === 'gun' ? tracer : kind === 'bomb' ? bombBody : rocket,
+      kind === 'bomb' ? casing : opposing ? red : kind === 'interceptor' ? cyan : white)
+    this.scene.add(mesh)
+    const shot = {kind,mesh,position:mesh.position,velocity:new Vector3(),ttl:1,viewUntil:Infinity}
+    if (kind !== 'gun' && kind !== 'bomb') {
+      shot.trail = new MissileTrail(opposing ? 'hostile' : kind)
+      this.trails.add(shot.trail)
+      this.scene.add(shot.trail)
+    }
+    return shot
+  }
+
   launch(plane, target, kind) {
     const interceptor = kind === 'interceptor'
     const hostile = kind === 'hostile'
@@ -400,13 +415,16 @@ export class Combat {
             .normalize()
         }
       } else point.addScaledVector(shot.velocity, -dt / steps)
-      if (!this.impacts) {
-        this.impacts = new Impacts()
-        this.scene.add(this.impacts)
-      }
       const destroyed = !shot.hostile && mission.defenses?.strike(mission, point, shot.kind, gun)
       const heavy = shot.kind !== 'gun' || destroyed
-      this.impacts.burst(point, this.time, heavy, surface, surfaceNormal)
+      if (mission.arena) mission.surfaceHit(shot, point, surface, surfaceNormal)
+      else {
+        if (!this.impacts) {
+          this.impacts = new Impacts()
+          this.scene.add(this.impacts)
+        }
+        this.impacts.burst(point, this.time, heavy, surface, surfaceNormal)
+      }
       if (mission.arena && shot.kind === 'bomb') mission.blast(point)
       if (shot.objective) mission.escort.impact(shot.objective, point)
       else if (shot.kind === 'bomb' && !destroyed && !mission.combat.incoming)

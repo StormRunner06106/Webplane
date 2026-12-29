@@ -33,6 +33,20 @@ class Sortie extends Mission {
     this.match.damage(this.player.id, enemy.id, damage)
   }
 
+  surfaceHit(shot, point, surface, normal) {
+    const b = this.match
+    b.impacts.push({
+      id: ++b.sequence,
+      time: b.time,
+      key: this.player.id + '/' + shot.id,
+      heavy: shot.kind !== 'gun',
+      point: xyz(point),
+      surface,
+      normal: xyz(normal),
+    })
+    if (b.impacts.length > 64) b.impacts.shift()
+  }
+
   blast(point) {
     for (const enemy of this.enemies) {
       const distance = enemy.position.distanceTo(point)
@@ -48,12 +62,14 @@ class Sortie extends Mission {
 
 export class Battle {
   pilots = new Map()
+  departed = []
   time = 0
   remainder = 0
   started = false
   paused = false
   winner = null
   events = []
+  impacts = []
   sequence = 0
 
   constructor(definition, world, modern) {
@@ -80,7 +96,10 @@ export class Battle {
     if (this.pilots.has(id)) return 'Already flying'
     for (const p of this.pilots.values())
       if (p.name.toLowerCase() === name.toLowerCase()) return 'Callsign taken'
-    if (this.count(team) >= teamLimit) return 'Team full'
+    if (this.departed.some((p) => p.name.toLowerCase() === name.toLowerCase()))
+      return 'This pilot has already left the match'
+    if (this.count(team) + this.departed.filter((p) => p.team === team).length >= teamLimit)
+      return 'Team full'
     const sortie = new Sortie(
       new Group(),
       this.definition,
@@ -126,6 +145,14 @@ export class Battle {
   remove(id) {
     const p = this.pilots.get(id)
     if (!p) return
+    // Leaving forfeits unused lives. Preserve the row and kill credit through
+    // the result screen, including a kill awarded after the shooter leaves.
+    if (this.started && !this.winner) {
+      const { name, team, kills, deaths, lives } = p
+      const row = { name, team, kills, deaths, lives: 0, left: lives > 0 }
+      this.departed.push(row)
+      for (const other of this.pilots.values()) if (other.attacker === p) other.attacker = row
+    }
     p.sortie.player.health = 0
     p.sortie.clear()
     p.sortie.player.dispose()
@@ -253,6 +280,7 @@ export class Battle {
         pos: xyz(a.position),
         vel: xyz(a.velocity),
         q: a.mesh.quaternion.toArray().map((v) => Math.round(v * 10000) / 10000),
+        frame: a.airframe.toArray().map((v) => Math.round(v * 10000) / 10000),
         bank: rounded(a.bank),
         speed: rounded(a.speed),
         heading: rounded(a.heading),
@@ -289,8 +317,10 @@ export class Battle {
       paused: this.paused,
       winner: this.winner,
       pilots,
+      departed: this.departed.map((p) => ({ ...p })),
       shots,
       events: this.events.slice(),
+      impacts: this.impacts.filter((hit) => this.time - hit.time < 0.25),
     }
   }
 }

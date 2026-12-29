@@ -101,6 +101,44 @@ test('repair requires a controlled touchdown and slow roll on the central field'
   assert.equal(p.health, 100)
 })
 
+test('leaving never restores three lives or erases a pilot from the final standings', () => {
+  const { match } = duel()
+  match.join('3', 'Wing', 'B')
+  match.update(6)
+  match.damage('2', '1', 40)
+  match.remove('2')
+  assert.equal(match.winner, null)
+  assert.ok(match.join('4', 'falcon', 'B'))
+  match.down('1', 'Terrain')
+  match.remove('3')
+  assert.equal(match.winner, 'A')
+  assert.deepEqual(match.snapshot().departed[0], {
+    name: 'Falcon',
+    team: 'B',
+    kills: 1,
+    deaths: 0,
+    lives: 0,
+    left: true,
+  })
+})
+
+test('a bomb creates a short-lived surface impact for both clients', () => {
+  const { match, a } = duel()
+  const p = a.sortie.player
+  p.grounded = false
+  p.position.set(0, 80, -1100)
+  p.speed = p.throttle = 90
+  p.sync()
+  match.controls('1', { bomb: true })
+  for (let i = 0; i < 60 && !match.impacts.length; i++) match.update(0.1)
+  const [hit] = match.snapshot().impacts
+  assert.ok(hit.heavy)
+  assert.match(hit.key, /^1\//)
+  assert.ok(hit.point.every(Number.isFinite))
+  match.update(0.4)
+  assert.deepEqual(match.snapshot().impacts, [])
+})
+
 test('arch and cave have flyable centers and lethal walls, including outside streamed sections', () => {
   for (const pass of config.arena.passes) {
     const { world, match, a } = duel(false)

@@ -1,0 +1,417 @@
+#versions.networked {
+  display: flex;
+  gap: 0;
+}
+.networked h1,
+.networked .choices,
+.arena #link,
+.arena .score {
+  display: none;
+}
+#lobby,
+#board,
+#match-status {
+  width: min(780px, 94vw);
+  border: 1px solid #b6d6f35c;
+  border-radius: 18px;
+  background: linear-gradient(125deg, #133855fa, #071c32fa);
+  box-shadow: 0 22px 54px #021a3659;
+  padding: 24px;
+  text-align: left;
+}
+.room-top,
+.room-actions,
+.team-choice,
+#rooms > div,
+#match-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.room-top strong,
+#match-title {
+  font: italic 900 34px/1 Condensed;
+  text-transform: uppercase;
+}
+#lobby p,
+#board p,
+#match-info {
+  font-size: 14px;
+  color: #b9d3e9;
+  line-height: 1.4;
+  margin: 8px 0 16px;
+}
+#lobby label,
+#lobby b,
+#lobby summary,
+#connection,
+#room-count {
+  font: 700 16px/1.1 Condensed;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+#lobby summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #aed0e8;
+}
+#lobby details[open] .room-actions {
+  margin: 10px 0;
+}
+#lobby #lobby-message {
+  margin: 14px 0 10px;
+  color: var(--gold);
+}
+#connection,
+#room-count {
+  color: #83eaff;
+  max-width: 58%;
+  overflow-wrap: anywhere;
+}
+.lobby-body,
+#teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.lobby-body > div {
+  min-width: 0;
+  background: #051b2fc4;
+  border-radius: 12px;
+  padding: 15px;
+}
+#lobby button,
+#match-ui button,
+#lobby input,
+#lobby select {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid #97b8df61;
+  border-radius: 9px;
+  background: #214969;
+  color: white;
+  font: 700 16px Barlow;
+  margin: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  pointer-events: auto;
+}
+#lobby input {
+  background: #051829;
+  width: 100%;
+  user-select: text;
+  min-width: 0;
+}
+#lobby #callsign {
+  margin-top: 7px;
+}
+#lobby select {
+  min-width: 0;
+}
+#lobby button:hover,
+#match-ui button:hover {
+  filter: brightness(1.12);
+}
+#lobby button[aria-pressed='true'],
+#lobby #create-room,
+#match-ui #match-resume {
+  background: var(--gold);
+  color: #0b2439;
+}
+#lobby #team-a[aria-pressed='true'] {
+  background: #76e6fc;
+}
+#lobby #team-b[aria-pressed='true'] {
+  background: #ff9788;
+}
+.team-choice {
+  margin-block: 10px;
+}
+.team-choice button,
+#create-room {
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+#lobby small {
+  display: block;
+  font: 700 13px Barlow;
+  letter-spacing: normal;
+  text-transform: none;
+}
+#rooms {
+  margin-top: 10px;
+  max-height: 185px;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+#rooms > div {
+  padding: 7px 0;
+  border-top: 1px solid #8dbada36;
+}
+#rooms b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  text-transform: none;
+}
+#rooms small {
+  color: #a5c5db;
+}
+#rooms button {
+  background: #46daee;
+  color: #0c2743;
+}
+#match-ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  text-shadow: var(--shadow);
+}
+#match-actions {
+  position: absolute;
+  top: calc(var(--top) + 52px);
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 5px;
+}
+#match-actions button {
+  background: #07233bda;
+  font: 700 14px Condensed;
+  min-height: 30px;
+  padding: 5px 11px;
+  text-transform: uppercase;
+}
+#feed,
+#match-status,
+#board {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+#feed {
+  left: var(--edge);
+  transform: none;
+  top: calc(var(--top) + 90px);
+  background: #05233ce6;
+  color: #8ff3ff;
+  padding: 7px 14px;
+  border-radius: 9px;
+  text-align: center;
+  max-width: 30vw;
+  width: max-content;
+  font-size: 15px;
+}
+#match-status {
+  top: 47%;
+  text-align: center;
+  width: min(448px, 92vw);
+  padding: 18px;
+}
+#match-info {
+  display: block;
+  margin: 6px 0;
+}
+#match-ui #match-resume {
+  margin: 12px auto 0;
+}
+#board {
+  top: 50%;
+  pointer-events: auto;
+  touch-action: pan-y;
+  overflow: auto;
+  max-height: 95%;
+  width: min(890px, 94vw);
+  box-shadow: 0 0 0 100vmax #0515258c;
+}
+#teams {
+  gap: 13px;
+  align-items: start;
+  margin: 16px 0;
+}
+#teams table {
+  background: #00132491;
+  border-collapse: collapse;
+  font: 700 17px Condensed;
+  text-align: center;
+}
+#teams caption {
+  background: #62e1fb;
+  text-align: left;
+  color: #0a233b;
+  font-size: 20px;
+  text-transform: uppercase;
+  padding: 7px 10px;
+}
+#teams table:last-child caption {
+  background: #ff9487;
+}
+#teams th,
+#teams td {
+  padding: 6px 3px;
+  border-bottom: 1px solid #52677b;
+}
+#teams th {
+  color: #b2cbe0;
+}
+#teams tr.self {
+  color: var(--gold);
+}
+#teams :is(th, td):first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+  max-width: 135px;
+  padding-left: 9px;
+}
+#board-exit {
+  margin-left: auto !important;
+}
+.course-mark {
+  position: absolute;
+  transform: translate(-50%, -170%);
+  font: 700 13px Condensed;
+  padding: 3px 7px;
+  color: #ffe37f;
+  background: #072036cf;
+  white-space: nowrap;
+  border-radius: 5px;
+  text-transform: uppercase;
+}
+.course-mark.heal {
+  color: #8bffc1;
+  transform: translate(44px, 5px);
+}
+.arena #launch,
+.arena #warning strong {
+  top: calc(var(--top) + 92px);
+}
+.arena #warning:not([hidden]) ~ #hud #launch {
+  display: none;
+}
+.arena #message {
+  top: 32%;
+}
+@media (max-width: 680px) {
+  #modes {
+    max-width: 99vw;
+    gap: 1px;
+    padding: 4px;
+  }
+  #modes button {
+    font-size: clamp(12px, 3.55vw, 15px);
+    padding: 10px 1.8vw;
+    white-space: nowrap;
+  }
+  #modes kbd {
+    display: none;
+  }
+  #lobby,
+  #board {
+    padding: 15px;
+  }
+  #lobby p,
+  #board p {
+    font-size: 13px;
+    margin-bottom: 9px;
+  }
+  .room-top strong,
+  #match-title {
+    font-size: 25px;
+  }
+  #connection {
+    font-size: 13px;
+  }
+  #teams,
+  .lobby-body {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .lobby-body > div {
+    padding: 10px;
+  }
+  #teams table {
+    font-size: 15px;
+  }
+  #rooms {
+    max-height: 130px;
+  }
+  #match-actions {
+    top: calc(var(--safe-top) + 184px);
+  }
+  .arena #launch,
+  .arena #warning strong {
+    top: calc(var(--safe-top) + 222px);
+  }
+  #feed {
+    top: 60%;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 90vw;
+  }
+  .course-mark.heal {
+    transform: translate(20px, 25px);
+  }
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  #versions.networked {
+    display: grid;
+    grid-template-columns: 30% 1fr;
+    grid-template-rows: auto auto;
+    gap: 5px;
+  }
+  #lobby {
+    grid-column: 1/-1;
+    width: min(96vw, 780px);
+    padding: 10px 14px;
+    justify-self: center;
+  }
+  .lobby-body {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .lobby-body > div {
+    padding: 9px;
+  }
+  .team-choice {
+    margin-block: 5px;
+  }
+  #lobby button,
+  #lobby input,
+  #lobby select {
+    padding: 4px 8px;
+    min-height: 29px;
+    font-size: 14px;
+  }
+  #lobby p,
+  #lobby #lobby-message {
+    margin: 4px 0;
+    font-size: 12px;
+  }
+  #rooms {
+    max-height: 134px;
+  }
+  #lobby strong {
+    font-size: 23px;
+  }
+  #match-actions {
+    top: calc(var(--safe-top) + 47px);
+  }
+  .arena #launch,
+  .arena #warning strong {
+    top: calc(var(--safe-top) + 82px);
+  }
+  #feed {
+    top: auto;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 44vw;
+    font-size: 13px;
+    padding: 4px 8px;
+  }
+  #modes button {
+    font-size: 13px;
+    padding: 7px 9px;
+  }
+}

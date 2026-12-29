@@ -31,7 +31,7 @@ export class Controls {
       if (event.altKey || event.metaKey) return
       const code = event.code
       if (game.mode === 'select') {
-        if (event.target instanceof HTMLInputElement) return
+        if (game.combatMode === 'multi' && !game.testFlight || event.target instanceof HTMLInputElement) return
         if (!event.ctrlKey && !event.repeat && code === 'KeyT') game.chooseTest(!game.testFlight)
         if (!event.ctrlKey && !event.repeat && (code === 'Digit1' || code === 'Digit2')) {
           game.start(code === 'Digit2')
@@ -47,7 +47,12 @@ export class Controls {
       }
       if (code === 'KeyM' && !event.repeat) game.sound()
       if (code === 'KeyC' && !event.repeat && game.active) game.switchCamera()
-      if (code === 'KeyL' && !event.repeat && game.active) game.mission.assistLanding()
+      if (code === 'Tab' && game.mode === 'online') {
+        event.preventDefault()
+        if (!event.repeat) game.online.board(true)
+        return
+      }
+      if (code === 'KeyL' && !event.repeat && game.active) game.land()
       if (!game.active) {
         if (code === 'Space' && event.repeat) event.preventDefault()
         return
@@ -56,7 +61,10 @@ export class Controls {
       event.preventDefault()
       if (!event.repeat) this.press(code)
     })
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code))
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code)
+      if (e.code === 'Tab' && game.mode === 'online') game.online.board(false)
+    })
     const suspend = () => {
       this.clear()
       if (game.mode === 'flying') game.pause()
