@@ -107,6 +107,35 @@
 #lobby #callsign {
   margin-top: 7px;
 }
+#invite {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border: 1px solid #6bdff766;
+  border-radius: 12px;
+  background: #08243e;
+  margin-bottom: 14px;
+  padding: 5px 5px 5px 15px;
+}
+#invite label {
+  flex: none;
+  color: #83eaff;
+}
+#lobby #invite-url {
+  border: 0;
+  border-radius: 0;
+  border-left: 1px solid #6bdff74d;
+  background: transparent;
+  padding: 2px 0 2px 13px;
+  min-height: 24px;
+  font: 600 16px Barlow, sans-serif;
+}
+#lobby #copy-invite {
+  flex: 0 0 100px;
+  gap: 7px;
+  background: #76e6fc;
+  color: #0b2439;
+}
 #lobby select {
   min-width: 0;
 }
@@ -293,6 +322,23 @@
   top: 32%;
 }
 @media (max-width: 680px) {
+  #invite {
+    gap: 5px;
+    padding: 4px 4px 4px 10px;
+    margin-bottom: 10px;
+  }
+  #lobby #invite-url {
+    padding-left: 8px;
+    font-size: 14px;
+  }
+  #lobby #copy-invite {
+    flex-basis: 68px;
+    padding: 5px;
+    font-size: 15px;
+  }
+  #copy-invite svg {
+    display: none;
+  }
   #modes {
     max-width: 99vw;
     gap: 1px;
@@ -353,7 +399,34 @@
     transform: translate(20px, 25px);
   }
 }
+@media (max-width: 505px) {
+  #invite {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px;
+    padding: 6px 10px;
+  }
+  #lobby #invite-url {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding: 0;
+    border: 0;
+    font: 700 clamp(13px, 4.2vw, 17px) Condensed, sans-serif;
+  }
+  #lobby #copy-invite {
+    min-height: 32px;
+    min-width: 76px;
+    padding: 4px 9px;
+  }
+  #copy-invite svg {
+    display: block;
+  }
+}
 @media (orientation: landscape) and (max-height: 530px) {
+  #invite {
+    margin-bottom: 5px;
+    padding-block: 3px;
+  }
   #versions.networked {
     display: grid;
     grid-template-columns: 30% 1fr;

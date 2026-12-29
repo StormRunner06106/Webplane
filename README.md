@@ -45,7 +45,7 @@ Choose the size of each force, then select **Classic** or **Modern**. Your side 
 cargo run --locked --release --manifest-path backend/Cargo.toml -- 8766 --lan
 ```
 
-Everyone opens `http://<host-LAN-IPv4>:8766/?mode=multi` in a WebGL 2 browser. Guests need only the browser. Keep the terminal open until everyone finishes.
+Click **Copy** beside **LAN link** above the session form. Send that link to everyone on your network. If you opened the lobby on `localhost`, use `http://<host-LAN-IPv4>:8766/?mode=multi` instead. Guests need only a WebGL 2 browser. Keep the server running and the host tab visible until everyone finishes.
 
 **Across networks**, the GitHub Pages site needs a shared [WebSocket relay](backend/README.md#multiplayer-relay). Enter its `wss://` address under **Connection settings** and press **Connect** on each device. GitHub Pages serves the game files only. Rooms, pilot names and scores live in memory. Use a trusted host, since the host browser simulates the match.
 

@@ -30,6 +30,17 @@
         <div id="lobby" hidden>
           <div class="room-top"><strong>River Pass</strong><span id="connection" role="status"></span></div>
           <p>Three lives each · 20s to respawn · Last team flying wins</p>
+          <div id="invite" hidden>
+            <label for="invite-url">LAN link</label>
+            <input id="invite-url" readonly spellcheck="false" />
+            <button id="copy-invite" type="button" aria-live="polite">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+                <rect x="8" y="8" width="13" height="13" rx="2"/>
+                <path d="M15 5V3H3V15H5"/>
+              </svg>
+              <span id="copy-label">Copy</span>
+            </button>
+          </div>
           <div class="lobby-body">
             <div>
               <label for="callsign">Pilot ID</label>

@@ -17,6 +17,43 @@ function node(tag, text) {
 const teamName = (team) => (team === 'A' ? 'Team A · Carrier' : 'Team B · Airstrip')
 const bearing = new Vector3()
 
+function setupInvite() {
+  const field = elem('invite-url')
+  const button = elem('copy-invite')
+  let reset
+  field.value = new URL('/?mode=multi', location.href).href
+  field.onclick = () => field.select()
+  button.onclick = async () => {
+    clearTimeout(reset)
+    let copied = false
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(field.value)
+        copied = true
+      }
+    } catch {
+      // Clipboard access can be denied even on a secure page.
+    }
+    if (!copied) {
+      // HTTP on a LAN typically has no asynchronous clipboard API.
+      field.focus({ preventScroll: true })
+      field.select()
+      try {
+        copied = document.execCommand('copy')
+      } catch {
+        // Keep the link selected for manual copying.
+      }
+    }
+    if (!copied) {
+      label('lobby-message', 'Link selected. Use your device’s Copy command to share it.')
+      return
+    }
+    button.focus({ preventScroll: true })
+    label('copy-label', 'Copied!')
+    reset = setTimeout(() => label('copy-label', 'Copy'), 1800)
+  }
+}
+
 export class Multiplayer {
   rooms = new Map()
   markers = []
@@ -24,6 +61,10 @@ export class Multiplayer {
     this.game = game
     const server = document.querySelector('meta[name="skystrike-rooms"]')
     this.endpoint = server ? new URL(server.content, location.href).href.replace(/^http/, 'ws') : ''
+    if (server && !/^(localhost$|127\.|0\.0\.0\.0$|\[::1\]$)/i.test(location.hostname)) {
+      this.inviteEndpoint = this.endpoint
+      setupInvite()
+    }
     const custom = new URLSearchParams(location.search).get('server')
     elem('endpoint').value = custom || this.endpoint
     if (custom) elem('network').open = true
@@ -75,6 +116,7 @@ export class Multiplayer {
   }
 
   disconnect() {
+    elem('invite').hidden = true
     clearInterval(this.heartbeat)
     clearTimeout(this.timer)
     this.pending = null
@@ -90,7 +132,10 @@ export class Multiplayer {
       this.link = new RoomLink(
         endpoint,
         (msg) => this.receive(msg),
-        (text) => label('connection', text),
+        (text) => {
+          label('connection', text)
+          elem('invite').hidden = !this.link?.id || this.link.socket?.url !== this.inviteEndpoint
+        },
       )
       this.endpoint = endpoint
       label('lobby-message', 'Enter a pilot ID and choose your team to create or join.')
