@@ -15,6 +15,11 @@ export function airfield(config, lane, cycle, slot) {
 }
 
 export function nearestField(config, x, s, slot) {
+  if (config.arenaActive) {
+    const [base, repair] = config.airfields.locations
+    if (slot !== undefined) return config.airfields.locations[slot]
+    return Math.hypot(x - base.x, s - base.s) < Math.hypot(x - repair.x, s - repair.s) ? base : repair
+  }
   if (config.airfields.single) return config.airfields.locations[0]
   const { interval, locations } = config.airfields
   const lane = Math.round(x / config.valleySpacing)
@@ -126,6 +131,15 @@ function runway(batch, site, solids, ship) {
     box(0, -2, 0, w, 1.85, d, grey)
   }
   box(0, -0.86, 0, w, 0.89, d, ship ? 0x485967 : 0x3e4850)
+  if (site.repair) {
+    for (const side of [-1, 1]) {
+      stripe(side * 15, 0, 12, d - 8, 0x008e78)
+      for (const s of [-145, -65, 0, 65, 145]) {
+        box(side * 15, 0.11, s, 8, 0, 2.8, 0xffffff)
+        box(side * 15, 0.11, s, 2.8, 0, 8, 0xffffff)
+      }
+    }
+  }
   for (let i = -d / 2 + 5; i < d / 2; i += 10) box(0, 0.056, i, w, 0, 0.07, 0x283b49)
   for (let i = -d / 2 + 8; i < d / 2; i += 16) stripe(0, i, 0.44, 8, ship ? gold : white)
   for (const side of [-1, 1]) {
@@ -318,6 +332,7 @@ export function clearing(surface, lane, start, length) {
   if (config.airfields.single) {
     if (s < 850 && s > -850) return null
     const n = Math.floor(start / length) + lane
+    if (config.arenaActive && !lane && n === 16) return null
     const kind = ['farm', 'village', 'picnic', 'factory', 'farm', 'village'][
       MathUtils.euclideanModulo(n, 6)
     ]

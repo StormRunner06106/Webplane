@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CloudLayer } from './clouds.js'
+import { drawPass, passContact } from './passes.js'
 import { bay, clearing, flatten, landmarks, nearestField, onStrip, stripAt } from './sites.js'
 
 const { sin, cos, max, abs, min, PI } = Math
@@ -118,7 +119,8 @@ class Terrain {
           airfields.interval
         ) -
         airfields.interval / 2
-    const detour = 1 - THREE.MathUtils.smoothstep(abs(bend), 392, 605)
+    const distance = this.config.arenaActive ? min(abs(bend), abs(s - airfields.locations[1].s)) : abs(bend)
+    const detour = 1 - THREE.MathUtils.smoothstep(distance, 392, 605)
     return valley * valleySpacing + THREE.MathUtils.lerp(offset, 170, detour)
   }
   relief(x, s, d, center) {
@@ -291,6 +293,9 @@ function makeBank(world, index, valley, detailed) {
   const start = span * index
   const solids = []
   const site = landmarks(world, batch, valley, start, span, solids)
+  if (world.config.arenaActive && !valley)
+    for (const pass of world.config.arena.passes)
+      if (pass.s >= start && pass.s < start + span) drawPass(batch, pass)
   for (const side of [-1, 1]) {
     let prev = surface.bankRow(index * rows, valley, side)
     for (let i = 1; i <= rows; i++) {
@@ -606,30 +611,28 @@ export class Valley {
 
   terrain = (x, s) => this.surface.heightAt(x, s)
 
-  setEscort(enabled) {
-    if (enabled === !!this.config.airfields.single) return
+  setEscort(enabled, arena = false) {
+    if (enabled === !!this.config.airfields.single && arena === !!this.config.arenaActive) return
     const base = this.original
-    const map = base.escort
+    const map = arena ? base.arena : base.escort
     this.config = enabled
       ? {
           ...base,
+          arenaActive: arena,
           valleySpacing: map.valleySpacing,
           terrain: { ...base.terrain, crestStart: map.crestStart },
           airfields: {
             ...base.airfields,
             single: true,
-            locations: [
-              {
-                ...map.field,
-                width: base.airfields.width,
-                length: base.airfields.length,
-              },
-            ],
+            locations: (arena ? [map.base, { ...map.repair, repair: true }] : [map.field]).map(site => ({
+              ...site, width: base.airfields.width, length: base.airfields.length
+            })),
           },
           forest: { ...base.forest, density: 0.62 },
         }
       : base
     this.surface = new Terrain(this.config)
+    this.arenaSolids = new Map()
     for (const { mesh } of this.sections.values()) this.discard(mesh)
     this.sections.clear()
     this.peaks.scale.set(enabled ? 1.45 : 1, enabled ? 0.78 : 1, enabled ? 1.45 : 1)
@@ -638,13 +641,29 @@ export class Valley {
   floor = (x, s) => stripAt(this.config, x, s)?.height ?? this.terrain(x, s)
 
   obstacle(point, radius = 0, ignore = null) {
+    if (this.config.arenaActive) {
+      for (const pass of this.config.arena.passes)
+        if (passContact(pass, point, radius)) return pass.name
+    }
     if (point.y > 90 + radius) return null
     const lane = Math.round(point.x / this.config.valleySpacing)
     const section = Math.floor(-point.z / span)
     for (let j = section - 1; j <= section + 1; j++) {
       const chunk = this.sections.get(lane + '/' + j)
-      if (!chunk) continue
-      for (const b of chunk.mesh.userData.solids) {
+      let solids = chunk?.mesh.userData.solids
+      // The host also resolves distant pilots outside its rendered sections.
+      if (this.config.arenaActive) {
+        const key = lane + '/' + j
+        if (!this.arenaSolids.has(key)) {
+          if (this.arenaSolids.size > 96) this.arenaSolids.clear()
+          const objects = []
+          landmarks(this, new Facets(), lane, j * span, span, objects)
+          this.arenaSolids.set(key, objects)
+        }
+        solids = this.arenaSolids.get(key)
+      }
+      if (!solids) continue
+      for (const b of solids) {
         // Aircraft can brush through foliage. Bullets and bombs still hit it.
         if (b.name === ignore) continue
         if (point.y > b.top + radius || point.y < b.bottom - radius) continue

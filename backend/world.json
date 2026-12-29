@@ -1,6 +1,16 @@
 {
   "seed": 0,
   "valleySpacing": 2000,
+  "arena": {
+    "valleySpacing": 2550,
+    "crestStart": 510,
+    "base": { "x": 0, "s": 4050, "height": 17 },
+    "repair": { "x": 0, "s": 2080, "height": 19 },
+    "passes": [
+      { "name": "Arch", "x": -172, "s": 1510, "height": 32, "radius": 10, "length": 9 },
+      { "name": "Cave", "x": -172, "s": 2610, "height": 32, "radius": 12, "length": 204 }
+    ]
+  },
   "escort": {
     "valleySpacing": 4800,
     "crestStart": 1350,

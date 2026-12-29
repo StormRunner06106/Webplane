@@ -97,16 +97,17 @@ export class Mission {
     this.wreckage?.dispose()
     this.wreckage = null
     this.defenses?.clear()
-    for (const e of this.enemies) e.dispose()
+    if (!this.arena) for (const e of this.enemies) e.dispose()
     this.enemies.length = 0
     this.combat.clear()
   }
 
   reset(modern = this.modern, testFlight = this.testFlight, forces = null) {
     this.clear()
-    this.world?.setEscort?.(!!forces)
+    this.arena = !!forces?.arena
+    this.world?.setEscort?.(!!forces, this.arena)
     this.testFlight = testFlight
-    this.defenses = !testFlight && this.world ? new AirfieldGuns(this) : null
+    this.defenses = !this.arena && !testFlight && this.world ? new AirfieldGuns(this) : null
     if (this.modern !== modern) {
       this.player?.dispose()
       this.modern = modern
@@ -128,6 +129,7 @@ export class Mission {
     this.gunRounds = this.rules.gunCapacity
     this.reload = { gun: 0, missile: 0, interceptor: 0, bomb: 0 }
     this.pending = {}
+    if (this.arena) return
     if (forces) {
       this.escort = new Escort(this, forces)
       return
@@ -384,7 +386,7 @@ export class Mission {
     let nearest = null,
       best = lockAngle
     for (const enemy of this.enemies) {
-      if (enemy.waiting) continue
+      if (enemy.waiting || enemy.health === 0) continue
       delta.subVectors(enemy.position, this.player.position)
       const range = delta.length()
       if (range > lockRange || range < 1) continue
@@ -523,7 +525,7 @@ export class Mission {
       } else if (!this.message) this.announce('No missile lock', 0.8)
     }
     if (this.modern && (input.intercept || this.pending.intercept) && !this.reload.interceptor) {
-      const threat = this.combat.nearestThreat(this.player)
+      const threat = this.arena ? this.incomingMissile() : this.combat.nearestThreat(this.player)
       if (threat || this.testFlight) {
         this.combat.launch(this.player, threat, 'interceptor')
         this.reload.interceptor = jet.interceptorReload
@@ -573,10 +575,10 @@ export class Mission {
         this.wreck(crash)
         break
       }
-      if (!this.testFlight && !this.escort) this.reinforcements()
+      if (!this.arena && !this.testFlight && !this.escort) this.reinforcements()
       this.defenses?.update(this)
       if (this.escort) this.escort.update(step)
-      else
+      else if (!this.arena)
         for (let i = this.enemies.length - 1; i >= 0; i--) {
           const enemy = this.enemies[i]
           enemy.fly(step, this)
@@ -589,7 +591,7 @@ export class Mission {
       this.weapons(input)
       this.combat.advance(step, this)
       this.player.updateDamage(this.time)
-      if (!this.escort) for (const enemy of this.enemies) enemy.updateDamage(this.time)
+      if (!this.arena && !this.escort) for (const enemy of this.enemies) enemy.updateDamage(this.time)
     }
   }
 }

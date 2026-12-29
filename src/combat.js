@@ -407,6 +407,7 @@ export class Combat {
       const destroyed = !shot.hostile && mission.defenses?.strike(mission, point, shot.kind, gun)
       const heavy = shot.kind !== 'gun' || destroyed
       this.impacts.burst(point, this.time, heavy, surface, surfaceNormal)
+      if (mission.arena && shot.kind === 'bomb') mission.blast(point)
       if (shot.objective) mission.escort.impact(shot.objective, point)
       else if (shot.kind === 'bomb' && !destroyed && !mission.combat.incoming)
         mission.announce(surface === 'water' ? 'Bomb splash' : 'Bomb impact', 0.9)
