@@ -12,12 +12,22 @@ case "$platform" in
     MINGW*|MSYS*|CYGWIN*) exec ./run.bat "$@" ;;
 esac
 
-if [ "${1:-}" != "--offline" ]; then
+mode=${1:-}
+if [ "$mode" != "--offline" ]; then
+    if [ "$mode" = "--lan" ]; then
+        set -- 8766 --lan --play
+    else
+        set -- 0 --play
+    fi
     if [ -x ./backend/skystrike-socket ]; then
-        exec ./backend/skystrike-socket 0 --play
+        exec ./backend/skystrike-socket "$@"
     fi
     if [ -f backend/Cargo.toml ] && command -v cargo >/dev/null 2>&1; then
-        exec cargo run --locked --release --manifest-path backend/Cargo.toml -- 0 --play
+        exec cargo run --locked --release --manifest-path backend/Cargo.toml -- "$@"
+    fi
+    if [ "$mode" = "--lan" ]; then
+        echo "LAN play needs Cargo or a multiplayer build of backend/skystrike-socket." >&2
+        exit 1
     fi
 fi
 

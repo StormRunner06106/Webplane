@@ -39,7 +39,7 @@ Choose the size of each force, then select **Classic** or **Modern**. Your side 
 
 **On one computer**, open two windows in the same browser profile at the same game URL. Keep both windows visible. The standalone game and GitHub Pages use browser messaging by default. A locally served game connects to its WebSocket server automatically.
 
-**On the same trusted network**, run this command once on the host computer from the project directory.
+**On the same trusted network**, start the host from the project directory with `./run.bat --lan` on Windows or `sh run.sh --lan` on macOS and Linux. To run the server directly without opening the host browser, use Cargo.
 
 ```sh
 cargo run --locked --release --manifest-path backend/Cargo.toml -- 8766 --lan
