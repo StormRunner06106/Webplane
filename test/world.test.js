@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Raycaster, Scene, Vector3 } from 'three'
+import { PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three'
 import config from '../backend/world.json' with { type: 'json' }
 import { Valley } from '../src/world.js'
 import { Mission } from '../src/mission.js'
@@ -124,6 +124,25 @@ test('terrain row slots never reuse the wrong valley or flight distance', () => 
   const heights = samples.map(([x, s]) => world.terrain(x, s))
   assert.equal(new Set(heights).size, samples.length)
   for (const [i, [x, s]] of samples.entries()) assert.equal(world.terrain(x, s), heights[i])
+})
+
+test('section visibility follows each camera pass without unloading the ground', () => {
+  const scene = new Scene()
+  const world = new Valley(scene, config)
+  world.setEscort(true)
+  world.stream(0, 0, 100)
+  const camera = new PerspectiveCamera(59, 1, 0.5, 4000)
+  const visible = (pitch, yaw) => {
+    camera.position.set(0, 100, 0)
+    camera.rotation.set(pitch, yaw, 0)
+    camera.updateMatrixWorld()
+    scene.onBeforeRender(null, scene, camera)
+    return [4, -5, 0].map(i => world.sections.get('0/' + i).mesh.visible)
+  }
+  assert.deepEqual(visible(0, 0), [true, false, true])
+  assert.deepEqual(visible(-Math.PI / 2, 0), [false, false, true])
+  assert.deepEqual(visible(0, Math.PI), [false, true, true])
+  assert.deepEqual(visible(0, 0), [true, false, true])
 })
 
 test('the water stays level and adjacent valleys join at the crest', () => {

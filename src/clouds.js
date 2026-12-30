@@ -67,15 +67,17 @@ export class CloudLayer extends THREE.Mesh {
           vec3 d = normalize(ray);
           float entry = max(0., max(base-cameraPosition.y, cameraPosition.y-top) / max(.00001, abs(d.y)));
           float stride = (min(length(ray), 2700.) - entry) / 10.;
-          if (stride <= 0.) discard;
+          if (stride <= 0. || entry >= 2650.) discard;
           vec4 cloud = vec4(0.);
           for (int i = 0; i < 10; i++) {
             float distance = entry + (float(i)+.5) * stride;
+            // All later samples have exactly zero weight beyond the fade.
+            if (distance >= 2650.) break;
             vec3 p = cameraPosition + d * distance;
             float h = (p.y-base) / (top-base);
             vec2 uv = p.xz / period;
-            float mass = texture2D(field, uv).r;
-            float detail = texture2D(field, uv*4. + vec2(.03,-.02)*h).r;
+            float mass = textureLod(field, uv, 0.).r;
+            float detail = textureLod(field, uv*4. + vec2(.03,-.02)*h, 0.).r;
             float edge = (h-.46)*(h-.46);
             float density = smoothstep(.38,.64,mass + .24*(detail-.5) - 1.15*edge);
             float a = density * min(.82,stride*.021) * (1.-smoothstep(1700.,2650.,distance));

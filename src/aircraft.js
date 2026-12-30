@@ -478,11 +478,21 @@ const blur = new THREE.MeshBasicMaterial({
   transparent: true,
   opacity: 0.105,
   side: THREE.DoubleSide,
+  // All faces lie in the same plane, so only one side can face the eye.
+  forceSinglePass: true,
   depthWrite: false,
 })
 const propDisc = new THREE.RingGeometry(0.39, 1.78, 48)
 const propBlade = new THREE.RingGeometry(0.45, 1.77, 12, 1, 0, 0.58)
+const propeller = mergeGeometries([
+  propDisc,
+  ...[0, 1, 2].map(i => propBlade.clone().rotateZ((i * 2 * Math.PI) / 3)),
+])
 const flame = new THREE.CylinderGeometry(0.015, 0.39, 1.6, 12).rotateX(Math.PI / 2).translate(0, 0, 0.8)
+const twinFlames = mergeGeometries([-0.85, 0.85].map(x => flame.clone().translate(x, 0, 0)))
+const twinCores = mergeGeometries(
+  [-0.85, 0.85].map(x => flame.clone().scale(0.74, 0.74, 1.13).translate(x, 0, 0))
+)
 const glow = new THREE.MeshBasicMaterial({
   color: 0xff852a,
   transparent: true,
@@ -494,6 +504,14 @@ const gearBody = new THREE.MeshPhongMaterial({ color: 0x9cabb0 })
 const tire = new THREE.MeshPhongMaterial({ color: 0x111724 })
 const leg = new THREE.CylinderGeometry(0.08, 0.09, 1.74, 6)
 const wheel = new THREE.CylinderGeometry(0.29, 0.29, 0.22, 12).rotateZ(Math.PI / 2)
+function gearParts(modern) {
+  const triple = (geometry, y) => mergeGeometries(
+    [-1, 0, 1].map(side => geometry.clone().translate(side * 1.85, y, side ? 0.54 : modern ? -3.5 : -2.2))
+  )
+  return { legs: triple(leg, -0.85), wheels: triple(wheel, -1.71) }
+}
+const jetGear = gearParts(true)
+const propGear = gearParts(false)
 const shadow = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2)
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: 0x091521,
@@ -503,16 +521,9 @@ const shadowMaterial = new THREE.MeshBasicMaterial({
 })
 
 export function undercarriage(plane, modern) {
-  const gear = new THREE.Group()
-  for (const side of [-1, 0, 1]) {
-    const x = side * 1.85,
-      z = side ? 0.54 : modern ? -3.5 : -2.2
-    const support = new THREE.Mesh(leg, gearBody)
-    support.position.set(x, -0.85, z)
-    const rubber = new THREE.Mesh(wheel, tire)
-    rubber.position.set(x, -1.71, z)
-    gear.add(support, rubber)
-  }
+  const { legs, wheels } = modern ? jetGear : propGear
+  const gear = new THREE.Mesh(legs, gearBody)
+  gear.add(new THREE.Mesh(wheels, tire))
   const shade = new THREE.Mesh(shadow, shadowMaterial)
   shade.position.set(0, -1.9, 0)
   shade.scale.set(5.5, 1, modern ? 2.1 : 1.42)
@@ -540,28 +551,16 @@ export function makePlane(foe, paint, modern = false, heavy = false) {
     return plane
   }
   if (modern) {
-    const engines = new THREE.Group()
+    const engines = new THREE.Mesh(twinFlames, glow)
     engines.name = 'exhaust'
     engines.position.z = 4.69
-    for (const s of [-1, 1]) {
-      const nozzle = new THREE.Mesh(flame, glow)
-      nozzle.position.x = s * 0.85
-      const center = new THREE.Mesh(flame, core)
-      center.scale.set(0.74, 0.74, 1.13)
-      nozzle.add(center)
-      engines.add(nozzle)
-    }
+    engines.add(new THREE.Mesh(twinCores, core))
     plane.add(engines)
   } else {
     const prop = new THREE.Group()
     prop.name = 'propeller'
     prop.position.z = -3.21
-    prop.add(new THREE.Mesh(propDisc, blur))
-    for (let i = 0; i < 3; i++) {
-      const arc = new THREE.Mesh(propBlade, blur)
-      arc.rotation.z = (i * 2 * Math.PI) / 3
-      prop.add(arc)
-    }
+    prop.add(new THREE.Mesh(propeller, blur))
     plane.add(prop)
   }
   if (!foe) {

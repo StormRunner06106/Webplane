@@ -1,19 +1,20 @@
 import {
   BoxGeometry,
+  BufferAttribute,
+  Color,
   CylinderGeometry,
-  Group,
   Mesh,
   MeshBasicMaterial,
   MeshPhongMaterial,
   Vector3,
 } from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { nearestField } from './sites.js'
 import { clearView } from './patrol.js'
 import { lead } from './combat.js'
 
-const metal = new MeshPhongMaterial({ color: 0x3d4b54, flatShading: true })
-const olive = new MeshPhongMaterial({ color: 0x746c4d, flatShading: true })
-const sand = new MeshPhongMaterial({ color: 0xb59b70, flatShading: true })
+const metal = 0x3d4b54, olive = 0x746c4d, sand = 0xb59b70
+const paint = new MeshPhongMaterial({ vertexColors: true, flatShading: true })
 const red = new MeshPhongMaterial({ color: 0xea392b })
 const hot = new MeshBasicMaterial({ color: 0xffd053 })
 const cube = new BoxGeometry()
@@ -22,37 +23,50 @@ const aim = new Vector3()
 const gunOrigin = new Vector3()
 const muzzle = new Vector3()
 
-function block(parent, material, x, y, z, w, h, d, geometry = cube) {
-  const mesh = new Mesh(geometry, material)
-  mesh.scale.set(w, h, d)
-  mesh.position.set(x, y, z)
-  parent.add(mesh)
-  return mesh
-}
-
-function battery() {
-  const base = new Group()
-  block(base, olive, 0, 0, 0, 13, 1.2, 13, drum)
+// Bake each rigid assembly once. The red collar retains smooth shading,
+// and the turret and flashes still move independently of the foundation.
+function batteryGeometry() {
+  const parts = []
+  function block(color, x, y, z, w, h, d, geometry = cube, angle = 0) {
+    const part = geometry.clone().scale(w, h, d).rotateY(angle).translate(x, y, z)
+    const colors = new Float32Array(part.attributes.position.count * 3)
+    const tint = new Color(color)
+    for (let i = 0; i < colors.length; i += 3) tint.toArray(colors, i)
+    part.setAttribute('color', new BufferAttribute(colors, 3))
+    parts.push(part)
+  }
+  block(olive, 0, 0, 0, 13, 1.2, 13, drum)
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI) / 6
-    block(base, sand, 5.4 * Math.sin(a), 1, 5.4 * Math.cos(a), 2.6, 1.4, 1.5).rotation.y = a
+    block(sand, 5.4 * Math.sin(a), 1, 5.4 * Math.cos(a), 2.6, 1.4, 1.5, cube, a)
   }
-  block(base, metal, 0, 1.5, 0, 4.6, 2.2, 4.6, drum)
-  block(base, red, 0, 2.45, 0, 4.9, 0.5, 4.9, drum)
-  const mount = new Group()
-  mount.position.y = 3.5
-  base.add(mount)
-  block(mount, olive, 0, 0, -0.6, 3.2, 1.9, 3.7)
-  const flashes = []
+  block(metal, 0, 1.5, 0, 4.6, 2.2, 4.6, drum)
+  const foundation = mergeGeometries(parts)
+  parts.length = 0
+  block(olive, 0, 0, -0.6, 3.2, 1.9, 3.7)
   for (const side of [-1, 1]) {
-    block(mount, red, 1.6 * side, 0, -0.5, 0.18, 1.4, 2.8)
-    block(mount, metal, side, 0, 3.6, 0.55, 0.55, 6)
-    block(mount, metal, side, 0, 6.2, 0.8, 0.8, 1)
-    const flash = block(mount, hot, side, 0, 8, 0.85, 0.85, 3)
-    flash.visible = false
-    flashes.push(flash)
+    block(red.color, 1.6 * side, 0, -0.5, 0.18, 1.4, 2.8)
+    block(metal, side, 0, 3.6, 0.55, 0.55, 6)
+    block(metal, side, 0, 6.2, 0.8, 0.8, 1)
   }
-  return { base, mount, flashes }
+  const turret = mergeGeometries(parts)
+  const flash = mergeGeometries([-1, 1].map(x => cube.clone().scale(0.85, 0.85, 3).translate(x, 0, 8)))
+  return { foundation, turret, flash }
+}
+const { foundation, turret, flash: muzzleFlash } = batteryGeometry()
+
+function battery() {
+  const base = new Mesh(foundation, paint)
+  const collar = new Mesh(drum, red)
+  collar.position.y = 2.45
+  collar.scale.set(4.9, 0.5, 4.9)
+  const mount = new Mesh(turret, paint)
+  mount.position.y = 3.5
+  base.add(collar, mount)
+  const flash = new Mesh(muzzleFlash, hot)
+  flash.visible = false
+  mount.add(flash)
+  return { base, mount, flash }
 }
 
 export class AirfieldGuns {
@@ -144,7 +158,7 @@ export class AirfieldGuns {
       if (!gun.health) continue
       gunOrigin.copy(gun.position)
       gunOrigin.y += gun.mount.position.y
-      for (const flash of gun.flashes) flash.visible = m.time < gun.flashUntil
+      gun.flash.visible = m.time < gun.flashUntil
       const landing = m.player.approach || (m.landingGuide && !m.landingGuide.issue)
       let p = m.player
       if (

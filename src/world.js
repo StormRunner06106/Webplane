@@ -599,7 +599,12 @@ export class Valley {
           mist: { value: 0 },
         },
         vertexShader: `varying vec3 v;
-      void main(){ v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      void main(){
+        v=position;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        // Keep far clipping, but never cover an opaque mountain or aircraft.
+        gl_Position.z=max(gl_Position.z, gl_Position.w);
+      }`,
         fragmentShader: `varying vec3 v;
       uniform vec3 sunDirection, haze, horizon, zenith, sunshine;
       uniform float altitude, mist;
@@ -618,10 +623,21 @@ export class Valley {
       }`,
       })
     )
-    this.sky.renderOrder = -100
+    // Let opaque surfaces reject hidden sky fragments before shading them.
+    this.sky.renderOrder = 100
     this.peaks = skyline(this)
     this.clouds = new CloudLayer(config.clouds.overhead, random(sky.seed))
     scene.add(this.sky, this.peaks, this.clouds)
+    // Sections are several kilometers wide but only 160 m deep. Their
+    // bounding spheres reach far behind the camera. Check the tighter world
+    // bounds for each pass, including the independent downward bomb view.
+    const view = new THREE.Matrix4()
+    const frustum = new THREE.Frustum()
+    scene.onBeforeRender = (renderer, scene, camera) => {
+      view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      frustum.setFromProjectionMatrix(view)
+      for (const { mesh, bounds } of this.sections.values()) mesh.visible = frustum.intersectsBox(bounds)
+    }
     scene.fog = new THREE.FogExp2(colors.haze, sky.fogDensity)
     const light = new THREE.DirectionalLight(colors.sun, sky.sunIntensity)
     light.position.copy(this.sun)
@@ -735,7 +751,8 @@ export class Valley {
         if (cached?.detail === detail) continue
         if (cached) this.discard(cached.mesh)
         const mesh = makeBank(this, j, lane, detail)
-        this.sections.set(key, { detail, mesh, index: indexSolids(mesh.userData.solids) })
+        const bounds = new THREE.Box3().setFromObject(mesh)
+        this.sections.set(key, { detail, mesh, bounds, index: indexSolids(mesh.userData.solids) })
         this.scene.add(mesh)
       }
     }
