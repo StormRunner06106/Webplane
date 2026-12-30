@@ -4,6 +4,7 @@ import { gunzipSync } from 'node:zlib'
 import { packAircraft } from '../scripts/aircraft.mjs'
 import { unpackAircraft } from '../src/web.js'
 import { aircraftModel, makePlane, modelKey, escortPaint, teammatePaint } from '../src/aircraft.js'
+import { canopyGlass, markingSlot } from '../src/livery.js'
 import mission from '../backend/mission.json' with { type: 'json' }
 
 test('baked aircraft retain geometry, team colors and the complete BC4 mip chains', () => {
@@ -23,6 +24,10 @@ test('baked aircraft retain geometry, team colors and the complete BC4 mip chain
     ]) {
       const plane = makePlane(foe, paint, jet, heavy)
       const { body, canopy } = models.get(modelKey(foe, paint, jet, heavy))
+      assert.ok(canopy)
+      assert.equal(plane.getObjectByName('canopy').material, canopyGlass)
+      assert.equal(Boolean(plane.material.defines.ENEMY), foe)
+      assert.equal(Boolean(plane.material.defines.BOMBER), heavy)
       for (const name of ['position', 'color', 'normal']) {
         assert.deepEqual(body.attributes[name].array, plane.geometry.attributes[name].array)
         assert.deepEqual(
@@ -30,7 +35,8 @@ test('baked aircraft retain geometry, team colors and the complete BC4 mip chain
           plane.getObjectByName('canopy')?.geometry.attributes[name].array
         )
       }
-      if (canopy) assert.equal(body.attributes.paintPosition, body.attributes.position)
+      assert.equal(body.attributes.paintPosition, body.attributes.position)
+      assert.equal(plane.geometry.attributes.paintPosition, plane.geometry.attributes.position)
       if (heavy || (!foe && paint !== escortPaint && paint !== teammatePaint)) continue
       const low = models.get(modelKey(foe, paint, jet, false, true))
       const distant = aircraftModel(foe, paint, jet, false, true)
@@ -44,7 +50,13 @@ test('baked aircraft retain geometry, team colors and the complete BC4 mip chain
         }
       }
     }
-    const levels = textures[Number(jet)]
+    const fighter = textures[markingSlot(jet, false)]
+    const bomber = textures[markingSlot(jet, true)]
+    assert.notDeepEqual(fighter[0].data, bomber[0].data)
+  }
+  assert.equal(textures.length, 4)
+  assert.notDeepEqual(textures[2][0].data, textures[3][0].data)
+  for (const levels of textures) {
     assert.equal(levels.length, 11)
     for (const [index, level] of levels.entries()) {
       const size = 1024 >> index

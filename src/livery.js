@@ -1,15 +1,86 @@
 import * as THREE from 'three'
 import { detailTexture } from './detail.js'
 
-// Top-down paint mask in the same local coordinates as the two airframes.
+// The four-engine wing has a different sweep in each era. Map ribs and
+// control hinges between the two edges, including across the tapered tips.
+function bomberMarkings(ctx, jet, font, seam, hatch) {
+  const sweep = jet ? 6 : 1.55
+  const edge = (x, v) => {
+    const t = (x - 1) / 14
+    return -4 + sweep * t + (6.9 - 4.9 * t) * v
+  }
+  for (const side of [-1, 1]) {
+    ctx.save()
+    ctx.scale(side, 1)
+    for (const v of [0.07, 0.22, 0.69, 0.78, 0.94]) {
+      seam(1, edge(1, v), 15, edge(15, v), v === 0.78 ? 0.09 : 0.038, true)
+    }
+    for (const x of [1.75, 2.71, 3.3, 4.9, 6.7, 7.68, 9.15, 11.1, 11.32, 12.7, 13.83, 14.62]) {
+      seam(x, edge(x, 0.06), x, edge(x, 0.98), 0.038, true)
+    }
+    for (const x of [2.02, 5.36, 7.12, 9.55, 13.22]) {
+      hatch(x, edge(x, 0.31), 0.4, 0.52)
+    }
+    for (const x of [4.1, 8.4]) {
+      const z = -4 + (sweep * x) / 15
+      for (let j = 0; j < 7; j++) {
+        seam(x - 0.42, z + 0.79 + j * 0.105, x + 0.42, z + 0.79 + j * 0.105, 0.06)
+      }
+      for (const at of [-1.26, -0.83, 0.25, 1.74, 2])
+        seam(x - 0.82, z + at, x + 0.82, z + at, 0.05, true)
+    }
+    // Tailplane, fuselage stations and service panels.
+    for (const x of [1.1, 2.45, 3.86, 5.12, 5.82]) seam(x, 8.15, x, 10.65, 0.04, true)
+    for (const z of [8.38, 9.97, 10.28]) seam(0, z, 6, z, 0.05, true)
+    for (const x of [0.36, 0.87, 1.36]) seam(x, -8.7, x, 9, 0.035, true)
+    for (const z of [
+      -9, -8.55, -7, -4.3, -2.88, -1.82, -0.31, 1.18, 2.63, 3.86, 4.2, 5.35, 6.6, 8.1, 9.6, 10.85,
+    ]) {
+      seam(0, z, 1.6, z, 0.045, true)
+    }
+    hatch(0.18, -2.55, 0.56, 0.73)
+    hatch(0.2, 4.53, 0.52, 0.59)
+    hatch(1.57, 8.85, 0.55, 0.67)
+    ctx.restore()
+  }
+  // Squadron stencil and winged roundel.
+  ctx.save()
+  ctx.translate(6, edge(6, 0.46))
+  ctx.rotate(Math.atan((sweep - 2.25) / 14))
+  ctx.scale(1 / 32, 1 / 32)
+  ctx.font = 'bold 29px ' + font
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#272727'
+  ctx.fillText('B-12', 0, 10)
+  ctx.restore()
+  ctx.save()
+  ctx.translate(-6, edge(6, 0.46))
+  ctx.rotate(-Math.atan((sweep - 2.25) / 14))
+  ctx.fillStyle = '#272727'
+  ctx.fillRect(-1.11, -0.17, 2.22, 0.34)
+  for (const [r, color] of [
+    [0.75, '#272727'],
+    [0.62, '#eeeeee'],
+    [0.45, '#292929'],
+  ]) {
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.arc(0, 0, r, 0, 2 * Math.PI)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+// Top-down paint mask in the same local coordinates as the airframe.
 // Mid-gray leaves the underlying team colors intact. Only draw once per model.
-export function drawMarkings(jet, canvas, font = 'Arial') {
+export function drawMarkings(jet, canvas, font = 'Arial', heavy = false) {
   canvas.width = canvas.height = 1024
   const ctx = canvas.getContext('2d')
   ctx.fillStyle = '#808080'
   ctx.fillRect(0, 0, 1024, 1024)
-  ctx.translate(512, 570)
-  ctx.scale(80, 80)
+  ctx.translate(512, heavy ? 448 : 570)
+  const scale = heavy ? 32 : 80
+  ctx.scale(scale, scale)
   function seam(a, b, c, d, width = 0.021, dots = false) {
     function line(dx, dy, col, w) {
       ctx.strokeStyle = col
@@ -22,14 +93,14 @@ export function drawMarkings(jet, canvas, font = 'Arial') {
     line(0.02, 0.02, '#bababa', width * 0.8)
     line(0, 0, '#151515', width)
     if (dots) {
-      const steps = Math.ceil(Math.hypot(a - c, b - d) / 0.145)
+      const steps = Math.ceil((Math.hypot(a - c, b - d) * scale) / 11.6)
       for (let i = 0; i < steps; i++) {
         ctx.fillStyle = '#353535'
         ctx.fillRect(
-          a + ((c - a) * i) / steps + 0.052,
-          b + ((d - b) * i) / steps + 0.046,
-          0.027,
-          0.027
+          a + ((c - a) * i) / steps + 4.16 / scale,
+          b + ((d - b) * i) / steps + 3.68 / scale,
+          2.16 / scale,
+          2.16 / scale
         )
       }
     }
@@ -49,6 +120,17 @@ export function drawMarkings(jet, canvas, font = 'Arial') {
         ctx.fillRect(x + i, z + j, 0.024, 0.02)
       }
   }
+  if (heavy) bomberMarkings(ctx, jet, font, seam, hatch)
+  else fighterMarkings(ctx, jet, font, seam, hatch)
+
+  // One channel is enough for the seams, stencils and rivets.
+  const rgba = ctx.getImageData(0, 0, 1024, 1024).data
+  const red = new Uint8Array(1024 * 1024)
+  for (let i = 0; i < red.length; i++) red[i] = rgba[4 * i]
+  return red
+}
+
+function fighterMarkings(ctx, jet, font, seam, hatch) {
   for (const side of [1, -1]) {
     ctx.save()
     ctx.scale(side, 1)
@@ -119,34 +201,38 @@ export function drawMarkings(jet, canvas, font = 'Arial') {
   ctx.fillStyle = '#373737'
   ctx.fillText('07', 0, 18)
   ctx.restore()
+}
 
-  // One channel is enough for the seams, stencils and rivets.
-  const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data
-  const red = new Uint8Array(canvas.width * canvas.height)
-  for (let i = 0; i < red.length; i++) red[i] = rgba[4 * i]
-  return red
+// Fighter teams share each markings texture. Bomber wings need their own
+// projection and panel layout. The pack writer uses the same slot numbers.
+export function markingSlot(jet, heavy) {
+  return (heavy ? 2 : 0) + (jet ? 1 : 0)
 }
 
 const compressed = new Map()
-export function installMarkings(jet, mipmaps) {
-  compressed.set(jet, mipmaps)
+const masks = new Map()
+export function installMarkings(slot, mipmaps) {
+  compressed.set(slot, mipmaps)
 }
 
-function markings(jet, renderer) {
-  const levels = compressed.get(jet)
+function markings(jet, heavy, renderer) {
+  const slot = markingSlot(jet, heavy)
+  if (masks.has(slot)) return masks.get(slot)
+  const levels = compressed.get(slot)
   let texture
   if (levels && renderer.extensions.has('EXT_texture_compression_rgtc')) {
     texture = new THREE.CompressedTexture(levels, 1024, 1024, THREE.RED_RGTC1_Format)
   } else {
-    const red = drawMarkings(jet, document.createElement('canvas'))
+    const red = drawMarkings(jet, document.createElement('canvas'), 'Arial', heavy)
     texture = new THREE.DataTexture(red, 1024, 1024, THREE.RedFormat)
     texture.generateMipmaps = true
   }
-  compressed.delete(jet)
+  compressed.delete(slot)
   texture.minFilter = THREE.LinearMipmapLinearFilter
   texture.magFilter = THREE.LinearFilter
   texture.anisotropy = 4
   texture.needsUpdate = true
+  masks.set(slot, texture)
   return texture
 }
 
@@ -173,44 +259,92 @@ const metal = `
   vec2 uvPaint = p.xz + vec2(.44,-.42) * p.y;
   vec4 grit = texture2D(detail, uvPaint * .2);
   vec4 streaks = texture2D(detail, uvPaint * vec2(.7,.041));
-  float panel = texture2D(markings, (p.xz*80. + vec2(512.,570.))/1024.).r;
   float pigment = .84 + .30*(grit.a-.5) + .32*(streaks.r-.5) + .12*(grit.r-.5);
-  float occlusion;
-  #ifdef JET
-    // Nozzle petals, recessed wing roots and the canted rudders.
-    if (p.z > 3.64 && x < 1.53 && x > .22) {
-      float petals = abs(fract(atan(p.y,x-.85) * 2.865) - .5);
-      panel = .18 + .53*smoothstep(.02,.25,petals);
-      pigment *= .77 + .29*cos((p.z-3.7)*10.);
+  #ifdef BOMBER
+    float panel = texture2D(markings, (p.xz*32. + vec2(512.,448.))/1024.).r;
+    // Stained slipstreams behind each engine, raised cowl rings and a
+    // darker root where the upper wing meets the fuselage.
+    #ifdef JET
+      float sweep = 6.;
+    #else
+      float sweep = 1.55;
+    #endif
+    float mount = x < 6.25 ? 4.1 : 8.4;
+    float station = p.z + 4. - sweep * mount / 15.;
+    float offset = abs(x-mount);
+    float wash = (1.-smoothstep(.08,1.1,offset)) * smoothstep(.6,1.5,station);
+    pigment *= 1. - wash * (.21 + .37*streaks.r);
+    float occlusion = .65 + .35*smoothstep(.04,.55,abs(x-1.45)+abs(p.y-.55));
+    if (offset < .94 && p.y < .54 && station < 3.) {
+      float ring = min(abs(station+.98),abs(station-1.74));
+      panel = mix(.13,.52,smoothstep(.025,.085,ring));
+      pigment *= .64 + .32*grit.a;
     }
-    occlusion = .57 + .43*smoothstep(0.,.43,abs(x-1.44)+abs(p.y-.18));
-    occlusion *= .61 + .39*smoothstep(0.,.17,abs(x-.43));
-    if (p.y > .38 && x > 1.06 && p.z < 4.4) {
-      panel = abs(p.z-(3.02+p.y*.31)) < .032 ? .20 : .52;
-      occlusion *= .60 + .40*smoothstep(.42,1.1,p.y);
+    // The fin sides face across the fuselage. Place the hinge and squadron
+    // stripes in their vertical plane instead of stretching the top mask.
+    if (p.z > 8.3 && x > 4.42 && x < 4.78 && p.y > 1.) {
+      panel = .52 - .36*(1.-smoothstep(.025,.066,abs(p.z-10.56)));
+      float stripe = abs(p.y-.36*(p.z-9.86)-2.45);
+      if (stripe < .16 || abs(stripe-.31)<.047) outgoingLight *= 2.7;
     }
+    // Break up large expanses of painted metal with patches of matte paint.
+    float wear = smoothstep(.49,.53,.68*grit.b+.32*streaks.g);
+    pigment *= .86 + .22*wear;
   #else
-    occlusion = .58 + .42*smoothstep(.57,.917,x+abs(p.y));
+    float panel = texture2D(markings, (p.xz*80. + vec2(512.,570.))/1024.).r;
+    float occlusion;
+    #ifdef JET
+      // Nozzle petals, recessed wing roots and the canted rudders.
+      if (p.z > 3.64 && x < 1.53 && x > .22) {
+        float petals = abs(fract(atan(p.y,x-.85) * 2.865) - .5);
+        panel = .18 + .53*smoothstep(.02,.25,petals);
+        pigment *= .77 + .29*cos((p.z-3.7)*10.);
+      }
+      occlusion = .57 + .43*smoothstep(0.,.43,abs(x-1.44)+abs(p.y-.18));
+      occlusion *= .61 + .39*smoothstep(0.,.17,abs(x-.43));
+      if (p.y > .38 && x > 1.06 && p.z < 4.4) {
+        panel = abs(p.z-(3.02+p.y*.31)) < .032 ? .20 : .52;
+        occlusion *= .60 + .40*smoothstep(.42,1.1,p.y);
+      }
+    #else
+      occlusion = .58 + .42*smoothstep(.57,.917,x+abs(p.y));
+    #endif
+    #ifdef ENEMY
+      // Deep red splinter paint and dark chevrons. Leave the light stripes,
+      // canopy, gun ports and bare exhaust metal in their original colors.
+      if (vColor.r > vColor.g * 2. && vColor.r > .18) {
+        #ifdef JET
+          float chevron = abs(x - 2.28 - .47*abs(p.z-.38));
+        #else
+          float chevron = abs(x - 1.99 - .47*abs(p.z+.34));
+        #endif
+        float wear = smoothstep(.48,.55, .71*grit.b + .29*streaks.r);
+        pigment *= .72 + .36*wear;
+        if (chevron < .18 || abs(chevron-.31)<.04) outgoingLight *= vec3(.29,.44,.56);
+        if (p.z > 2.3) pigment *= .81 + .25*streaks.r;
+      }
+    #endif
   #endif
   outgoingLight = (outgoingLight*pigment + env*(.018+.21*edge))
                 * occlusion * clamp(2.*panel-.018,.15,1.6);
 `
 
-function finish(canopy, jet = false) {
+function finish(canopy, jet = false, foe = false, heavy = false) {
   const paint = new THREE.MeshPhongMaterial({
     vertexColors: true,
     specular: 0x404855,
     shininess: 42,
     side: THREE.DoubleSide,
   })
-  if (jet) paint.defines = { JET: 1 }
+  paint.defines = {}
+  if (jet) paint.defines.JET = 1
+  if (heavy) paint.defines.BOMBER = 1
+  else if (foe) paint.defines.ENEMY = 1
   paint.customProgramCacheKey = () => (canopy ? 'glass' : 'paint')
-  let mask
   paint.onBeforeCompile = (shader, renderer) => {
     shader.uniforms.detail = { value: detailTexture() }
     if (!canopy) {
-      mask ??= markings(jet, renderer)
-      shader.uniforms.markings = { value: mask }
+      shader.uniforms.markings = { value: markings(jet, heavy, renderer) }
       shader.vertexShader =
         'attribute vec3 paintPosition; varying vec3 vPaint;\n' +
         shader.vertexShader.replace(
@@ -231,8 +365,12 @@ function finish(canopy, jet = false) {
 }
 
 export const canopyGlass = finish(true)
-export const jetPaint = finish(false, true)
-export const classicPaint = finish(false)
+const paints = new Map()
+export function aircraftPaint(jet, foe, heavy) {
+  const key = markingSlot(jet, heavy) + (foe && !heavy ? 4 : 0)
+  if (!paints.has(key)) paints.set(key, finish(false, jet, foe, heavy))
+  return paints.get(key)
+}
 
 // Both layers use the existing flame meshes. Fade along the local exhaust axis.
 export const afterburner = new THREE.MeshBasicMaterial({

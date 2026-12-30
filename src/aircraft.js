@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { afterburner, canopyGlass, classicPaint, jetPaint } from './livery.js'
+import { afterburner, aircraftPaint, canopyGlass } from './livery.js'
 
 const navy = 0x172335,
   rubber = 0x101928,
@@ -157,7 +157,7 @@ function airframe(foe, paint, distant) {
     )
   }
   box(0, 1.315, -0.36, 0.062, 0.045, 0.95, navy)
-  const glassPieces = foe ? [] : pieces.splice(firstGlassPiece)
+  const glassPieces = pieces.splice(firstGlassPiece)
   box(0, 0.79, 1.43, 0.045, 0.49, 0.068, navy, 0, 0.15)
 
   for (const side of [-1, 1]) {
@@ -174,7 +174,7 @@ function airframe(foe, paint, distant) {
       [0.34, gold],
       [3.92, navy],
       [4.23, ivory],
-      [4.34, gold],
+      [4.34, foe ? navy : gold],
       [4.56, ivory],
       [4.67, navy],
       [4.98, gold],
@@ -286,7 +286,7 @@ function jet(foe, paint, distant) {
     [0x27719a, 0x80dcf3, 0x164476, navy, 0x236189, 0x0a213d],
     12
   )
-  const glass = foe ? [] : pieces.splice(glassStart)
+  const glass = pieces.splice(glassStart)
 
   for (const s of [-1, 1]) {
     // Twin intakes, engine nacelles, and stepped exhaust nozzles.
@@ -382,7 +382,7 @@ function jet(foe, paint, distant) {
 }
 
 function bomber(modern) {
-  const { box, hull, poly, finish } = geometryKit()
+  const { pieces, box, hull, poly, finish } = geometryKit()
   const skin = modern ? 0x9eafbd : 0x798854
   const shade = modern ? 0x617385 : 0x505d38
   hull(
@@ -397,15 +397,20 @@ function bomber(modern) {
     ],
     [navy, silver, skin, skin, shade, skin]
   )
-  hull(
-    [
-      [-8, 0.8, 0.2, 1],
-      [-6.6, 1, 0.84, 1.18],
-      [-4, 1, 0.68, 1.18],
-      [-3, 0.8, 0.18, 1],
-    ],
-    0x264861
-  )
+  const glassStart = pieces.length
+  const cabin = [
+    [-8, 0.8, 0.2, 1],
+    [-6.6, 1, 0.84, 1.18],
+    [-5.3, 1, 0.76, 1.18],
+    [-4, 1, 0.68, 1.18],
+    [-3, 0.8, 0.18, 1],
+  ]
+  hull(cabin, [0x4d8dae, 0x326080, 0x264861, 0x142940])
+  for (const [z, w, h, y] of cabin.slice(1, -1)) {
+    hull([[z - 0.065, w + 0.035, h + 0.045, y], [z + 0.065, w + 0.035, h + 0.045, y]], navy)
+  }
+  box(0, 1.93, -5.3, 0.13, 0.12, 2.75, navy, 0, 0.06)
+  const canopy = pieces.splice(glassStart)
   box(0, 1.4, 1.4, 1.8, 1.42, 2, navy)
   for (const side of [-1, 1]) {
     box(side * 0.32, 1.87, 3.45, 0.14, 0.14, 3.1, navy)
@@ -455,7 +460,7 @@ function bomber(modern) {
     box(side * 4.6, 2.15, 9.86, 0.29, 3.8, 2.9, shade)
     box(side * 4.6, 3.84, 9.86, 0.31, 0.48, 2.94, 0x44f0ff)
   }
-  return finish([])
+  return finish(canopy)
 }
 
 const bodies = new Map()
@@ -570,7 +575,10 @@ export function aircraftModel(foe, paint, modern = false, heavy = false, distant
 
 export function makePlane(foe, paint, modern = false, heavy = false) {
   const { body, canopy } = aircraftModel(foe, paint, modern, heavy)
-  const plane = new THREE.Mesh(body, canopy ? (modern ? jetPaint : classicPaint) : coated)
+  const plane = new THREE.Mesh(body, aircraftPaint(modern, foe, heavy))
+  const glass = new THREE.Mesh(canopy, canopyGlass)
+  glass.name = 'canopy'
+  plane.add(glass)
   if (heavy) {
     const engines = new THREE.Group()
     engines.name = modern ? 'exhaust' : 'propeller'
@@ -595,11 +603,6 @@ export function makePlane(foe, paint, modern = false, heavy = false) {
     prop.position.z = -3.21
     prop.add(new THREE.Mesh(propeller, blur))
     plane.add(prop)
-  }
-  if (!foe) {
-    const window = new THREE.Mesh(canopy, canopyGlass)
-    window.name = 'canopy'
-    plane.add(window)
   }
   return plane
 }

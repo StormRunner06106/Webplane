@@ -2,7 +2,7 @@ import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { aircraftModel, modelKey, escortPaint, teammatePaint } from '../src/aircraft.js'
-import { drawMarkings } from '../src/livery.js'
+import { drawMarkings, markingSlot } from '../src/livery.js'
 
 // Keep stencil lettering independent of the fonts installed on the build host.
 GlobalFonts.register(
@@ -99,13 +99,15 @@ export function packAircraft(mission) {
     add(true, mission.enemyPaint, false, true)
     add(false, escortPaint, false, true)
     add(false, teammatePaint, false, true)
-    let pixels = drawMarkings(jet, createCanvas(1024, 1024), 'Stencils')
-    const levels = []
-    for (let size = 1024; size >= 1; size /= 2) {
-      levels.push(append(bc4(pixels, size)))
-      if (size > 1) pixels = downsample(pixels, size)
+    for (const heavy of [false, true]) {
+      let pixels = drawMarkings(jet, createCanvas(1024, 1024), 'Stencils', heavy)
+      const levels = []
+      for (let size = 1024; size >= 1; size /= 2) {
+        levels.push(append(bc4(pixels, size)))
+        if (size > 1) pixels = downsample(pixels, size)
+      }
+      masks[markingSlot(jet, heavy)] = levels
     }
-    masks.push(levels)
   }
   const header = Buffer.from(JSON.stringify({ models, masks }))
   const prefix = Buffer.alloc(4 + Math.ceil(header.length / 4) * 4)

@@ -4,6 +4,7 @@ import { Scene, Vector3 } from 'three'
 import definition from '../backend/mission.json' with { type: 'json' }
 import config from '../backend/world.json' with { type: 'json' }
 import { Mission } from '../src/mission.js'
+import { Plane } from '../src/plane.js'
 import { surface } from '../src/surfaces.js'
 import { Valley } from '../src/world.js'
 import { Wreckage } from '../src/wreckage.js'
@@ -11,12 +12,19 @@ import { Wreckage } from '../src/wreckage.js'
 test('paint stays in airframe coordinates when debris is recentered', () => {
   for (const jet of [false, true]) {
     const mission = new Mission(new Scene(), definition, null, () => 0, undefined, jet, null, true)
-    const plane = mission.player
+    const { definition: model, player } = mission
+    checkDebris(player)
+    checkDebris(new Plane(model, model.player, true))
+    checkDebris(new Plane(model, { ...model.player, bomber: true }, false))
+  }
+
+  function checkDebris(plane) {
     const { position, paintPosition } = plane.mesh.geometry.attributes
     assert.equal(position, paintPosition)
     const wreck = new Wreckage(plane, () => 0)
     let vertices = 0
     for (const { mesh } of wreck.parts) {
+      assert.equal(mesh.material, plane.mesh.material)
       const { position, paintPosition } = mesh.geometry.attributes
       const offset = mesh.position.clone().applyQuaternion(mesh.quaternion.clone().invert())
       for (let i = 0; i < position.count; i++) {

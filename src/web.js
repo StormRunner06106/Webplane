@@ -51,7 +51,7 @@ async function aircraft(url) {
     const stream = response.body.pipeThrough(new DecompressionStream('gzip'))
     const { bodies, textures } = unpackAircraft(await new Response(stream).arrayBuffer())
     installModels(bodies)
-    textures.forEach((levels, i) => installMarkings(Boolean(i), levels))
+    textures.forEach((levels, slot) => installMarkings(slot, levels))
   } finally {
     clearTimeout(timer)
   }

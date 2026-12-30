@@ -69,7 +69,7 @@ def exercise(browser, url):
     for mode in ('cold', 'warm', 'fallback', 'missing'):
         if mode == 'missing':
             page.route('**/aircraft-*.bin', lambda route: route.fulfill(status=200, body=b'bad pack'))
-        page.goto(url + '?mode=test&load=' + mode)
+        page.goto(url + '?mode=single&load=' + mode)
         expect(page.locator('#versions')).to_be_visible()
         supported, uploads, hits = page.evaluate("""() => [
           !!document.querySelector('#view').getContext('webgl2').getExtension('EXT_texture_compression_rgtc'),
@@ -77,16 +77,21 @@ def exercise(browser, url):
         ]""")
         if mode == 'cold':
             report_renderer(page)
-        assert uploads == (22 if supported and mode != 'missing' else 0), (mode, uploads)
+        # The menu renders both fighters. Each escort flight adds one bomber
+        # mip chain, while opposing fighters reuse the same markings.
+        levels = 11 if supported and mode != 'missing' else 0
+        assert uploads == 2 * levels, (mode, uploads)
         assert hits == int(mode in ('warm', 'missing')), (mode, hits)
         page.click('#modern')
         expect(page.locator('#hud')).to_be_visible()
+        page.wait_for_function('n => window.uploads === n', arg=3 * levels)
         page.keyboard.press('Escape')
         page.click('#restart')
         page.click('#classic')
         expect(page.locator('#hud')).to_be_visible()
+        page.wait_for_function('n => window.uploads === n', arg=4 * levels)
         assert not errors, errors
-        print(mode, 'BC4 uploads', uploads, 'cache hits', hits)
+        print(mode, 'BC4 uploads', page.evaluate('window.uploads'), 'cache hits', hits)
     page.close()
 
 
