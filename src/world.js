@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { detailTexture } from './detail.js'
+import { surface as finish, surfaceMaterial } from './surfaces.js'
 import { CloudLayer } from './clouds.js'
 import { drawPass, passContact } from './passes.js'
 import { bay, clearing, flatten, landmarks, nearestField, onStrip, stripAt } from './sites.js'
@@ -7,31 +9,6 @@ const { sin, cos, max, abs, min, PI } = Math
 const span = 160
 const rowHeight = 10
 const rows = span / rowHeight
-function surfaceMaterial() {
-  const paint = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
-  // Fog normally uses camera-space Z. A radial cutoff also hides section edges
-  // at the sides of the view and when the camera rotates through a loop.
-  paint.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <fog_vertex>',
-      `#ifdef USE_FOG
-       vec3 offset = (modelMatrix * vec4(transformed,1.)).xyz - cameraPosition;
-       // The streamed terrain has a horizontal radius. Keep the ground
-       // beneath the aircraft visible through gaps in the cloud layer.
-       offset.y *= mix(1., .32, smoothstep(340., 1200., cameraPosition.y));
-       vFogDepth = length(offset);
-       #endif`
-    )
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <fog_fragment>',
-      `#include <fog_fragment>
-     #ifdef USE_FOG
-     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(1040., 1280., vFogDepth));
-     #endif`
-    )
-  }
-  return paint
-}
 const up = new THREE.Vector3(0, 1, 0)
 const point = (x, y, s) => new THREE.Vector3(x, y, -s)
 function random(seed) {
@@ -46,7 +23,10 @@ function random(seed) {
 // so each stretch of forest, water, and cliffs only needs one draw call.
 class Facets {
   xyz = []
-  rgb = []
+  coating = []
+  constructor(defaultFinish = finish.PLAIN) {
+    this.defaultFinish = defaultFinish
+  }
   color = new THREE.Color()
   edge = new THREE.Vector3()
   cross = new THREE.Vector3()
@@ -54,10 +34,10 @@ class Facets {
     const n = this.cross.subVectors(b, a).cross(this.edge.subVectors(c, a)).normalize()
     return n.y < 0 ? n.negate() : n
   }
-  tri(a, b, c, tint, light = 1) {
+  tri(a, b, c, tint, light = 1, kind = this.defaultFinish) {
     this.xyz.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z)
     const { r, g, b: blue } = this.color.setHex(tint).multiplyScalar(light)
-    for (let i = 0; i < 3; i++) this.rgb.push(r, g, blue)
+    for (let i = 0; i < 3; i++) this.coating.push(r, g, blue, kind)
   }
   quad(a, b, c, d, tint, light) {
     this.tri(a, b, c, tint, light)
@@ -66,7 +46,7 @@ class Facets {
   mesh(material) {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.xyz, 3))
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(this.rgb, 3))
+    geo.setAttribute('coating', new THREE.Float32BufferAttribute(this.coating, 4))
     geo.computeBoundingSphere()
     return new THREE.Mesh(geo, material)
   }
@@ -284,7 +264,7 @@ function pine(batch, p, n, h, rng, colors) {
     for (let k = 0; k < 5; k++) {
       const a = k * PI * 0.4 + phase + j * 0.54
       const light = 0.63 + 0.43 * cos(a + PI * 0.2 - 3.6) + j * 0.29
-      batch.tri(at(a), at(a + PI * 0.4), top, green, light)
+      batch.tri(at(a), at(a + PI * 0.4), top, green, light, finish.FOLIAGE)
     }
   }
 }
@@ -309,8 +289,8 @@ function makeBank(world, index, valley, detailed) {
   const { surface, colors, sun, paint } = world
   const { seed, terrain, river, forest: trees } = world.config
   const [short, tall] = trees.heightRange
-  const batch = new Facets(),
-    forest = new Facets()
+  const batch = new Facets(finish.STRUCTURE),
+    forest = new Facets(finish.TRUNK)
   const rng = random(index + seed + trees.seed + valley * 1387)
   const start = span * index
   const solids = []
@@ -318,13 +298,14 @@ function makeBank(world, index, valley, detailed) {
   if (world.config.arenaActive && !valley)
     for (const pass of world.config.arena.passes)
       if (pass.s >= start && pass.s < start + span) drawPass(batch, pass)
+  batch.defaultFinish = finish.PLAIN
   for (const side of [-1, 1]) {
     let prev = surface.bankRow(index * rows, valley, side)
     for (let i = 1; i <= rows; i++) {
       const next = surface.bankRow(index * rows + i, valley, side)
       function face(a, b, c, j) {
         if (j === 0) {
-          batch.tri(a, b, c, colors.shore, 0.88 + rng() * 0.18)
+          batch.tri(a, b, c, colors.shore, 0.88 + rng() * 0.18, finish.SHORE)
           return
         }
         const n = batch.normal(a, b, c)
@@ -335,7 +316,7 @@ function makeBank(world, index, valley, detailed) {
         while (y >= terrain.grassBands[band]) band++
         let tint = rock ? colors.rock[n.x > 0 ? 0 : 1] : colors.grass[band]
         if (y > terrain.snowLine + 12 * sin(a.x * 0.05 + a.z * 0.08) + rng() * 19) tint = colors.snow
-        batch.tri(a, b, c, tint, light)
+        batch.tri(a, b, c, tint, light, finish.GROUND)
         if (j > 11 || y > trees.treeLine || rock) return
         const p = a.clone().multiplyScalar(0.28).addScaledVector(b, 0.35).addScaledVector(c, 0.37)
         const density = sin(p.z * 0.105 + p.x * 0.052) + sin(0.13 * p.x - p.z * 0.023)
@@ -376,7 +357,7 @@ function makeBank(world, index, valley, detailed) {
             edge[axis] -= h * 0.19
             const other = pos.clone()
             other[axis] += h * 0.19
-            forest.tri(edge, other, pos.clone().addScaledVector(up, h), colors.distantPines)
+            forest.tri(edge, other, pos.clone().addScaledVector(up, h), colors.distantPines, 1, finish.FOLIAGE)
           }
         }
         if (j < 6 && rng() < 0.175 && !(site && onStrip(site, p.x, -p.z, -3))) {
@@ -424,8 +405,8 @@ function makeBank(world, index, valley, detailed) {
   for (let i = 1; i <= rows; i++) {
     const next = water(i)
     for (let j = 0; j < bands.length - 1; j++) {
-      batch.tri(prev[j], next[j], prev[j + 1], blue[j], 0.93 + 0.14 * rng())
-      batch.tri(next[j + 1], next[j], prev[j + 1], blue[j], 0.93 + 0.14 * rng())
+      batch.tri(prev[j], next[j], prev[j + 1], blue[j], 0.93 + 0.14 * rng(), finish.WATER)
+      batch.tri(next[j + 1], next[j], prev[j + 1], blue[j], 0.93 + 0.14 * rng(), finish.WATER)
     }
     prev = next
   }
@@ -444,13 +425,14 @@ function makeBank(world, index, valley, detailed) {
   }
   const chunk = batch.mesh(paint)
   chunk.userData.solids = solids
-  if (forest.xyz.length) chunk.add(forest.mesh(paint))
+  if (forest.xyz.length) chunk.add(forest.mesh(world.foliage))
   return chunk
 }
 
-// Layered ridges above the fog line. Angular snowfields follow the rock faces.
-function skyline({ config, sun, colors }) {
-  const { mountains, clouds } = config
+// Layered ridges above the fog line.
+function skyline(world) {
+  const { config, sun, colors } = world
+  const { mountains } = config
   const { far, near, ring } = mountains
   const batch = new Facets(),
     rng = random(config.seed + config.sky.seed),
@@ -485,7 +467,7 @@ function skyline({ config, sun, colors }) {
           : colors.peaks[l > 0.39 ? 0 : l > 0.07 ? 1 : 2]
       const fog = 1 - THREE.MathUtils.smoothstep((a.y + b.y + c.y) / 3, 40, 260)
       const faded = batch.color.setHex(col).lerp(mist, fog).getHex()
-      batch.tri(a, b, c, faded, 0.94 + rng() * 0.1)
+      batch.tri(a, b, c, faded, 0.94 + rng() * 0.1, distant ? finish.DISTANT : finish.PEAK)
     }
     for (let i = 0; i < count; i++) {
       const k = (i + 1) % count
@@ -509,36 +491,7 @@ function skyline({ config, sun, colors }) {
     peak(x, sample(near.distance), h, sample(near.radius), false)
   })
 
-  const blob = new THREE.IcosahedronGeometry(1, 0).attributes.position
-  function cloud(x, y, s, size) {
-    for (let i = 0; i < 11; i++) {
-      const dx = (rng() - 0.5) * 2,
-        dz = rng() * 0.47
-      const r = (0.23 + 0.32 * rng()) * (1 - abs(dx) * 0.53)
-      // A rounded, faceted underside stays visible when looking straight up.
-      const at = (j) =>
-        point(
-          x + size * (dx + blob.getX(j) * r * 1.35),
-          y + size * r * (blob.getY(j) * (blob.getY(j) < 0 ? 0.52 : 1) + 0.08),
-          s + size * (dz + blob.getZ(j) * r)
-        )
-      for (let j = 0; j < blob.count; j += 3) {
-        const a = at(j),
-          b = at(j + 1),
-          c = at(j + 2)
-        const l = (a.y + b.y + c.y - 3 * y) / size
-        const color = colors.clouds[l < -0.3 ? 0 : l < -0.13 ? 1 : l < 0.06 ? 2 : 3]
-        batch.tri(a, b, c, color)
-      }
-    }
-  }
-  for (let i = 0; i < clouds.far.count; i++) {
-    const { width, height, distance, radius } = clouds.far
-    cloud((rng() - 0.5) * width, sample(height), sample(distance), sample(radius))
-  }
-  for (const { x, height, forward, radius } of clouds.formations) cloud(x, height, forward, radius)
-  // Continue the ridgeline behind the starting view. Peaks and high clouds
-  // move with the sky, well beyond the playable terrain.
+  // Continue the ridgeline behind the starting view.
   for (let a = 0.86; a < 2 * PI - 0.86; a += 0.15) {
     peak(
       ring.farDistance * sin(a),
@@ -554,12 +507,8 @@ function skyline({ config, sun, colors }) {
       ring.nearRadius,
       false
     )
-    const { density, distance, height, radius } = clouds.ring
-    if (rng() < density) cloud(distance * sin(a), sample(height), distance * cos(a), sample(radius))
   }
-  return batch.mesh(
-    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false })
-  )
+  return batch.mesh(surfaceMaterial(world, 'peaks'))
 }
 
 export class Valley {
@@ -573,7 +522,6 @@ export class Valley {
     this.original = config
     this.config = config
     this.surface = new Terrain(config)
-    this.paint = surfaceMaterial()
     const { sky } = config
     this.sun = new THREE.Vector3(...sky.sunDirection).normalize()
     const toHex = (value) => new THREE.Color(value).getHex()
@@ -583,6 +531,8 @@ export class Valley {
         Array.isArray(value) ? value.map(toHex) : toHex(value),
       ])
     )
+    this.paint = surfaceMaterial(this, 'ground')
+    this.foliage = surfaceMaterial(this, 'forest')
     const colors = this.colors
     // The custom sky shader outputs display colors directly.
     const display = (tint) => new THREE.Color(tint).convertLinearToSRGB()
@@ -593,6 +543,7 @@ export class Valley {
         depthWrite: false,
         uniforms: {
           sunDirection: { value: this.sun },
+          detail: { value: detailTexture() },
           haze: { value: display(colors.haze) },
           horizon: { value: display(colors.horizon) },
           zenith: { value: display(colors.zenith) },
@@ -608,6 +559,7 @@ export class Valley {
         gl_Position.z=max(gl_Position.z, gl_Position.w);
       }`,
         fragmentShader: `varying vec3 v;
+      uniform sampler2D detail;
       uniform vec3 sunDirection, haze, horizon, zenith, sunshine;
       uniform float altitude, mist;
       void main(){
@@ -620,6 +572,14 @@ export class Valley {
         float light=max(0.,dot(d,sunDirection));
         col+=sunshine*(.3*pow(light,18.)+.55*pow(light,360.)+smoothstep(.9986,.9988,light));
         col=mix(haze,col,smoothstep(-.06-.22*altitude,.065,d.y));
+        // Distant wisps share the material field. The separate pilot-visible
+        // overhead cloud layer still controls flight visibility and fog.
+        vec2 cloudUv=d.xz/(max(.08,d.y)+.034);
+        vec4 weather=texture2D(detail,cloudUv*.032);
+        vec4 veil=texture2D(detail,cloudUv*.082);
+        float cover=smoothstep(.57,.812,weather.b*.52+weather.r*.4+.25*veil.r);
+        vec3 cloud=mix(vec3(.81,.858,.88),vec3(1.,.985,.938),veil.r);
+        col=mix(col,cloud,cover*smoothstep(.04,.2,d.y));
         col=mix(col,vec3(.84,.91,.96),mist);
         gl_FragColor=vec4(col,1.);
       }`,

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { afterburner, canopyGlass, classicPaint, jetPaint } from './livery.js'
 
 const navy = 0x172335,
   rubber = 0x101928,
@@ -27,12 +28,17 @@ function geometryKit() {
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     pieces.push(g)
   }
-  function poly(points, color) {
+  function poly(points, color, normals) {
     const v = []
-    for (let i = 2; i < points.length; i++) v.push(...points[0], ...points[i - 1], ...points[i])
+    const n = []
+    for (let i = 2; i < points.length; i++) {
+      v.push(...points[0], ...points[i - 1], ...points[i])
+      if (normals) n.push(...normals[0], ...normals[i - 1], ...normals[i])
+    }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
-    g.computeVertexNormals()
+    if (normals) g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3))
+    else g.computeVertexNormals()
     add(g, color)
   }
   function box(x, y, z, w, h, d, color, ry = 0, rx = 0) {
@@ -46,12 +52,23 @@ function geometryKit() {
         return [offset + Math.sin(a) * w, Math.cos(a) * h + y, z]
       })
     )
+    // Share the light across each curved section, leaving caps and wings sharp.
+    const delta = (a, b) => new THREE.Vector3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+    const normals = rings.map((ring, j) =>
+      ring.map((_, i) => {
+        const along = delta(rings[j + 1]?.[i] ?? ring[i], rings[j - 1]?.[i] ?? ring[i])
+        const across = delta(ring[(i + 1) % steps], ring[(i + steps - 1) % steps])
+        return along.cross(across).normalize().toArray()
+      })
+    )
     for (let j = 1; j < rings.length; j++) {
       const a = rings[j - 1],
         b = rings[j]
       for (let i = 0; i < steps; i++) {
         const k = (i + 1) % steps
-        poly([a[i], b[i], b[k], a[k]], Array.isArray(color) ? color[j - 1] : color)
+        poly([a[i], b[i], b[k], a[k]], Array.isArray(color) ? color[j - 1] : color, [
+          normals[j - 1][i], normals[j][i], normals[j][k], normals[j - 1][k],
+        ])
       }
     }
     poly(rings[0].slice().reverse(), Array.isArray(color) ? color[0] : color)
@@ -60,6 +77,9 @@ function geometryKit() {
   function finish(glass) {
     const body = mergeGeometries(pieces)
     const canopy = glass.length ? mergeGeometries(glass) : null
+    // Wreckage recenters each piece. Preserve its original paint coordinates
+    // while sharing the position buffer on the intact aircraft.
+    if (canopy) body.setAttribute('paintPosition', body.attributes.position)
     for (const geo of [...pieces, ...glass]) geo.dispose()
     return { body, canopy }
   }
@@ -493,13 +513,6 @@ const twinFlames = mergeGeometries([-0.85, 0.85].map(x => flame.clone().translat
 const twinCores = mergeGeometries(
   [-0.85, 0.85].map(x => flame.clone().scale(0.74, 0.74, 1.13).translate(x, 0, 0))
 )
-const glow = new THREE.MeshBasicMaterial({
-  color: 0xff852a,
-  transparent: true,
-  opacity: 0.82,
-  depthWrite: false,
-})
-const core = new THREE.MeshBasicMaterial({ color: 0xfff5ba })
 const gearBody = new THREE.MeshPhongMaterial({ color: 0x9cabb0 })
 const tire = new THREE.MeshPhongMaterial({ color: 0x111724 })
 const leg = new THREE.CylinderGeometry(0.08, 0.09, 1.74, 6)
@@ -537,12 +550,12 @@ export function makePlane(foe, paint, modern = false, heavy = false) {
   if (!bodies.has(key))
     bodies.set(key, heavy ? bomber(modern) : modern ? jet(foe, paint) : airframe(foe, paint))
   const { body, canopy } = bodies.get(key)
-  const plane = new THREE.Mesh(body, coated)
+  const plane = new THREE.Mesh(body, canopy ? (modern ? jetPaint : classicPaint) : coated)
   if (heavy) {
     const engines = new THREE.Group()
     engines.name = modern ? 'exhaust' : 'propeller'
     for (const x of [-8.4, -4.1, 4.1, 8.4]) {
-      const engine = new THREE.Mesh(modern ? flame : propDisc, modern ? glow : blur)
+      const engine = new THREE.Mesh(modern ? flame : propDisc, modern ? afterburner : blur)
       engine.position.set(x, -0.33, modern ? 0 : -5.84 + (1.55 * Math.abs(x)) / 15)
       if (modern) engine.position.z = -1.1 + (6 * Math.abs(x)) / 15
       engines.add(engine)
@@ -551,10 +564,10 @@ export function makePlane(foe, paint, modern = false, heavy = false) {
     return plane
   }
   if (modern) {
-    const engines = new THREE.Mesh(twinFlames, glow)
+    const engines = new THREE.Mesh(twinFlames, afterburner)
     engines.name = 'exhaust'
     engines.position.z = 4.69
-    engines.add(new THREE.Mesh(twinCores, core))
+    engines.add(new THREE.Mesh(twinCores, afterburner))
     plane.add(engines)
   } else {
     const prop = new THREE.Group()
@@ -564,7 +577,7 @@ export function makePlane(foe, paint, modern = false, heavy = false) {
     plane.add(prop)
   }
   if (!foe) {
-    const window = new THREE.Mesh(canopy, coated)
+    const window = new THREE.Mesh(canopy, canopyGlass)
     window.name = 'canopy'
     plane.add(window)
   }
