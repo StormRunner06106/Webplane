@@ -45,7 +45,7 @@ test('tracer batches preserve colors, camera-relative positions and overflow rou
   render()
   const overflow = m.combat.rounds.filter(r => r.mesh.visible).length
   assert.equal(tracers.count + overflow, count)
-  assert.equal(sparks.count + overflow, count)
+  assert.equal(sparks.count, 0)
   assert.equal(overflow, 3)
   const matrix = new Matrix4()
   tracers.getMatrixAt(0, matrix)
@@ -66,7 +66,7 @@ test('the two muzzle flashes follow the plane and fade between volleys and on re
   const { m } = range(() => 0)
   const prepare = makeRoundBatches(m.scene)
   const camera = new PerspectiveCamera()
-  const flashes = m.scene.children.find(o => o.isInstancedMesh && o.count === 2)
+  const flashes = m.scene.getObjectByName('muzzle flashes')
   function render() {
     m.scene.updateMatrixWorld()
     prepare(m.combat, camera, new Frustum())
@@ -78,7 +78,11 @@ test('the two muzzle flashes follow the plane and fade between volleys and on re
   m.player.position.x += 5
   render()
   assert.ok(flashes.visible)
-  assert.ok(flashes.matrixWorld.equals(m.player.mesh.matrixWorld))
+  assert.equal(flashes.count, 2)
+  const mount = new Matrix4()
+  flashes.getMatrixAt(0, mount)
+  const expected = new Vector3(-1.95, .1, -2.38).applyMatrix4(m.player.mesh.matrixWorld)
+  assert.ok(expected.distanceTo(new Vector3().setFromMatrixPosition(mount)) < .0001)
   advance(m, 0.05)
   render()
   assert.equal(flashes.visible, false)
@@ -86,6 +90,51 @@ test('the two muzzle flashes follow the plane and fade between volleys and on re
   m.combat.clear()
   render()
   assert.equal(flashes.visible, false)
+})
+
+test('enemy guns share the thin player tracers and flash independently without doubling damage', () => {
+  const { m } = range(() => 0)
+  const prepare = makeRoundBatches(m.scene)
+  const camera = new PerspectiveCamera()
+  camera.rotation.z = Math.PI / 2
+  camera.updateMatrixWorld()
+  const [tracers, sparks] = m.scene.children.filter(o => o.isInstancedMesh)
+  const flashes = m.scene.getObjectByName('muzzle flashes')
+  const other = range(() => 0).m.player
+  other.position.z -= 300
+  m.scene.add(other.mesh)
+  m.combat.fire(m.player, other, true)
+  assert.equal(m.combat.rounds.length, 1)
+  const [enemy] = m.combat.rounds
+  const render = () => {
+    m.scene.updateMatrixWorld()
+    prepare(m.combat, camera, new Frustum())
+  }
+  render()
+  assert.equal(tracers.count, 2)
+  assert.equal(sparks.count, 0)
+  const left = new Matrix4(), right = new Matrix4()
+  tracers.getMatrixAt(0, left)
+  tracers.getMatrixAt(1, right)
+  assert.ok(Math.abs(left.elements[13] - right.elements[13] - 3.9) < .0001)
+  m.combat.time += .04
+  m.combat.fire(other, m.player)
+  render()
+  assert.equal(flashes.count, 4)
+  const local = m.combat.rounds[1].mesh
+  for (const mesh of [enemy.mesh, m.combat.remoteRound('gun', true).mesh]) {
+    assert.equal(mesh.material, local.material)
+    assert.equal(mesh.geometry, local.geometry)
+    assert.deepEqual(mesh.scale.toArray(), [1, 1, 1])
+    assert.equal(mesh.children.length, 0)
+  }
+  m.combat.time += .04
+  render()
+  assert.equal(flashes.count, 2)
+  m.combat.time += .3
+  render()
+  assert.equal(tracers.count, 3)
+  assert.equal(flashes.count, 0)
 })
 
 test('both muzzle paths close without crossing and continue down the same sight line', () => {

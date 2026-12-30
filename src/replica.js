@@ -126,7 +126,7 @@ export class Replica {
       let r = this.rounds.get(key)
       if (!r) {
         r = c.remoteRound(kind, opposing)
-        if (kind === 'gun' && owner === this.id) c.flashGuns(this.m.player)
+        if (kind === 'gun' && this.planes.has(owner)) c.flashGuns(this.planes.get(owner))
         if (owner === this.id || threat)
           report(kind === 'gun' ? 'shoot' : kind === 'bomb' ? 'release' : 'launch')
       }

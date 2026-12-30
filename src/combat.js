@@ -4,6 +4,7 @@ import {
   DynamicDrawUsage,
   IcosahedronGeometry,
   InstancedMesh,
+  Matrix3,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -12,7 +13,7 @@ import {
 } from 'three'
 import { MissileTrail } from './trail.js'
 import { Impacts } from './impacts.js'
-import { muzzleFlashes, tracerBatch } from './gunfire.js'
+import { flashDuration, muzzleFlashes, tracerBatch } from './gunfire.js'
 
 const tracer = new BoxGeometry(0.13, 0.13, 4.75)
 const spark = new IcosahedronGeometry(1, 0)
@@ -56,6 +57,8 @@ export function makeRoundBatches(scene) {
     scene.add(batch)
   }
   const transform = new Matrix4()
+  const viewRotation = new Matrix3()
+  const wing = new Vector3()
   const flash = muzzleFlashes(scene)
   function submit(batch, mesh, camera, frustum) {
     if (!frustum.intersectsObject(mesh)) return
@@ -65,15 +68,34 @@ export function makeRoundBatches(scene) {
   }
   return function prepare(combat, camera, frustum) {
     flash(combat)
+    viewRotation.setFromMatrix4(camera.matrixWorldInverse)
     tracers.count = sparks.count = 0
-    for (const { kind, mesh } of combat.rounds) {
+    for (const { kind, mesh, pair } of combat.rounds) {
       if (kind !== 'gun') continue
-      const core = mesh.children[0]
       // Fall back to individual draws for overflow, never drop a projectile.
-      mesh.visible = tracers.count === capacity || (!!core && sparks.count === capacity)
+      mesh.visible = tracers.count === capacity
       if (mesh.visible) continue
-      submit(tracers, mesh, camera, frustum)
-      if (core) submit(sparks, core, camera, frustum)
+      if (!pair || combat.time >= pair.end || tracers.count + 2 > capacity) {
+        submit(tracers, mesh, camera, frustum)
+        continue
+      }
+      // An AI burst still has one damage test. Draw both wing paths
+      // converging on that trajectory without doubling its damage.
+      if (!frustum.intersectsObject(mesh)) continue
+      wing.copy(pair.offset).applyMatrix3(viewRotation)
+      const spread = (pair.end - combat.time) / pair.duration
+      for (const side of [-1, 1]) {
+        transform.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld)
+        const e = transform.elements
+        e[12] += wing.x * side * spread
+        e[13] += wing.y * side * spread
+        e[14] += wing.z * side * spread
+        e[8] -= wing.x * side / pair.distance
+        e[9] -= wing.y * side / pair.distance
+        e[10] -= wing.z * side / pair.distance
+        tracers.setMatrixAt(tracers.count, transform)
+        tracers.setColorAt(tracers.count++, mesh.material.color)
+      }
     }
     for (const { mesh } of combat.particles) {
       mesh.visible = sparks.count === capacity
@@ -155,6 +177,7 @@ export function bombAim(mission, out) {
 }
 
 export class Combat {
+  flashes = new Map()
   nextId = 0
   rail = 1
   rounds = []
@@ -197,7 +220,7 @@ export class Combat {
   // already simulated there, so the viewer only animates the model/trail.
   remoteRound(kind, opposing) {
     const mesh = new Mesh(kind === 'gun' ? tracer : kind === 'bomb' ? bombBody : rocket,
-      kind === 'bomb' ? casing : opposing ? red : kind === 'interceptor' ? cyan : white)
+      kind === 'gun' ? white : kind === 'bomb' ? casing : opposing ? red : kind === 'interceptor' ? cyan : white)
     this.scene.add(mesh)
     const shot = {kind,mesh,position:mesh.position,velocity:new Vector3(),ttl:1,viewUntil:Infinity}
     if (kind !== 'gun' && kind !== 'bomb') {
@@ -297,16 +320,15 @@ export class Combat {
   }
 
   flashGuns(plane) {
-    this.flashTime = this.time
-    this.flashPlane = plane.mesh
+    this.flashes.set(plane, this.time)
   }
 
   fire(plane, target, hostile = false, mission = null) {
     const speed = hostile ? this.rules.enemyProjectileSpeed : this.rules.projectileSpeed
     let merge
+    if (!plane.spec.bomber) this.flashGuns(plane)
     if (hostile) lead(plane.position, target, speed, impact)
     else {
-      this.flashGuns(plane)
       gunAim(plane, target, mission, impact)
       const distance = Math.max(
         4,
@@ -325,15 +347,15 @@ export class Combat {
         .set(side * 1.95, 0.025, hostile ? -3.9 : -2.15)
         .applyQuaternion(plane.mesh.quaternion)
         .add(plane.position)
-      const mesh = new Mesh(tracer, hostile ? red : white)
+      const mesh = new Mesh(tracer, white)
       mesh.position.copy(muzzle)
       mesh.lookAt(impact)
-      if (hostile) {
-        mesh.scale.set(4, 4, 1.4)
-        const core = new Mesh(spark, gold)
-        core.position.z = 2.2
-        core.scale.set(0.7, 0.7, 0.65)
-        mesh.add(core)
+      let pair
+      if (hostile && !plane.spec.bomber) {
+        const distance = Math.max(4, Math.min(plane.definition.hud.reticleDistance, impact.distanceTo(muzzle) - 5))
+        const duration = distance / speed
+        const offset = new Vector3(1.95, 0, 0).applyQuaternion(plane.mesh.quaternion)
+        pair = { offset, distance, duration, end: this.time + duration }
       }
       this.scene.add(mesh)
       const velocity = impact.clone().sub(muzzle)
@@ -344,6 +366,7 @@ export class Combat {
         kind: 'gun',
         mesh,
         hostile,
+        pair,
         merge,
         mergeIn: merge?.time,
         velocity,
@@ -402,13 +425,9 @@ export class Combat {
 
   fireGroundGun(origin, aim, ceiling, victim) {
     const gun = this.rules.airfieldGun
-    const mesh = new Mesh(tracer, red)
+    const mesh = new Mesh(tracer, white)
     mesh.position.copy(origin)
-    mesh.scale.set(3.5, 3.5, 1.7)
     mesh.lookAt(aim)
-    const core = new Mesh(spark, white)
-    core.scale.set(0.06, 0.06, 1.8)
-    mesh.add(core)
     this.scene.add(mesh)
     const velocity = aim.clone().sub(origin).setLength(gun.speed)
     this.rounds.push({
@@ -579,6 +598,9 @@ export class Combat {
   }
 
   updateEffects(dt) {
+    for (const [plane, time] of this.flashes) {
+      if (!plane.health || this.time - time >= flashDuration) this.flashes.delete(plane)
+    }
     if (this.lastBomb && this.time >= this.lastBomb.viewUntil) this.lastBomb = null
     if (this.impacts) {
       this.impacts.material.uniforms.time.value = this.time
@@ -611,7 +633,7 @@ export class Combat {
   }
   clear() {
     this.rail = 1
-    this.flashPlane = null
+    this.flashes.clear()
     this.lastBomb = null
     this.impacts?.dispose()
     this.impacts = null

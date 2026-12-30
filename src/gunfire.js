@@ -1,6 +1,7 @@
-import { InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial } from 'three'
+import { Color, DynamicDrawUsage, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial } from 'three'
 
 const quad = new PlaneGeometry(2, 2)
+export const flashDuration = .066
 
 // The batch already stores camera-relative transforms. Project the streak onto
 // the image plane so even a round seen end-on retains a bright, round head.
@@ -19,7 +20,7 @@ export function tracerBatch(capacity) {
         vec2 axis = along.xy + center.xy * along.z / depth;
         float len = length(axis);
         vec2 forward = len > .0001 ? axis / len : vec2(1., 0.);
-        float radius = clamp(.0034 * depth, .37, 1.4);
+        float radius = min(.009 * depth, clamp(.0034 * depth, .37, 1.4));
         span = 3.6 * len / radius;
         point = position.xy * vec2(span + 1., 1.);
         center.xy += radius * (point.x * forward + point.y * vec2(-forward.y,forward.x));
@@ -51,19 +52,20 @@ export function muzzleFlashes(scene) {
   const material = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { heat: { value: 0 }, twist: { value: 0 } },
     vertexShader: `
-      uniform float heat;
+      varying float heat, twist;
       varying vec2 point;
       void main() {
         point = position.xy;
+        heat = instanceColor.r;
+        twist = instanceColor.g;
         vec4 origin = modelViewMatrix * instanceMatrix[3];
         origin.xy += point * (.46 + .67 * heat);
         gl_Position = projectionMatrix * origin;
       }`,
     fragmentShader: `
       varying vec2 point;
-      uniform float heat, twist;
+      varying float heat, twist;
       void main() {
         float radius = length(point);
         float angle = atan(point.y,point.x + .00001) + twist;
@@ -75,17 +77,35 @@ export function muzzleFlashes(scene) {
         #include <colorspace_fragment>
       }`,
   })
-  const flashes = new InstancedMesh(quad, material, 2)
+  // One draw for both wing guns on up to 60 aircraft. Each pair has
+  // its own flash age, so AI volleys never reset the pilot's flashes.
+  const flashes = new InstancedMesh(quad, material, 128)
+  flashes.name = 'muzzle flashes'
+  const params = new Color()
+  flashes.setColorAt(0, params)
+  flashes.instanceColor.setUsage(DynamicDrawUsage)
+  flashes.instanceMatrix.setUsage(DynamicDrawUsage)
   flashes.frustumCulled = flashes.visible = false
-  const mount = new Matrix4()
-  for (let i = 0; i < 2; i++) flashes.setMatrixAt(i, mount.makeTranslation(i ? 1.95 : -1.95, .1, -2.38))
+  const mounts = [-1.95, 1.95].map(x => new Matrix4().makeTranslation(x, .1, -2.38))
+  const transform = new Matrix4()
   scene.add(flashes)
   return (combat) => {
-    const age = combat.time - combat.flashTime
-    flashes.visible = !!combat.flashPlane?.visible && age >= 0 && age < .066
+    flashes.count = 0
+    for (const [plane, time] of combat.flashes) {
+      const age = combat.time - time
+      if (!plane.mesh.visible || !plane.health || age < 0 || age >= flashDuration) continue
+      params.setRGB(1 - age / flashDuration, time * 17 + age * 9, 0)
+      for (const mount of mounts) {
+        transform.multiplyMatrices(plane.mesh.matrixWorld, mount)
+        flashes.setMatrixAt(flashes.count, transform)
+        flashes.setColorAt(flashes.count++, params)
+      }
+    }
+    flashes.visible = flashes.count > 0
     if (!flashes.visible) return
-    flashes.matrixWorld.copy(combat.flashPlane.matrixWorld)
-    material.uniforms.heat.value = 1 - age / .066
-    material.uniforms.twist.value = combat.flashTime * 17 + age * 9
+    for (const attribute of [flashes.instanceMatrix, flashes.instanceColor]) {
+      attribute.addUpdateRange(0, flashes.count * attribute.itemSize)
+      attribute.needsUpdate = true
+    }
   }
 }
