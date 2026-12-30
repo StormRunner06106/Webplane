@@ -142,12 +142,14 @@ function fighterMarkings(ctx, jet, font, seam, hatch) {
     for (const x of jet ? [2.14, 3.18, 3.9, 4.86, 5.22] : [1.65, 2.5, 3.86, 4.98, 5.32])
       seam(x, panel(x, 0.09), x, panel(x, 0.97), 0.023, true)
     for (const x of [0.62, 1.15, 1.8, 2.23, 3.06, 3.45]) {
-      seam(x, jet ? 1.75 + 0.72 * x : 2.48 + x * 0.402, x, jet ? 5.28 - x * 0.18 : 3.99 + x * 0.132)
+      seam(x, jet ? 1.75 + 0.72 * x : 2.48 + x * 0.402, x, jet ? 4.61 - x * 0.044 : 3.99 + x * 0.132)
     }
     seam(0.57, jet ? 4.25 : 3.38, 3.58, jet ? 4.61 : 3.99, 0.024, true)
     hatch(jet ? 2.31 : 1.04, jet ? 0.39 : -0.74, 0.38, 0.59)
     hatch(jet ? 2.89 : 2.73, jet ? 0.87 : -0.18, 0.2, 0.24)
     if (jet) {
+      for (const x of [2.16, 3.91, 5.21]) seam(x, panel(x, 0.76), x, panel(x, 1), 0.04)
+      for (const z of [0.29, 0.67, 1.12]) hatch(1.19, z, 0.12, 0.29)
       seam(0.52, -1.85, 0.36, 3.59, 0.016, true)
       seam(1.37, -1.84, 1.36, 3.59, 0.035, true)
       for (const z of [-1.12, -0.18, 0.73, 1.91, 3, 3.63, 4.05]) {
@@ -201,6 +203,22 @@ function fighterMarkings(ctx, jet, font, seam, hatch) {
   ctx.fillStyle = '#373737'
   ctx.fillText('07', 0, 18)
   ctx.restore()
+
+  // The empty corner beside the nose holds the side projection of the rudder.
+  if (jet) {
+    ctx.save()
+    ctx.translate(-6, -6.4)
+    ctx.scale(0.0125, 0.0125)
+    ctx.fillStyle = '#292929'
+    ctx.font = '900 39px ' + font
+    ctx.fillText('07', 105, 90)
+    ctx.font = 'bold 13px ' + font
+    ctx.fillText('SR  406', 102, 106)
+    ctx.restore()
+    for (const y of [-6.01, -5.79, -4.75]) seam(-5.46, y, -3.53, y, 0.018, true)
+    seam(-4.37, -6.1, -3.92, -4.46, 0.025, true)
+    hatch(-5.11, -5.42, 0.16, 0.28)
+  }
 }
 
 // Fighter teams share each markings texture. Bomber wings need their own
@@ -249,7 +267,7 @@ const glass = `
   float cloud = texture2D(detail, ray.xz * .5).r;
   env += smoothstep(.46,.64,cloud) * .45 * smoothstep(.14,.64,ray.y);
   float glint = pow(max(0., dot(ray, normalize(vec3(-.82,1.,-.46)))), 44.);
-  outgoingLight = outgoingLight*.22 + env*(.49+.54*edge) + vec3(1.,.86,.62)*glint;
+  outgoingLight = outgoingLight*.12 + env*(.29+.76*edge) + vec3(1.,.86,.62)*glint;
   if (vColor.b < .05 && vColor.g < .021) outgoingLight *= .14;
 `
 
@@ -302,13 +320,20 @@ const metal = `
       }
       occlusion = .57 + .43*smoothstep(0.,.43,abs(x-1.44)+abs(p.y-.18));
       occlusion *= .61 + .39*smoothstep(0.,.17,abs(x-.43));
-      if (p.y > .38 && x > 1.06 && p.z < 4.4) {
-        panel = abs(p.z-(3.02+p.y*.31)) < .032 ? .20 : .52;
+      if (p.y > .38 && x > 1.06 && p.z < 4.4 && abs(x-1.08-p.y*.39) < .1) {
+        vec2 fin = vec2(-4.47-sign(p.x)*(p.z-3.02), -4.-p.y);
+        panel = x > 1.08+p.y*.39 ? texture2D(markings, (fin*80.+vec2(512.,570.))/1024.).r : .49;
+        if (abs(p.z-(3.02+p.y*.31)) < .023) panel = .18;
         occlusion *= .60 + .40*smoothstep(.42,1.1,p.y);
       }
     #else
       occlusion = .58 + .42*smoothstep(.57,.917,x+abs(p.y));
     #endif
+    // A mottled second coat on exposed wing and fuselage panels.
+    if (x > .17 && p.z < 3.67 && p.z > -3.24 && vColor.g > .065 && vColor.r < .64) {
+      float pattern = smoothstep(.457,.536,grit.b*.83 + streaks.r*.17);
+      pigment *= .74 + .32*pattern;
+    }
     #ifdef ENEMY
       // Deep red splinter paint and dark chevrons. Leave the light stripes,
       // canopy, gun ports and bare exhaust metal in their original colors.
@@ -391,8 +416,8 @@ afterburner.onBeforeCompile = (shader) => {
       '#include <opaque_fragment>',
       `
     float t = clamp(flameZ/1.6, 0., 1.);
-    diffuseColor.a = pow(1.-t, 2.38);
-    outgoingLight = mix(vec3(1.,.32,.027),vec3(.34,.45,.89),smoothstep(.26,.82,t))*1.21;
+    diffuseColor.a = t == 0. ? .26 : .72 * (1.-smoothstep(.0,.94,t));
+    outgoingLight = mix(vec3(1.,.32,.089),vec3(.19,.33,.84),smoothstep(.08,.63,t));
     #include <opaque_fragment>`
     )
 }
