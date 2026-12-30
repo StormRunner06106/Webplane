@@ -87,7 +87,9 @@ Both views rotate with the aircraft. Hold **←** or **→** to roll while flyin
 
 **Aircraft collisions** destroy both planes immediately. Keep your wings and tail clear of other fighters and the bomber. In multiplayer, each pilot loses one life, even during weapon protection. Neither earns a kill for the collision.
 
-**Shootdowns** depend on the final hit. A lethal missile explodes on contact. If gunfire destroys an airborne plane, the pilot loses control immediately. A wide camera follows your smoking aircraft until it hits the ground or water. Long falls speed up after the first two seconds. In multiplayer the kill counts and the respawn timer starts at the fatal hit.
+**Gun damage** leaves punctures and scorched metal on the struck panels. Full repairs and respawns clear the marks. The stick, throttle and gauges in the cockpit respond to your flight, and the ailerons and elevators move as you roll and pitch.
+
+**Shootdowns** depend on the final hit. A lethal missile explodes on contact. If gunfire destroys an airborne plane, the pilot loses control immediately. A wide camera follows your smoking aircraft until it hits the ground or water. A short flash and expanding fireball give way to smoke and falling debris. Long falls speed up after the first two seconds. In multiplayer the kill counts and the respawn timer starts at the fatal hit.
 
 **High-altitude flight** — After takeoff, pull **↓** to raise the nose, then release the stick to keep climbing. The sky darkens with altitude. Expect reduced visibility in clouds between 700 and 1,000 m.
 
@@ -109,7 +111,7 @@ When you crash or lose all hull health, the camera pulls back to show the explos
 
 **Gunsight.** The two wing guns converge on one line and stay together beyond the sight. The green cockpit sight turns gold on lock. In Modern, missiles launch from the wings and leave a visible exhaust trail.
 
-**Enemy fighters** use the same paired tracers and muzzle flashes as your fighter. They can open fire from 420 m away in five-round bursts. They make staggered passes, break away under fire and turn back for another run. A ridge can cut a burst short. In Modern, watch for gunfire while evading a missile.
+**Enemy fighters** use the same paired tracers and muzzle flashes as your fighter. In Waves they can open fire from 420 m away in five-round bursts. A fighter on your tail can hold position and fire successive bursts. After a crossing pass or surprise attack, it turns back to look for you. Break line of sight behind a ridge to stop incoming fire and change direction to shake the pursuit.
 
 **Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 300 paired shots per magazine and a 2.4-second automatic reload. Each bullet deals 5 damage. A full-strength fighter takes 10 direct pairs or two 55-damage missiles to destroy.
 

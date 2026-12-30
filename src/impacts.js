@@ -7,6 +7,7 @@ import {
   PlaneGeometry,
   ShaderMaterial,
 } from 'three'
+import { detailTexture } from './detail.js'
 
 // Draw the whole strafing run in one batch. Each particle gets its own
 // launch velocity, birth time and life, driven by the simulation clock.
@@ -27,6 +28,7 @@ const vertexShader = `
   varying vec4 paint;
   varying float progress;
   flat varying float kind;
+  flat varying vec2 seed;
   void main() {
     float age = time - origin.w;
     float t = age / motion.w;
@@ -37,7 +39,10 @@ const vertexShader = `
     }
     coord = position.xy * 2.;
     kind = shape.x;
-    float radius = mix(shape.y, shape.z, 1. - (1. - t) * (1. - t));
+    seed = motion.xz * .148;
+    float remaining = (1. - t) * (1. - t);
+    if (kind == 5.) remaining *= remaining;
+    float radius = mix(shape.y, shape.z, 1. - remaining);
     paint = tint;
     paint.a *= 1. - smoothstep(kind == 4. ? .48 : .05, 1., t);
     vec3 center = origin.xyz;
@@ -58,7 +63,7 @@ const vertexShader = `
         vec3 velocity = motion.xyz - vec3(0., 2. * shape.w * age, 0.);
         vec2 axis = (modelViewMatrix * vec4(velocity, 0.)).xy;
         axis /= max(.001, length(axis));
-        float stretch = kind == 6. ? 7. : 3.;
+        float stretch = kind == 6. ? 12. : 3.;
         p.xy += radius * (axis * coord.y * stretch + vec2(axis.y, -axis.x) * coord.x);
       } else {
         p.xy += coord * radius;
@@ -69,6 +74,8 @@ const vertexShader = `
   }
 `
 const fragmentShader = `
+  uniform sampler2D detail;
+  flat varying vec2 seed;
   varying vec2 coord;
   varying vec4 paint;
   varying float progress;
@@ -83,16 +90,19 @@ const fragmentShader = `
       c.rgb = mix(vec3(1.,.16,.008),vec3(1.,.97,.72),core);
       c.a *= min(1.,core + glare) * (1.-smoothstep(.76,1.,r));
     } else if (kind == 5.) {
-      // Hot cores cool into dark, rolling smoke at the edges first.
-      vec2 p = coord * 6. + vec2(0., -progress*8.);
-      float churn = sin(p.x + cos(p.y*1.9)) * sin(p.y + cos(p.x*1.7));
-      churn += .45*sin(p.x*3.2 + p.y*2.)*cos(p.y*3.8 - p.x);
-      float rim = r + .11*churn;
-      float heat = 1.16 - 1.55*progress - .57*rim + .16*churn;
-      c.rgb = mix(vec3(.048,.041,.049), vec3(.99,.066,.003), smoothstep(.03,.3,heat));
-      c.rgb = mix(c.rgb, vec3(1.,.53,.018), smoothstep(.29,.63,heat));
-      c.rgb = mix(c.rgb, vec3(1.,.975,.70), smoothstep(.61,.92,heat));
-      c.a *= 1. - smoothstep(.53, .96, rim);
+      // Each plume expands quickly and rolls upward. Cooler pockets
+      // become billowing smoke while the core is still burning.
+      vec2 uv = seed + coord*.33 - vec2(.08,.29)*progress;
+      vec4 coarse = texture2D(detail,uv);
+      vec4 fine = texture2D(detail,uv*2.65 + .27*coarse.rb + vec2(0.,progress*.34));
+      float churn = 2.25*(coarse.r-.5) + 1.15*(fine.g-.5) + .65*(fine.a-.5);
+      float rim = r + .29*churn;
+      float heat = 1.14 - 1.64*progress - .65*rim + .62*churn;
+      vec3 soot = vec3(.033,.03,.032)*clamp(1.+1.5*churn+.45*coord.y,.24,2.4);
+      c.rgb = mix(soot, vec3(.76,.034,.001), smoothstep(.09,.34,heat));
+      c.rgb = mix(c.rgb, vec3(1.,.39,.009), smoothstep(.30,.63,heat));
+      c.rgb = mix(c.rgb, vec3(1.,.975,.77), smoothstep(.64,.96,heat));
+      c.a *= (1. - smoothstep(.53, .89, rim)) * (1.-smoothstep(.8,1.,r));
     } else if (kind == 3.) {
       c.a *= 1. - smoothstep(.01, .14, abs(r - .84));
     } else if (kind == 2.) {
@@ -121,7 +131,7 @@ export class Impacts extends Mesh {
     super(
       geometry,
       new ShaderMaterial({
-        uniforms: { time: { value: 0 } },
+        uniforms: { time: { value: 0 }, detail: { value: detailTexture() } },
         vertexShader,
         fragmentShader,
         transparent: true,
@@ -177,12 +187,20 @@ export class Impacts extends Mesh {
       )
     }
     // Broad dust or mist near the surface, with a rising central column.
-    const count = heavy ? 16 : 6
+    const count = aircraft ? 9 : heavy ? 16 : 6
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2
       const r = (0.5 + Math.random() * 3.3) * Math.sqrt(scale)
       const high = i % 3 === 0
-      const dust = heavy ? (high ? 0x444047 : 0x847565) : high ? 0x928477 : 0xe8c08b
+      const dust = aircraft
+        ? 0x393639
+        : heavy
+          ? high
+            ? 0x444047
+            : 0x847565
+          : high
+            ? 0x928477
+            : 0xe8c08b
       add(
         puff,
         water ? 0xe5ffff : dust,
@@ -195,25 +213,28 @@ export class Impacts extends Mesh {
         r * Math.sin(a),
       )
     }
-    if (aircraft) {
-      for (let i = 0; i < 15; i++) {
+    if (aircraft || (heavy && !water)) {
+      // Broaden the front without filling the screen with overlapping
+      // transparent quads. Bomb and missile impacts use a smaller plume.
+      const size = aircraft ? 1 : 0.64
+      for (let i = 0; i < (aircraft ? 10 : 6); i++) {
         const a = i * 2.4
-        const r = 2 + Math.random() * 8
+        const r = (3 + Math.random() * 12) * size
         add(
           fireball,
           0xffffff,
           1,
-          0.44,
-          1.5 + Math.random(),
-          1.25 + Math.random() * 0.85,
+          0.88 * size,
+          (3.2 + Math.random() * 1.15) * size,
+          1.4 + Math.random() * 0.67,
           r * Math.cos(a),
-          1 + 10 * Math.random(),
+          (2 + 12 * Math.random()) * size,
           r * Math.sin(a),
         )
       }
       // A short ignition flash and burning fragments at the crash site.
       // They share the debris batch and stop before the smoke clears.
-      add(flare, 0xff7308, 1, 2.6, 5.1, 0.28, 0, 2, 0)
+      add(flare, 0xff7308, 1, 3.25 * size, 6.3 * size, 0.28, 0, 2, 0)
       for (let i = 0; i < 6; i++) {
         const angle = i * 2.4
         add(
@@ -223,34 +244,18 @@ export class Impacts extends Mesh {
           0.21,
           1.16,
           0.31 + 0.035 * i,
-          19 * Math.cos(angle),
+          26 * Math.cos(angle) * size,
           8 + (i % 3) * 5,
-          19 * Math.sin(angle),
+          26 * Math.sin(angle) * size,
           8,
         )
       }
     } else if (!water) {
-      add(flash, 0xff5d0a, 1, 0.8, 2.6, heavy ? 0.46 : 0.15, 0, 4, 0)
-      if (heavy) {
-        for (let i = 0; i < 7; i++) {
-          const a = i * 2.4
-          add(
-            flash,
-            0xff4105,
-            0.94,
-            0.32,
-            1.5,
-            0.35 + 0.5 * Math.random(),
-            8 * Math.cos(a),
-            6 + 14 * Math.random(),
-            8 * Math.sin(a),
-          )
-        }
-      }
+      add(flash, 0xff5d0a, 1, 0.8, 2.6, 0.15, 0, 4, 0)
     }
     for (let i = 0; i < (aircraft ? 95 : heavy ? 36 : 9); i++) {
       const a = Math.random() * Math.PI * 2
-      const r = (2 + Math.random() * (aircraft ? 14 : 9)) * Math.sqrt(scale)
+      const r = (2 + Math.random() * (aircraft ? 23 : 9)) * Math.sqrt(scale)
       const speed = aircraft
         ? Math.random() * 48 - 12
         : (water ? 14 : 10) * (0.6 + Math.random()) * Math.sqrt(scale)
@@ -259,7 +264,7 @@ export class Impacts extends Mesh {
         aircraft ? shrapnel : fleck,
         water ? 0xf7ffff : ember,
         1,
-        (aircraft ? 0.066 : water ? 0.27 : 0.19) * (0.45 + Math.random() * 0.8),
+        (aircraft ? 0.029 : water ? 0.27 : 0.19) * (0.45 + Math.random() * 0.8),
         aircraft ? 0.012 : 0.035,
         (0.44 + Math.random() * 0.32) * Math.sqrt(scale),
         r * Math.cos(a),

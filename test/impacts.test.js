@@ -3,6 +3,7 @@ import test from 'node:test'
 import { Color, Frustum, Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three'
 import definition from '../backend/mission.json' with { type: 'json' }
 import { Mission } from '../src/mission.js'
+import { Impacts } from '../src/impacts.js'
 import { makeRoundBatches } from '../src/combat.js'
 
 function range(ground, jet = true) {
@@ -25,6 +26,25 @@ function range(ground, jet = true) {
 function advance(m, seconds) {
   for (let i = 0; i < seconds * 90; i++) m.combat.advance(1 / 90, m)
 }
+
+test('aircraft blasts expand past the wingtips while gun hits and splashes stay clear of fire', () => {
+  function fireballs(surface, heavy) {
+    const burst = new Impacts()
+    burst.burst(new Vector3(), 0, heavy, surface, new Vector3(0, 1, 0))
+    const { shape } = burst.geometry.attributes
+    const radii = []
+    for (let i = 0; i < burst.geometry.instanceCount; i++)
+      if (shape.getX(i) === 5) radii.push(shape.getZ(i))
+    burst.dispose()
+    return radii
+  }
+  const crash = fireballs('aircraft', true)
+  const explosion = fireballs('land', true)
+  assert.ok(crash.length > 1 && Math.min(...crash) > 11.6)
+  assert.ok(explosion.length && Math.max(...explosion) < Math.min(...crash))
+  assert.deepEqual(fireballs('water', true), [])
+  assert.deepEqual(fireballs('land', false), [])
+})
 
 test('tracer batches preserve colors, camera-relative positions and overflow rounds', () => {
   const { m } = range(() => 0)
