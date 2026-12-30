@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Scene, Vector3 } from 'three'
+import { Color, Frustum, Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three'
 import definition from '../backend/mission.json' with { type: 'json' }
 import { Mission } from '../src/mission.js'
+import { makeRoundBatches } from '../src/combat.js'
 
 function range(ground, jet = true) {
   const sounds = []
@@ -24,6 +25,42 @@ function range(ground, jet = true) {
 function advance(m, seconds) {
   for (let i = 0; i < seconds * 90; i++) m.combat.advance(1 / 90, m)
 }
+
+test('tracer batches preserve colors, camera-relative positions and overflow rounds', () => {
+  const { m } = range(() => 0)
+  const prepare = makeRoundBatches(m.scene)
+  const [tracers, sparks] = m.scene.children.filter(o => o.isInstancedMesh)
+  const camera = new PerspectiveCamera(60, 1, 0.1, 1000)
+  camera.position.set(20000, 40, 50000)
+  const render = () => {
+    camera.updateMatrixWorld()
+    m.scene.updateMatrixWorld()
+    const view = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    prepare(m.combat, camera, new Frustum().setFromProjectionMatrix(view))
+  }
+  const origin = camera.position.clone().add(new Vector3(2, -1, -50))
+  const target = origin.clone().add(new Vector3(0, 0, -100))
+  const count = tracers.instanceMatrix.count + 3
+  for (let i = 0; i < count; i++) m.combat.fireGroundGun(origin, target, 200)
+  render()
+  const overflow = m.combat.rounds.filter(r => r.mesh.visible).length
+  assert.equal(tracers.count + overflow, count)
+  assert.equal(sparks.count + overflow, count)
+  assert.equal(overflow, 3)
+  const matrix = new Matrix4()
+  tracers.getMatrixAt(0, matrix)
+  assert.deepEqual(new Vector3().setFromMatrixPosition(matrix).toArray(), [2, -1, -50])
+  const tint = new Color()
+  tracers.getColorAt(0, tint)
+  assert.equal(tint.getHex(), m.combat.rounds[0].mesh.material.color.getHex())
+  camera.rotation.y = Math.PI
+  render()
+  assert.ok(!tracers.visible && !sparks.visible)
+  camera.rotation.y = 0
+  m.combat.clear()
+  render()
+  assert.equal(tracers.count + sparks.count, 0)
+})
 
 test('both muzzle paths close without crossing and continue down the same sight line', () => {
   for (const jet of [true, false]) {

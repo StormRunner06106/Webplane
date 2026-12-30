@@ -8,6 +8,7 @@ import { Valley } from './world.js'
 import { MissionLink } from './link.js'
 import { elem, redraw, setupHud } from './hud.js'
 import { makeVapor } from './effects.js'
+import { makeRoundBatches } from './combat.js'
 import { engine, report, toggleAudio, unlockAudio } from './audio.js'
 import { Mission } from './mission.js'
 import { FlightCamera } from './camera.js'
@@ -84,6 +85,11 @@ class Game {
     this.scene.add(this.aircraft)
     this.controls = new Controls(this)
     this.vapor = makeVapor(this.aircraft)
+    const batches = makeRoundBatches(this.aircraft)
+    this.scene.onBeforeRender = (renderer, scene, camera) => {
+      const frustum = this.world.cull(camera)
+      if (this.aircraft.visible) batches(this.mission.combat, camera, frustum)
+    }
     elem('pause').onclick = () => this.pause()
     elem('camera').onclick = () => this.switchCamera()
     elem('audio').onclick = () => this.sound()

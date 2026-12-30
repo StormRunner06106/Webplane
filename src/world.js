@@ -565,6 +565,8 @@ function skyline({ config, sun, colors }) {
 export class Valley {
   sections = new Map()
   active = new Set()
+  view = new THREE.Matrix4()
+  frustum = new THREE.Frustum()
 
   constructor(scene, config) {
     this.scene = scene
@@ -628,16 +630,6 @@ export class Valley {
     this.peaks = skyline(this)
     this.clouds = new CloudLayer(config.clouds.overhead, random(sky.seed))
     scene.add(this.sky, this.peaks, this.clouds)
-    // Sections are several kilometers wide but only 160 m deep. Their
-    // bounding spheres reach far behind the camera. Check the tighter world
-    // bounds for each pass, including the independent downward bomb view.
-    const view = new THREE.Matrix4()
-    const frustum = new THREE.Frustum()
-    scene.onBeforeRender = (renderer, scene, camera) => {
-      view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-      frustum.setFromProjectionMatrix(view)
-      for (const { mesh, bounds } of this.sections.values()) mesh.visible = frustum.intersectsBox(bounds)
-    }
     scene.fog = new THREE.FogExp2(colors.haze, sky.fogDensity)
     const light = new THREE.DirectionalLight(colors.sun, sky.sunIntensity)
     light.position.copy(this.sun)
@@ -645,6 +637,17 @@ export class Valley {
       light,
       new THREE.HemisphereLight(colors.ambientSky, colors.ambientGround, sky.ambientIntensity)
     )
+  }
+
+  // Sections are several kilometers wide but only 160 m deep. Their
+  // bounding spheres reach far behind the camera. Check the tighter world
+  // bounds for each pass, including the independent downward bomb view.
+  cull(camera) {
+    this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    this.frustum.setFromProjectionMatrix(this.view)
+    for (const { mesh, bounds } of this.sections.values())
+      mesh.visible = this.frustum.intersectsBox(bounds)
+    return this.frustum
   }
 
   terrain = (x, s) => this.surface.heightAt(x, s)

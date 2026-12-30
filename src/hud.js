@@ -9,6 +9,10 @@ new ResizeObserver(([entry]) => {
   if (width > 0) northFont = `700 ${Math.max(26, Math.ceil((11 * radarCanvas.width) / width))}px Barlow`
 }).observe(radarCanvas)
 const compass = elem('strip').getContext('2d')
+const coarsePointer = matchMedia('(pointer: coarse)')
+let compassHeading
+document.fonts.addEventListener('loadingdone', () => { compassHeading = undefined })
+compass.canvas.addEventListener('contextrestored', () => { compassHeading = undefined })
 const full = 2 * Math.PI
 const projected = new Vector3()
 const symbols = []
@@ -30,6 +34,8 @@ export function setupHud(definition, testFlight) {
 }
 
 function drawCompass(deg) {
+  if (deg === compassHeading) return
+  compassHeading = deg
   compass.clearRect(0, 0, 820, 108)
   compass.textAlign = 'center'
   const marks = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
@@ -167,7 +173,7 @@ function healthBar(element, plane) {
   element.style.setProperty('--health-color', plane.healthColor)
 }
 
-function marker(i, enemy, camera, locked) {
+function marker(i, enemy, camera, locked, width, height) {
   if (!symbols[i]) {
     const div = document.createElement('div')
     div.className = 'marker'
@@ -180,11 +186,11 @@ function marker(i, enemy, camera, locked) {
   symbol.hidden = false
   projected.copy(enemy.position).applyMatrix4(camera.matrixWorldInverse)
   const depth = -projected.z
-  const focal = innerHeight * 0.5 * camera.projectionMatrix.elements[5]
+  const focal = height * 0.5 * camera.projectionMatrix.elements[5]
   const size = (6 * focal) / Math.max(1, depth)
   const x = (projected.x * focal) / Math.max(1, depth)
   const y = (-projected.y * focal) / Math.max(1, depth)
-  const out = depth <= 0 || Math.abs(x) > innerWidth * 0.49 || Math.abs(y) > innerHeight * 0.48
+  const out = depth <= 0 || Math.abs(x) > width * 0.49 || Math.abs(y) > height * 0.48
   let angle = 0,
     mx = x,
     my = y - size * 0.28 - 14
@@ -192,8 +198,8 @@ function marker(i, enemy, camera, locked) {
     // Point to opponents beyond the canopy, including those on our six.
     const bearing = Math.atan2(y, x)
     angle = bearing - Math.PI / 2
-    mx = Math.cos(bearing) * innerWidth * 0.435
-    my = Math.sin(bearing) * innerHeight * 0.355
+    mx = Math.cos(bearing) * width * 0.435
+    my = Math.sin(bearing) * height * 0.355
   }
   symbol.classList.toggle('offscreen', out)
   symbol.classList.toggle('tracking', locked && !out)
@@ -208,16 +214,16 @@ function marker(i, enemy, camera, locked) {
   }
   symbol.style.transform =
     'translate(-50%,-50%) translate(' +
-    (innerWidth / 2 + mx) +
+    (width / 2 + mx) +
     'px,' +
-    (innerHeight / 2 + my) +
+    (height / 2 + my) +
     'px) rotate(' +
     angle +
     'rad)'
 }
 
 const bombPoint = new Vector3()
-function objectiveBoard(escort, camera, sightX, sightY) {
+function objectiveBoard(escort, camera, sightX, sightY, width, height) {
   elem('objectives').hidden = !escort
   elem('game').classList.toggle('escort', !!escort)
   for (const id of ['bomber-mark', 'strip-mark', 'ship-mark']) elem(id).hidden = true
@@ -244,14 +250,14 @@ function objectiveBoard(escort, camera, sightX, sightY) {
     el.hidden = false
     // Leave the moving gunsight clear even when aiming straight at the runway.
     const close =
-      !outside && Math.abs(v.x - sightX) * innerWidth < 200 && Math.abs(v.y - sightY) * innerHeight < 165
+      !outside && Math.abs(v.x - sightX) * width < 200 && Math.abs(v.y - sightY) * height < 165
     const side = id === 'bomber-mark' ? -1 : 1
     el.classList.toggle('beside', close)
     el.style.left = close
       ? 'calc(' + (50 + 50 * sightX) + '% + ' + side * 62 + 'px)'
       : 50 + (outside ? 35 * Math.cos(angle) : v.x * 50) + '%'
     const y = 50 + (outside ? 30 * Math.sin(angle) : -v.y * 50)
-    const above = !close && id === 'bomber-mark' && y < 32 && (innerHeight < 550 || innerWidth < 670)
+    const above = !close && id === 'bomber-mark' && y < 32 && (height < 550 || width < 670)
     el.classList.toggle('above', above)
     el.style.top = above ? 'max(' + y + '%, var(--guide-top))' : y + '%'
     el.style.setProperty('--bearing', (outside ? angle + Math.PI / 2 : above ? 0 : Math.PI) + 'rad')
@@ -300,6 +306,8 @@ function groundTargets(mission, camera, hidden) {
 }
 
 export function redraw(mission, camera, time) {
+  // Read viewport geometry once, before writing styles for individual contacts.
+  const width = innerWidth, height = innerHeight
   const { player, enemies, escort } = mission
   elem('hud').classList.toggle('inside', camera.inside)
   elem('camera').setAttribute('aria-pressed', String(camera.inside))
@@ -320,9 +328,9 @@ export function redraw(mission, camera, time) {
     elem('takeoff-speed').style.width = 100 * (1 - remaining / (escort.allied - 1)) + '%'
   } else if (player.stalled) {
     label('runway', 'Stall · ↓ ' + Math.round(-player.velocity.y) + ' m/s')
-    label('launch-help', matchMedia('(pointer: coarse)').matches ? 'Pull stick down to recover' : 'Hold ↓ to pull out')
+    label('launch-help', coarsePointer.matches ? 'Pull stick down to recover' : 'Hold ↓ to pull out')
   } else if (player.engineOut) {
-    const key = matchMedia('(pointer: coarse)').matches ? 'Boost' : 'W'
+    const key = coarsePointer.matches ? 'Boost' : 'W'
     label('runway', 'Engine out · ↓ ' + Math.round(-player.velocity.y) + ' m/s')
     label(
       'launch-help',
@@ -340,7 +348,7 @@ export function redraw(mission, camera, time) {
     label('launch-help', 'Descend to avoid engine cutoff')
   } else if (launching) {
     const rotation = player.definition.flight.rotationSpeed
-    const touch = matchMedia('(pointer: coarse)').matches
+    const touch = coarsePointer.matches
     const name = player.strip === mission.world.config.carrier ? 'Carrier 03' : 'Airstrip'
     label(
       'runway',
@@ -430,7 +438,9 @@ export function redraw(mission, camera, time) {
       .sort((a, b) => range(a) - range(b))
       .slice(0, 8)
   }
-  contacts.forEach((enemy, i) => marker(i, enemy, camera, (mission.modern || mission.arena) && enemy === lock))
+  contacts.forEach((enemy, i) =>
+    marker(i, enemy, camera, (mission.modern || mission.arena) && enemy === lock, width, height)
+  )
   while (symbols.length > contacts.length) symbols.pop().remove()
   const side = camera.side
   elem('look').hidden = !side
@@ -450,5 +460,5 @@ export function redraw(mission, camera, time) {
     elem('aim').style.top = 50 - 50 * projected.y + '%'
     elem('aim').classList.toggle('locked', (mission.modern || mission.time > 0) && !!lock)
   }
-  objectiveBoard(escort, camera, projected.x, projected.y)
+  objectiveBoard(escort, camera, projected.x, projected.y, width, height)
 }

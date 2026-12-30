@@ -136,7 +136,7 @@ test('section visibility follows each camera pass without unloading the ground',
     camera.position.set(0, 100, 0)
     camera.rotation.set(pitch, yaw, 0)
     camera.updateMatrixWorld()
-    scene.onBeforeRender(null, scene, camera)
+    world.cull(camera)
     return [4, -5, 0].map(i => world.sections.get('0/' + i).mesh.visible)
   }
   assert.deepEqual(visible(0, 0), [true, false, true])

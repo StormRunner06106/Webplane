@@ -1,7 +1,10 @@
 import {
   BoxGeometry,
   CylinderGeometry,
+  DynamicDrawUsage,
   IcosahedronGeometry,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   Quaternion,
@@ -35,6 +38,56 @@ const exhaustPoint = new Vector3()
 const relative = new Vector3(),
   impact = new Vector3(),
   muzzle = new Vector3()
+
+// Keep the simulation's individual transforms and lifetimes. Only batch
+// opaque tracers and sparks, after the scene matrices are current for a pass.
+export function makeRoundBatches(scene) {
+  const capacity = 256
+  const material = new MeshBasicMaterial()
+  const tracers = new InstancedMesh(tracer, material, capacity)
+  const sparks = new InstancedMesh(spark, material, capacity)
+  const batches = [tracers, sparks]
+  for (const batch of batches) {
+    batch.frustumCulled = false
+    batch.instanceMatrix.setUsage(DynamicDrawUsage)
+    batch.setColorAt(0, material.color)
+    batch.instanceColor.setUsage(DynamicDrawUsage)
+    scene.add(batch)
+  }
+  const transform = new Matrix4()
+  function submit(batch, mesh, camera, frustum) {
+    if (!frustum.intersectsObject(mesh)) return
+    transform.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld)
+    batch.setMatrixAt(batch.count, transform)
+    batch.setColorAt(batch.count++, mesh.material.color)
+  }
+  return function prepare(combat, camera, frustum) {
+    tracers.count = sparks.count = 0
+    for (const { kind, mesh } of combat.rounds) {
+      if (kind !== 'gun') continue
+      const core = mesh.children[0]
+      // Fall back to individual draws for overflow, never drop a projectile.
+      mesh.visible = tracers.count === capacity || (!!core && sparks.count === capacity)
+      if (mesh.visible) continue
+      submit(tracers, mesh, camera, frustum)
+      if (core) submit(sparks, core, camera, frustum)
+    }
+    for (const { mesh } of combat.particles) {
+      mesh.visible = sparks.count === capacity
+      if (!mesh.visible) submit(sparks, mesh, camera, frustum)
+    }
+    for (const batch of batches) {
+      batch.visible = batch.count > 0
+      if (!batch.visible) continue
+      // Camera-relative transforms preserve precision even far from the carrier.
+      batch.matrixWorld.copy(camera.matrixWorld)
+      for (const attribute of [batch.instanceMatrix, batch.instanceColor]) {
+        attribute.addUpdateRange(0, batch.count * attribute.itemSize)
+        attribute.needsUpdate = true
+      }
+    }
+  }
+}
 
 // Solve |target + velocity * t - muzzle| = projectileSpeed * t.
 export function lead(origin, target, speed, out) {
