@@ -24,6 +24,8 @@ function random(seed) {
 class Facets {
   xyz = []
   coating = []
+  // Convert each sRGB swatch once per section, then light the facets individually.
+  palette = new Map()
   constructor(defaultFinish = finish.PLAIN) {
     this.defaultFinish = defaultFinish
   }
@@ -45,7 +47,14 @@ class Facets {
   }
   tri(a, b, c, tint, light = 1, kind = this.defaultFinish) {
     this.xyz.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z)
-    const { r, g, b: blue } = this.color.setHex(tint).multiplyScalar(light)
+    let color = this.palette.get(tint)
+    if (!color) {
+      color = new THREE.Color(tint)
+      this.palette.set(tint, color)
+    }
+    const r = color.r * light,
+      g = color.g * light,
+      blue = color.b * light
     for (let i = 0; i < 3; i++) this.coating.push(r, g, blue, kind)
   }
   quad(a, b, c, d, tint, light) {
@@ -56,7 +65,10 @@ class Facets {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.xyz, 3))
     geo.setAttribute('coating', new THREE.Float32BufferAttribute(this.coating, 4))
-    geo.computeBoundingSphere()
+    // Section culling already needs the box. Reuse it for a conservative
+    // sphere instead of scanning every vertex twice more during streaming.
+    geo.computeBoundingBox()
+    geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere())
     return new THREE.Mesh(geo, material)
   }
 }
@@ -65,6 +77,7 @@ class Facets {
 // samples local to one mission so changing the map cannot reuse cached heights.
 const banks = [0, 2.3, 6, 13, 22, 33, 47, 63, 82, 104, 131]
 const slopeSteps = 14
+const airfieldDetour = 170
 const columns = banks.length - 1 + slopeSteps
 const diagonal = (row, column) => (row + column) % 2 === 0
 class Terrain {
@@ -77,6 +90,8 @@ class Terrain {
     const amplitude = (waves) => waves.reduce((sum, wave) => sum + abs(wave.amplitude), 0)
     const widestBend =
       abs(river.offsetX) + amplitude(river.bends) + river.halfWidth + amplitude(river.widthWaves)
+    this.leftLimit = -widestBend
+    this.rightLimit = max(widestBend, airfieldDetour)
     if (
       !Number.isFinite(valleySpacing) ||
       valleySpacing / 2 <= widestBend + banks.at(-1) ||
@@ -102,7 +117,6 @@ class Terrain {
   }
   channel(s, valley) {
     const { valleySpacing, river, airfields } = this.config
-    const offset = this.river(s + valley * river.neighborOffset)
     const bend = airfields.single
       ? s - airfields.locations[0].s
       : THREE.MathUtils.euclideanModulo(
@@ -112,7 +126,9 @@ class Terrain {
         airfields.interval / 2
     const distance = this.config.arenaActive ? min(abs(bend), abs(s - airfields.locations[1].s)) : abs(bend)
     const detour = 1 - THREE.MathUtils.smoothstep(distance, 392, 605)
-    return valley * valleySpacing + THREE.MathUtils.lerp(offset, 170, detour)
+    if (detour === 1) return valley * valleySpacing + airfieldDetour
+    const offset = this.river(s + valley * river.neighborOffset)
+    return valley * valleySpacing + THREE.MathUtils.lerp(offset, airfieldDetour, detour)
   }
   relief(x, s, d, center) {
     const { terrain, valleySpacing } = this.config
@@ -193,7 +209,13 @@ class Terrain {
   }
   heightAt(x, s) {
     const valley = Math.round(x / this.config.valleySpacing)
-    const side = x < this.channel(s, valley) ? -1 : 1
+    // Outside the channel's full envelope even the widest bend cannot
+    // change which bank contains the point.
+    const offset = x - valley * this.config.valleySpacing
+    let side
+    if (offset < this.leftLimit) side = -1
+    else if (offset > this.rightLimit) side = 1
+    else side = x < this.channel(s, valley) ? -1 : 1
     const row = Math.floor(s / rowHeight)
     const a = this.profile(row, valley, side)
     const b = this.profile(row + 1, valley, side)
@@ -223,6 +245,16 @@ class Terrain {
 // Include a margin for probes crossing a row boundary. Larger probes can
 // still use the complete list. Row numbers may extend outside the section.
 const probeMargin = 1
+function probe(solids, point, radius, ignore) {
+  for (const b of solids) {
+    // Aircraft can brush through foliage. Bullets and bombs still hit it.
+    if (b.name === ignore) continue
+    if (point.y > b.top + radius || point.y < b.bottom - radius) continue
+    if (abs(point.x - b.x) <= b.rx + radius && abs(point.z - b.z) <= b.rz + radius) return b.name
+  }
+  return null
+}
+
 function indexSolids(solids) {
   const byRow = new Map()
   let top = -Infinity
@@ -539,6 +571,7 @@ function skyline(world) {
 
 export class Valley {
   sections = new Map()
+  contacts = new Array(256)
   active = new Set()
   view = new THREE.Matrix4()
   frustum = new THREE.Frustum()
@@ -662,12 +695,45 @@ export class Valley {
       : base
     this.surface = new Terrain(this.config)
     this.arenaSolids = new Map()
+    this.contacts.fill(null)
     for (const { mesh } of this.sections.values()) this.discard(mesh)
     this.sections.clear()
     this.peaks.scale.set(enabled ? 1.45 : 1, enabled ? 0.78 : 1, enabled ? 1.45 : 1)
   }
   river = (s) => this.surface.channel(s, 0)
   floor = (x, s) => stripAt(this.config, x, s)?.height ?? this.terrain(x, s)
+
+  solidIndex(lane, section) {
+    const key = lane + '/' + section
+    if (!this.config.arenaActive) return this.sections.get(key)?.index
+    // The host also resolves distant pilots outside its rendered sections.
+    if (!this.arenaSolids.has(key)) {
+      if (this.arenaSolids.size > 96) this.arenaSolids.clear()
+      const objects = []
+      landmarks(this, new Facets(), lane, section * span, span, objects)
+      this.arenaSolids.set(key, indexSolids(objects))
+    }
+    return this.arenaSolids.get(key)
+  }
+
+  // Wing tips and successive bullet samples often test the same row.
+  // Merge its three ordered candidate lists once while the sections are stable.
+  contactRow(lane, row, section) {
+    const slot = row & (this.contacts.length - 1)
+    const cached = this.contacts[slot]
+    if (cached?.lane === lane && cached.row === row) return cached
+    const solids = []
+    let top = -Infinity
+    for (let j = section - 1; j <= section + 1; j++) {
+      const candidates = this.solidIndex(lane, j)?.byRow.get(row)
+      if (!candidates) continue
+      for (const b of candidates) {
+        top = max(top, b.top)
+        solids.push(b)
+      }
+    }
+    return (this.contacts[slot] = { lane, row, solids, top })
+  }
 
   obstacle(point, radius = 0, ignore = null) {
     if (this.config.arenaActive) {
@@ -677,29 +743,15 @@ export class Valley {
     if (point.y > 90 + radius) return null
     const lane = Math.round(point.x / this.config.valleySpacing)
     const section = Math.floor(-point.z / span)
-    const row = Math.floor(-point.z / rowHeight)
+    if (radius <= probeMargin) {
+      const row = this.contactRow(lane, Math.floor(-point.z / rowHeight), section)
+      return point.y > row.top + radius ? null : probe(row.solids, point, radius, ignore)
+    }
     for (let j = section - 1; j <= section + 1; j++) {
-      const key = lane + '/' + j
-      let index
-      // The host also resolves distant pilots outside its rendered sections.
-      if (this.config.arenaActive) {
-        if (!this.arenaSolids.has(key)) {
-          if (this.arenaSolids.size > 96) this.arenaSolids.clear()
-          const objects = []
-          landmarks(this, new Facets(), lane, j * span, span, objects)
-          this.arenaSolids.set(key, indexSolids(objects))
-        }
-        index = this.arenaSolids.get(key)
-      } else index = this.sections.get(key)?.index
+      const index = this.solidIndex(lane, j)
       if (!index || point.y > index.top + radius) continue
-      const solids = radius <= probeMargin ? index.byRow.get(row) : index.solids
-      if (!solids) continue
-      for (const b of solids) {
-        // Aircraft can brush through foliage. Bullets and bombs still hit it.
-        if (b.name === ignore) continue
-        if (point.y > b.top + radius || point.y < b.bottom - radius) continue
-        if (abs(point.x - b.x) <= b.rx + radius && abs(point.z - b.z) <= b.rz + radius) return b.name
-      }
+      const hit = probe(index.solids, point, radius, ignore)
+      if (hit !== null) return hit
     }
     return null
   }
@@ -720,6 +772,7 @@ export class Valley {
     // Manage a disk of sections around the pilot. No camera direction is
     // privileged, so a tight turn never exposes a missing strip behind us.
     const radius = 1450
+    let changed = false
     this.active.clear()
     const spacing = this.config.valleySpacing
     const first = Math.round((x - radius) / spacing)
@@ -740,6 +793,7 @@ export class Valley {
         )
         const detail = distance < (cached?.detail ? 460 : 365)
         if (cached?.detail === detail) continue
+        changed = true
         if (cached) this.discard(cached.mesh)
         const mesh = makeBank(this, j, lane, detail)
         const bounds = new THREE.Box3().setFromObject(mesh)
@@ -751,6 +805,8 @@ export class Valley {
       if (this.active.has(key)) continue
       this.discard(entry.mesh)
       this.sections.delete(key)
+      changed = true
     }
+    if (changed) this.contacts.fill(null)
   }
 }

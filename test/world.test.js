@@ -118,6 +118,20 @@ test('indexed contacts match an ordered scan at row edges and after streaming', 
   }
 })
 
+test('contact rows expire when trees stream out or a new mission takes over', () => {
+  const world = new Valley(new Scene(), config)
+  world.stream(500, 0, 55)
+  const tree = world.sections.get('0/3').mesh.userData.solids.find(b => b.name === 'Tree')
+  const point = new Vector3(tree.x, tree.top - 0.2, tree.z)
+  assert.equal(world.obstacle(point), 'Tree')
+  world.stream(500, 0, 1200)
+  assert.equal(world.obstacle(point), null)
+  world.stream(500, 0, 55)
+  assert.equal(world.obstacle(point), 'Tree')
+  world.setEscort(true)
+  assert.equal(world.obstacle(point), null)
+})
+
 test('terrain row slots never reuse the wrong valley or flight distance', () => {
   const world = new Valley(new Scene(), config)
   const samples = [[310, -3], [-310, -3], [2310, -3], [310, 10237], [-310, -10243]]
