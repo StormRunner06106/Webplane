@@ -74,6 +74,12 @@ export class Replica {
       p.name = data.name
       p.team = data.team
       p.health = data.hp
+      if (p === m.player) {
+        p.turn = data.turn ?? 0
+        p.pitch = data.pitch ?? 0
+        p.strafe = data.strafe ?? 0
+        p.throttle = data.throttle ?? data.speed
+      }
       p.mesh.visible = !!data.hp
       p.velocity.fromArray(data.vel)
       for (const key of [

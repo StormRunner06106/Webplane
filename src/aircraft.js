@@ -1,3 +1,4 @@
+import { makeGear } from './hardware.js'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { afterburner, aircraftPaint, canopyGlass } from './livery.js'
@@ -698,21 +699,6 @@ const twinFlames = mergeGeometries([-0.85, 0.85].map((x) => flame.clone().transl
 const twinCores = mergeGeometries(
   [-0.85, 0.85].map((x) => flame.clone().scale(0.74, 0.74, 1.13).translate(x, 0, 0))
 )
-const gearBody = new THREE.MeshPhongMaterial({ color: 0x9cabb0 })
-const tire = new THREE.MeshPhongMaterial({ color: 0x111724 })
-const leg = new THREE.CylinderGeometry(0.08, 0.09, 1.74, 6)
-const wheel = new THREE.CylinderGeometry(0.29, 0.29, 0.22, 12).rotateZ(Math.PI / 2)
-function gearParts(modern) {
-  const triple = (geometry, y) =>
-    mergeGeometries(
-      [-1, 0, 1].map((side) =>
-        geometry.clone().translate(side * 1.85, y, side ? 0.54 : modern ? -3.5 : -2.2)
-      )
-    )
-  return { legs: triple(leg, -0.85), wheels: triple(wheel, -1.71) }
-}
-const jetGear = gearParts(true)
-const propGear = gearParts(false)
 const shadow = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2)
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: 0x091521,
@@ -722,9 +708,7 @@ const shadowMaterial = new THREE.MeshBasicMaterial({
 })
 
 export function undercarriage(plane, modern) {
-  const { legs, wheels } = modern ? jetGear : propGear
-  const gear = new THREE.Mesh(legs, gearBody)
-  gear.add(new THREE.Mesh(wheels, tire))
+  const gear = makeGear(modern)
   const shade = new THREE.Mesh(shadow, shadowMaterial)
   shade.position.set(0, -1.9, 0)
   shade.scale.set(5.5, 1, modern ? 2.1 : 1.42)

@@ -1,3 +1,4 @@
+import { Fittings } from './hardware.js'
 import * as THREE from 'three'
 import { instruments } from './instruments.js'
 
@@ -8,34 +9,32 @@ const focus = new THREE.Vector3()
 
 // Eye-level canopy rails sit just inside the glass, locked to the airframe.
 function cockpit() {
-  const structure = new THREE.Group()
-  const metal = new THREE.MeshPhongMaterial({ color: 0x1a2836, flatShading: true })
-  const trim = new THREE.MeshPhongMaterial({ color: 0xffb51b })
-  const bolts = new THREE.MeshPhongMaterial({ color: 0x9eabb3 })
-  const cube = new THREE.BoxGeometry()
-  const screw = new THREE.CylinderGeometry(0.009, 0.009, 0.007, 6)
+  const frame = new Fittings()
+  const graphite = 0x222c31,
+    seal = 0x141718,
+    steel = 0x92999c
   for (const side of [-1, 1]) {
-    function beam(x, y, z, w, h, d, material, angle = 0) {
-      const mesh = new THREE.Mesh(cube, material)
-      mesh.scale.set(w, h, d)
-      mesh.position.set(x * side, y, z)
-      mesh.rotation.z = angle * side
-      structure.add(mesh)
-    }
-    beam(0.508, 0.755, -0.3, 0.088, 0.16, 1.83, metal)
-    beam(0.531, 0.835, -0.3, 0.046, 0.018, 1.83, trim)
-    beam(0.451, 0.737, -0.3, 0.033, 0.065, 1.83, metal)
+    const rail = (x, y, r, color) => frame.rod([x * side, y, -1.2], [x * side, y, 0.62], r, color)
+    frame.add(new THREE.BoxGeometry(0.104, 0.155, 1.82), graphite, 0.496 * side, 0.75, -0.29)
+    rail(0.54, 0.83, 0.014, seal)
+    rail(0.524, 0.836, 0.006, steel)
+    rail(0.447, 0.827, 0.013, seal)
     for (const z of [-1.07, 0.41]) {
-      beam(0.437, 1.077, z, 0.045, 0.61, 0.054, metal, 0.27)
-      beam(0.458, 1.077, z, 0.019, 0.61, 0.064, trim, 0.27)
+      frame.rod([0.51 * side, 0.83, z], [0.353 * side, 1.4, z], 0.035, graphite)
+      frame.rod([0.49 * side, 0.83, z], [0.333 * side, 1.4, z], 0.013, seal)
     }
     for (let i = 0; i < 13; i++) {
-      const head = new THREE.Mesh(screw, bolts)
-      head.position.set(0.483 * side, 0.837, -1.13 + i * 0.138)
-      structure.add(head)
+      const z = -1.13 + i * 0.138
+      frame.rod([0.483 * side, 0.824, z], [0.483 * side, 0.832, z], 0.009, steel, 6)
+      frame.add(new THREE.BoxGeometry(0.013, 0.002, 0.002), seal, 0.483 * side, 0.832, z)
+    }
+    for (const z of [-0.63, 0.01]) {
+      frame.add(new THREE.BoxGeometry(0.042, 0.018, 0.115), steel, 0.477 * side, 0.837, z)
+      frame.rod([0.477 * side, 0.858, z - 0.041], [0.477 * side, 0.858, z + 0.041], 0.019, graphite)
+      frame.rod([0.477 * side, 0.858, z], [0.47 * side, 0.876, z + 0.087], 0.009, 0xc25625)
     }
   }
-  return structure
+  return frame.mesh()
 }
 
 export class FlightCamera extends THREE.PerspectiveCamera {

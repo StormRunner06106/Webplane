@@ -2,6 +2,7 @@ import { MathUtils, Quaternion, Vector3 } from 'three'
 import { makePlane, undercarriage } from './aircraft.js'
 import { onStrip } from './sites.js'
 import { AirframeDamage } from './damage.js'
+import { aircraftPaint } from './livery.js'
 
 const { clamp, damp } = MathUtils
 const xAxis = new Vector3(1, 0, 0)
@@ -114,6 +115,13 @@ export class Plane {
   }
 
   animateEngine(time) {
+    const surfaces = this.mesh.material.userData.controls
+    if (surfaces) surfaces.set(clamp(this.turn + .38*this.strafe, -1, 1), this.pitch)
+    if (this.grounded && this.gear.visible && this.speed > 0) {
+      const travel = clamp(time - (this.wheelTime ?? time), 0, .1) * this.speed
+      for (const wheel of this.gear.children) wheel.rotation.x -= travel / (gearHeight + wheel.position.y)
+    }
+    this.wheelTime = time
     if (this.propeller && !this.spec.bomber && !this.engineOut) this.propeller.rotation.z = time * 37
     if (this.exhaust) {
       this.exhaust.visible = !this.engineOut
@@ -223,6 +231,7 @@ export class Plane {
 export class PlayerPlane extends Plane {
   constructor(definition) {
     super(definition, definition.player, false)
+    this.mesh.material = aircraftPaint(definition.modern, false, false, true)
     this.reset()
   }
 

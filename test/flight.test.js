@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import definition from '../backend/mission.json' with { type: 'json' }
 import { Vector3 } from 'three'
-import { PlayerPlane } from '../src/plane.js'
+import { gearHeight, PlayerPlane } from '../src/plane.js'
 import { jetMission } from '../src/mission.js'
 
 const neutral = { turn: 0, pitch: 0, throttle: 0, boost: false }
@@ -13,6 +13,26 @@ function fly(plane, controls, seconds) {
     assert.ok(Math.abs(plane.attitude.length() - 1) < 1e-8)
   }
 }
+
+test('each tire meets the runway and turns at its own rolling radius', () => {
+  for (const config of [definition, jetMission(definition)]) {
+    const plane = new PlayerPlane(config)
+    plane.park({ x: 0, s: 40, height: 8, length: 500 }, false, 0, 12)
+    plane.animateEngine(0)
+    plane.animateEngine(0.05)
+    assert.equal(plane.gear.children.length, 3)
+    for (const wheel of plane.gear.children) {
+      wheel.geometry.computeBoundingBox()
+      const radius = -wheel.geometry.boundingBox.min.y
+      assert.ok(Math.abs(gearHeight + wheel.position.y - radius) < 1e-6)
+      assert.ok(Math.abs(wheel.rotation.x * radius + 0.6) < 1e-6)
+    }
+    plane.turn = -1
+    plane.pitch = 0.5
+    plane.animateEngine(0.1)
+    assert.deepEqual(plane.mesh.material.userData.controls.toArray(), [-1, 0.5])
+  }
+})
 
 test('a slide holds its bank until release, then levels on the original heading', () => {
   for (const config of [definition, jetMission(definition)]) {

@@ -354,7 +354,31 @@ const metal = `
                 * occlusion * clamp(2.*panel-.018,.15,1.6);
 `
 
-function finish(canopy, jet = false, foe = false, heavy = false) {
+// Only the local fighter needs moving control surfaces. The hinge lines
+// follow the same chord stations as the foil and the painted panel seams.
+const deflection = `
+  float xWing = abs(position.x);
+  float zWing = position.z;
+  #ifdef JET
+    float hinge = mix(-3.48+.87*xWing, 2.65-.095*xWing, .755);
+    float elevator = mix(1.75+.72*xWing,4.61-.044*xWing,.70);
+    float wingEnd = 2.67-.095*xWing;
+    float tailRoot = 1.55;
+    float tailEnd = 3.56;
+  #else
+    float hinge = mix(-1.65+.144*xWing,1.11-.08*xWing,.755);
+    float elevator = 2.48+.402*xWing+.7*(1.51-.27*xWing);
+    float wingEnd = 1.13-.08*xWing;
+    float tailRoot = .85;
+    float tailEnd = 2.19;
+  #endif
+  if (xWing>2.12 && xWing<5.59 && zWing>hinge && zWing<wingEnd && position.y>-.21)
+    transformed.y += sign(position.x) * controls.x * (zWing-hinge)*.38;
+  if (xWing>tailRoot && xWing<tailEnd && zWing>elevator && abs(position.y)<.41)
+    transformed.y += controls.y * (zWing-elevator)*.40;
+`
+
+function finish(canopy, jet = false, foe = false, heavy = false, pilot = false) {
   const paint = new THREE.MeshPhongMaterial({
     vertexColors: true,
     specular: 0x404855,
@@ -362,6 +386,10 @@ function finish(canopy, jet = false, foe = false, heavy = false) {
     side: THREE.DoubleSide,
   })
   paint.defines = {}
+  if (pilot) {
+    paint.defines.PILOT = 1
+    paint.userData.controls = new THREE.Vector2()
+  }
   if (jet) paint.defines.JET = 1
   if (heavy) paint.defines.BOMBER = 1
   else if (foe) paint.defines.ENEMY = 1
@@ -378,6 +406,15 @@ function finish(canopy, jet = false, foe = false, heavy = false) {
         )
       shader.fragmentShader =
         'uniform sampler2D markings; varying vec3 vPaint;\n' + shader.fragmentShader
+      if (pilot) {
+        shader.uniforms.controls = { value: paint.userData.controls }
+        shader.vertexShader =
+          'uniform vec2 controls;\n' +
+          shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\n' + deflection
+          )
+      }
     }
     shader.fragmentShader =
       'uniform sampler2D detail;\n' +
@@ -391,9 +428,9 @@ function finish(canopy, jet = false, foe = false, heavy = false) {
 
 export const canopyGlass = finish(true)
 const paints = new Map()
-export function aircraftPaint(jet, foe, heavy) {
-  const key = markingSlot(jet, heavy) + (foe && !heavy ? 4 : 0)
-  if (!paints.has(key)) paints.set(key, finish(false, jet, foe, heavy))
+export function aircraftPaint(jet, foe, heavy, pilot = false) {
+  const key = markingSlot(jet, heavy) + (foe && !heavy ? 4 : 0) + (pilot ? 8 : 0)
+  if (!paints.has(key)) paints.set(key, finish(false, jet, foe, heavy, pilot))
   return paints.get(key)
 }
 
