@@ -280,7 +280,27 @@ fn lobby_announces_hosts_routes_only_admitted_controls_and_removes_closed_rooms(
     );
     send(&mut host, json!({"type":"frame","time":5}));
     assert_eq!(receive(&mut pilot)["time"], 5);
-    send(&mut host, json!({"type":"frame","state":{"winner":"B"}}));
+    let mut frame = json!({"type":"frame","state":{
+        "winner":"B","started":true,"pilots":[
+            {"id":owner,"team":"A","lives":0,"deaths":3,"hp":0,"wait":0},
+            {"id":guest,"team":"B","lives":2,"deaths":1,"hp":100,"wait":0},
+            {"id":"wing","team":"A","lives":1,"deaths":2,"hp":0,"wait":13},
+            {"id":"ace","team":"A","lives":2,"deaths":1,"hp":75,"wait":0}
+        ],"departed":[]
+    }});
+    send(&mut host, frame.clone());
+    let ongoing = receive(&mut pilot);
+    assert_eq!(ongoing["type"], "frame");
+    assert_eq!(ongoing["state"]["winner"], Value::Null);
+    frame["state"]["pilots"].as_array_mut().unwrap().pop();
+    send(&mut host, frame.clone());
+    assert_eq!(receive(&mut pilot)["state"]["winner"], Value::Null);
+    frame["state"]["pilots"].as_array_mut().unwrap().pop();
+    frame["state"]["departed"] = json!([{"team":"A","lives":1,"deaths":2}]);
+    send(&mut host, frame.clone());
+    assert_eq!(receive(&mut pilot)["state"]["winner"], Value::Null);
+    frame["state"]["departed"][0] = json!({"team":"A","lives":0,"deaths":3});
+    send(&mut host, frame);
     assert_eq!(receive(&mut pilot)["state"]["winner"], "B");
     for peer in [&mut pilot, &mut watcher] {
         assert_eq!(receive(peer), json!({"type":"closed","from":owner}));

@@ -84,9 +84,41 @@ def exercise(host, guest, url):
 
     guest.once('dialog', lambda dialog: dialog.accept())
     guest.tap('#exit-match')
-    expect(host.locator('#board-title')).to_have_text('Team A wins')
-    expect(host.locator('#teams')).to_contain_text('Viper')
-    expect(host.locator('#teams')).to_contain_text('Left')
+    expect(host.locator('#match-title')).to_have_text('Waiting for Team B')
+    expect(host.locator('#board')).to_be_hidden()
+    host.keyboard.down('Tab')
+    expect(host.locator('#teams')).to_contain_text('Offline')
+    expect(host.locator('#teams caption').last).to_contain_text('2 lives')
+    host.keyboard.up('Tab')
+    expect(guest.locator('#rooms')).to_contain_text('Waiting for B')
+    guest.reload()
+    expect(guest.locator('#connection')).to_contain_text('Connected')
+    guest.fill('#callsign', 'Viper')
+    guest.tap('#team-b')
+    guest.tap('#rooms button')
+    expect(guest.locator('#wave')).to_contain_text('2 lives')
+    expect(host.locator('#match-status')).to_be_hidden()
+
+    # Roll past the runway without pulling up. Only the second overrun
+    # consumes the last life and ends the game for both pilots.
+    for remaining in (1, 0):
+        guest.keyboard.down('w')
+        try:
+            if remaining:
+                expect(guest.locator('#match-title')).to_contain_text('Respawn in', timeout=20000)
+                expect(host.locator('#board')).to_be_hidden()
+            else:
+                for page in (host, guest):
+                    expect(page.locator('#board-title')).to_have_text('Team A wins', timeout=20000)
+                    expect(page.locator('#board-note')).to_contain_text('Team B is out of lives')
+                    expect(page.locator('#teams')).to_contain_text('Eliminated')
+        finally:
+            guest.keyboard.up('w')
+        if remaining:
+            expect(guest.locator('#hud')).to_be_visible(timeout=45000)
+            expect(guest.locator('#wave')).to_contain_text('1 life')
+    assert host.inner_text('#board-note') == guest.inner_text('#board-note')
+    guest.tap('#board-exit')
     expect(guest.locator('#room-count')).to_have_text('0')
     host.click('#board-exit')
     host.select_option('#era', 'prop')

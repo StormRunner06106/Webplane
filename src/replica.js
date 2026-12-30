@@ -174,7 +174,7 @@ export class Replica {
       this.m.advanceDowned(dt)
       this.m.wreckage?.advance(dt)
     }
-    const moving = this.state.started && !this.state.paused && !this.state.winner
+    const moving = this.state.started && !this.state.paused && !this.state.waitingFor && !this.state.winner
     const advance = moving ? Math.min(dt, Math.max(0, 0.08 - this.elapsed)) : 0
     this.elapsed += advance
     const time = this.state.time + this.elapsed

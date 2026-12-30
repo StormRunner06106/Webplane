@@ -77,6 +77,48 @@ impl Hub {
         }
     }
 
+    // A final frame retires the room for everyone. A result must account for
+    // every admitted pilot, including respawns and seats saved for rejoining.
+    fn final_score(&self, owner: &str, state: &Value) -> bool {
+        let Some(pilots) = state["pilots"].as_array() else {
+            return false;
+        };
+        if state["started"] != true
+            || self.peers.iter().any(|(id, peer)| {
+                (id == owner || peer.joined.as_deref() == Some(owner))
+                    && !pilots.iter().any(|pilot| pilot["id"] == *id)
+            })
+        {
+            return false;
+        }
+        let mut remaining = [None, None];
+        let offline = state["departed"].as_array().into_iter().flatten();
+        for pilot in pilots.iter().chain(offline) {
+            let team = match pilot["team"].as_str() {
+                Some("A") => 0,
+                Some("B") => 1,
+                _ => return false,
+            };
+            let Some(lives @ 0..=3) = pilot["lives"].as_u64() else {
+                return false;
+            };
+            if pilot["deaths"] != 3 - lives
+                || (lives == 0
+                    && ((!pilot["hp"].is_null() && pilot["hp"] != 0)
+                        || (!pilot["wait"].is_null() && pilot["wait"] != 0)))
+            {
+                return false;
+            }
+            *remaining[team].get_or_insert(false) |= lives > 0;
+        }
+        match remaining {
+            [Some(true), Some(false)] => state["winner"] == "A",
+            [Some(false), Some(true)] => state["winner"] == "B",
+            [Some(false), Some(false)] => state["winner"] == "Draw",
+            _ => false,
+        }
+    }
+
     fn route(&mut self, id: &str, mut data: Value) {
         if !data.is_object() {
             return;
@@ -129,7 +171,11 @@ impl Hub {
                 }
             }
             "frame" if owner => {
-                let final_score = data["state"]["winner"].is_string();
+                let claimed = !data["state"]["winner"].is_null();
+                let final_score = claimed && self.final_score(id, &data["state"]);
+                if claimed && !final_score {
+                    data["state"]["winner"] = Value::Null;
+                }
                 let msg = packet(data);
                 for peer in self
                     .peers

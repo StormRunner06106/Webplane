@@ -8,6 +8,31 @@ const rounded = (n) => Math.round(n * 100) / 100
 const xyz = (v) => v.toArray().map(rounded)
 export const validName = (name) => typeof name === 'string' && /^[a-zA-Z0-9_-]{1,16}$/.test(name)
 export const teamLimit = 8
+const startingLives = 3
+
+// Use the same rule on the host and on received scoreboards. Include pilots
+// between spawns and those whose connection dropped mid-flight.
+export function matchResult(pilots, departed = []) {
+  let a = null,
+    b = null
+  for (const roster of [pilots, departed]) {
+    for (const p of roster) {
+      if (
+        !Number.isInteger(p.lives) ||
+        p.lives < 0 ||
+        p.lives > startingLives ||
+        p.lives + p.deaths !== startingLives
+      )
+        return null
+      if (!p.lives && (p.hp || p.wait || p.respawn || p.sortie?.player.health)) return null
+      if (p.team === 'A') a = (a ?? 0) + p.lives
+      else if (p.team === 'B') b = (b ?? 0) + p.lives
+      else return null
+    }
+  }
+  if (a === null || b === null || (a && b)) return null
+  return a ? 'A' : b ? 'B' : 'Draw'
+}
 
 // One simulation, owned by the host tab. Peers send controls only, never
 // coordinates, hit claims, timers or scores. Each pilot flies a PlayerPlane.
@@ -68,6 +93,8 @@ export class Battle {
   started = false
   paused = false
   winner = null
+  waitingFor = null
+  loss = false
   events = []
   impacts = []
   sequence = 0
@@ -90,14 +117,28 @@ export class Battle {
     return n
   }
 
-  join(id, name, team) {
+  join(id, name, team, seat) {
     if (this.winner) return 'Match finished'
     if (!validName(name) || !['A', 'B'].includes(team)) return 'Choose a callsign and team'
     if (this.pilots.has(id)) return 'Already flying'
     for (const p of this.pilots.values())
       if (p.name.toLowerCase() === name.toLowerCase()) return 'Callsign taken'
-    if (this.departed.some((p) => p.name.toLowerCase() === name.toLowerCase()))
-      return 'This pilot has already left the match'
+    const returning = this.departed.find(
+      (p) => p.id === id || (seat && p.seat === seat) || p.name.toLowerCase() === name.toLowerCase(),
+    )
+    if (returning) {
+      if (returning.seat !== seat) return 'Callsign reserved for a returning pilot'
+      if (!returning.lives) return 'This pilot is out of lives'
+      if (returning.team !== team || returning.name.toLowerCase() !== name.toLowerCase())
+        return 'Rejoin with your original pilot ID and team'
+      this.departed.splice(this.departed.indexOf(returning), 1)
+      returning.id = returning.sortie.player.id = id
+      this.pilots.set(id, returning)
+      if (returning.respawn && returning.respawn <= this.time) this.spawn(returning)
+      this.notice(returning.name + ' rejoined Team ' + team)
+      this.checkWinner()
+      return null
+    }
     if (this.count(team) + this.departed.filter((p) => p.team === team).length >= teamLimit)
       return 'Team full'
     const sortie = new Sortie(
@@ -112,13 +153,27 @@ export class Battle {
       { arena: true },
     )
     sortie.match = this
-    const p = { id, name, team, sortie, lives: 3, kills: 0, deaths: 0, respawn: 0, slot: 0 }
-    while ([...this.pilots.values()].some((other) => other.team === team && other.slot === p.slot))
-      p.slot++
+    const p = {
+      id,
+      name,
+      team,
+      seat,
+      sortie,
+      lives: startingLives,
+      kills: 0,
+      respawn: 0,
+      slot: 0,
+      get deaths() {
+        return startingLives - this.lives
+      },
+    }
+    const roster = [...this.pilots.values(), ...this.departed]
+    while (roster.some((other) => other.team === team && other.slot === p.slot)) p.slot++
     this.pilots.set(id, p)
     this.spawn(p)
     this.notice(name + ' joined Team ' + team)
     this.started ||= !!(this.count('A') && this.count('B'))
+    this.checkWinner()
     return null
   }
 
@@ -145,35 +200,60 @@ export class Battle {
   remove(id) {
     const p = this.pilots.get(id)
     if (!p) return
-    // Leaving forfeits unused lives. Preserve the row and kill credit through
-    // the result screen, including a kill awarded after the shooter leaves.
+    // Preserve the original aircraft, health and respawn deadline.
     if (this.started && !this.winner) {
-      const { name, team, kills, deaths, lives } = p
-      const row = { name, team, kills, deaths, lives: 0, left: lives > 0 }
-      this.departed.push(row)
-      for (const other of this.pilots.values()) if (other.attacker === p) other.attacker = row
-    }
-    p.sortie.player.health = 0
-    p.sortie.clear()
-    p.sortie.player.dispose()
+      p.input = { ...neutral }
+      p.pulse = {}
+      p.sortie.combat.clear()
+      for (const other of this.pilots.values()) {
+        for (const shot of other.sortie.combat.rounds) {
+          if (shot.target === p.sortie.player) shot.target = null
+        }
+      }
+      this.departed.push(p)
+    } else this.disposePilot(p)
     this.pilots.delete(id)
     this.notice(p.name + ' left')
     this.checkWinner()
   }
 
+  disposePilot(p) {
+    p.sortie.clear()
+    p.sortie.player.dispose()
+  }
+
   clear() {
-    for (const id of this.pilots.keys()) this.remove(id)
+    for (const p of this.pilots.values()) this.disposePilot(p)
+    for (const p of this.departed) this.disposePilot(p)
+    this.pilots.clear()
+    this.departed.length = 0
   }
 
   checkWinner() {
+    this.loss = false
     if (!this.started || this.winner) return
-    const alive = new Set()
-    for (const p of this.pilots.values()) if (p.lives > 0) alive.add(p.team)
-    if (alive.size < 2) this.winner = alive.values().next().value || 'Draw'
+    this.winner = matchResult(this.pilots.values(), this.departed)
+    let a = false,
+      b = false
+    for (const p of this.pilots.values()) {
+      if (p.lives && p.team === 'A') a = true
+      if (p.lives && p.team === 'B') b = true
+    }
+    const waitingFor = this.winner || (a && b) ? null : a ? 'B' : 'A'
+    if (waitingFor && !this.waitingFor) this.resetInputs()
+    this.waitingFor = waitingFor
+  }
+
+  get running() {
+    return this.started && !this.winner && !this.paused && !this.waitingFor
   }
 
   setPaused(value) {
     this.paused = value
+    this.resetInputs()
+  }
+
+  resetInputs() {
     for (const p of this.pilots.values()) {
       p.input = { ...neutral }
       p.pulse = {}
@@ -182,7 +262,7 @@ export class Battle {
 
   controls(id, input) {
     const p = this.pilots.get(id)
-    if (!p || !input || this.paused || this.winner || !this.started || !p.sortie.player.health) return
+    if (!p || !input || !this.running || !p.sortie.player.health) return
     for (const key of Object.keys(neutral)) p.input[key] = axis(input[key])
     for (const key of ['boost', 'fire', 'gun', 'intercept', 'bomb', 'restart', 'assist']) {
       p.input[key] = input[key] === true
@@ -200,8 +280,7 @@ export class Battle {
       p.team === shooter.team ||
       !p.sortie.player.health ||
       this.time < p.shield ||
-      this.paused ||
-      this.winner
+      !this.running
     )
       return
     p.attacker = shooter
@@ -209,15 +288,18 @@ export class Battle {
     p.sortie.player.health = Math.max(0, p.sortie.player.health - amount)
     p.sortie.player.protection = p.sortie.rules.protection
     if (!p.sortie.player.health)
-      this.down(p.id, kind === 'gun' ? 'Shot down' : kind === 'missile' ? 'Missile impact' : 'Bomb blast')
+      this.down(
+        p.id,
+        kind === 'gun' ? 'Shot down' : kind === 'missile' ? 'Missile impact' : 'Bomb blast',
+      )
   }
 
   down(id, reason) {
     const p = this.pilots.get(id)
-    if (!p || !p.lives || p.respawn || this.winner || this.paused) return
+    if (!p || !p.lives || p.respawn || !this.running) return
     p.sortie.player.health = 0
     p.lives--
-    p.deaths++
+    this.loss = true
     p.reason = reason
     if (p.lives) p.respawn = this.time + 20
     const killer = p.attacker && this.time - p.hitAt <= 6 ? p.attacker : null
@@ -226,9 +308,9 @@ export class Battle {
   }
 
   update(dt) {
-    if (!this.started || this.winner || this.paused) return
+    if (!this.running) return
     this.remainder += dt
-    while (this.remainder >= step && !this.winner) {
+    while (this.remainder >= step && this.running) {
       this.remainder -= step
       this.time += step
       for (const p of this.pilots.values()) {
@@ -258,7 +340,8 @@ export class Battle {
           plane.health = Math.min(plane.spec.health, plane.health + heal)
         } else p.repair = 0
       }
-      this.checkWinner()
+      // Resolve all deaths in the same physics step before deciding a draw.
+      if (this.loss) this.checkWinner()
     }
   }
 
@@ -317,9 +400,17 @@ export class Battle {
       modern: this.modern,
       started: this.started,
       paused: this.paused,
+      waitingFor: this.waitingFor,
       winner: this.winner,
       pilots,
-      departed: this.departed.map((p) => ({ ...p })),
+      departed: this.departed.map(({ name, team, kills, deaths, lives }) => ({
+        name,
+        team,
+        kills,
+        deaths,
+        lives,
+        left: true,
+      })),
       shots,
       events: this.events.slice(),
       impacts: this.impacts.filter((hit) => this.time - hit.time < 0.25),

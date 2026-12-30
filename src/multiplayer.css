@@ -287,6 +287,10 @@
 #teams table:last-child caption {
   background: #ff9487;
 }
+#teams caption span {
+  float: right;
+  margin-left: 6px;
+}
 #teams th,
 #teams td {
   padding: 6px 3px;

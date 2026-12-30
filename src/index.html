@@ -29,7 +29,7 @@
         </div>
         <div id="lobby" hidden>
           <div class="room-top"><strong>River Pass</strong><span id="connection" role="status"></span></div>
-          <p>Three lives each · 20s to respawn · Last team flying wins</p>
+          <p>Three lives each · 20s to respawn · Eliminate every opposing pilot to win</p>
           <div id="invite" hidden>
             <label for="invite-url">LAN link</label>
             <input id="invite-url" readonly spellcheck="false" />
@@ -283,7 +283,7 @@
         <div id="board" hidden>
           <div class="room-top"><strong id="board-title">River Pass</strong><button id="board-close">Close</button></div>
           <div id="teams"></div>
-          <p>Land on the green runway and slow to 20 m/s to repair. Fly through the arch and the cave along the west bank.</p>
+          <p id="board-note">Three lives per pilot. Pilots waiting to respawn still count toward their team total.</p>
           <button id="board-exit">Leave session</button>
         </div>
       </div>

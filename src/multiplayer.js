@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import { Battle, validName } from './battle.js'
+import { Battle, matchResult, validName } from './battle.js'
 import { Replica } from './replica.js'
 import { RoomLink } from './room-link.js'
 import { elem } from './hud.js'
@@ -15,7 +15,24 @@ function node(tag, text) {
   return el
 }
 const teamName = (team) => (team === 'A' ? 'Team A · Carrier' : 'Team B · Airstrip')
+const lifeCount = (n) => n + (n === 1 ? ' life' : ' lives')
+const teamLives = (pilots) => pilots.reduce((n, p) => n + p.lives, 0)
 const bearing = new Vector3()
+
+// A public callsign alone cannot claim someone else's aircraft. Keep the
+// seat key across reloads and send it only on joins, never in scoreboards.
+function seatKey(room) {
+  const key = 'skystrike.seat.' + room
+  const fresh = crypto.getRandomValues(new Uint32Array(4)).join('-')
+  try {
+    const existing = sessionStorage.getItem(key)
+    if (existing) return existing
+    sessionStorage.setItem(key, fresh)
+  } catch {
+    // Storage can be unavailable for standalone files.
+  }
+  return fresh
+}
 
 function setupInvite() {
   const field = elem('invite-url')
@@ -181,7 +198,7 @@ export class Multiplayer {
             r.a +
             ' / B ' +
             r.b +
-            (r.paused ? ' · Paused' : ''),
+            (r.waitingFor ? ' · Waiting for ' + r.waitingFor : r.paused ? ' · Paused' : ''),
         ),
       )
       const join = node('button', 'Join')
@@ -203,7 +220,11 @@ export class Multiplayer {
     unlockAudio()
     if (id) {
       this.pending = id
-      this.link.send({ type: 'join', to: id, name, team })
+      if (this.seatRoom !== id) {
+        this.seatRoom = id
+        this.seat = seatKey(id)
+      }
+      this.link.send({ type: 'join', to: id, name, team, seat: this.seat })
       label('lobby-message', 'Joining ' + this.rooms.get(id).name + '…')
       this.timer = setTimeout(() => this.cancelJoin('Host unavailable. Try another session.'), 8000)
     } else {
@@ -234,6 +255,7 @@ export class Multiplayer {
       a: b.count('A'),
       b: b.count('B'),
       paused: b.paused,
+      waitingFor: b.waitingFor,
     })
   }
 
@@ -257,8 +279,13 @@ export class Multiplayer {
         this.close('The host closed the session.')
     } else if (type === 'discover') this.advertise()
     else if (type === 'join' && this.battle && to === this.room) {
-      const error = this.battle.join(from, msg.name, msg.team)
-      this.link.send({ type: error ? 'reject' : 'accept', to: from, error, modern: this.battle.modern })
+      const error = this.battle.join(from, msg.name, msg.team, msg.seat)
+      this.link.send({
+        type: error ? 'reject' : 'accept',
+        to: from,
+        error,
+        modern: this.battle.modern,
+      })
       if (!error) {
         this.advertise()
         this.publish()
@@ -318,6 +345,18 @@ export class Multiplayer {
   }
 
   apply(state) {
+    // A late or inconsistent announcement must never freeze a guest's game.
+    if (state.winner) {
+      const previous = this.view.state
+      const roster = [...state.pilots, ...state.departed]
+      const missing =
+        previous &&
+        [...previous.pilots, ...previous.departed].some(
+          (p) => !roster.some((next) => next.name === p.name && next.team === p.team),
+        )
+      if (!state.started || missing || state.winner !== matchResult(roster))
+        state = { ...state, winner: null }
+    }
     this.dirty = true
     const alive = this.view.me?.hp
     this.view.apply(state)
@@ -347,10 +386,10 @@ export class Multiplayer {
         : 'Team ' + state.winner + ' wins'
       : state.paused
         ? 'Session paused'
-        : !state.started
-          ? 'Waiting for Team ' + (me.team === 'A' ? 'B' : 'A')
+        : !state.started || state.waitingFor
+          ? 'Waiting for Team ' + (state.waitingFor || (me.team === 'A' ? 'B' : 'A'))
           : !me.lives
-            ? 'Eliminated'
+            ? 'Out of lives'
             : !me.hp
               ? 'Respawn in ' + me.wait + 's'
               : ''
@@ -360,11 +399,13 @@ export class Multiplayer {
         ? this.battle
           ? 'Return to the host window to continue.'
           : 'Waiting for the host to return.'
-        : !state.started
-          ? 'Invite an opponent to join ' + state.pilots[0].name + ' from Multiplayer.'
-          : !me.lives
-            ? 'Out of lives · Tab for standings'
-            : me.reason + ' · ' + me.lives + (me.lives === 1 ? ' life' : ' lives') + ' left'
+        : state.waitingFor
+          ? 'Lives saved. Waiting for a pilot to reconnect.'
+          : !state.started
+            ? 'Invite an opponent to join ' + state.pilots[0].name + ' from Multiplayer.'
+            : !me.lives
+              ? 'Match continues · Tab for standings'
+              : me.reason + ' · ' + lifeCount(me.lives) + ' left'
     this.title = title
     this.info = info
     this.status()
@@ -435,10 +476,24 @@ export class Multiplayer {
     )
     const teams = elem('teams')
     teams.replaceChildren()
+    const seconds = Math.floor(state.time)
+    const clock = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+    label(
+      'board-note',
+      state.winner
+        ? 'Finished at ' +
+            clock +
+            ' · ' +
+            (state.winner === 'Draw'
+              ? 'Both teams are out of lives.'
+              : 'Team ' + (state.winner === 'A' ? 'B' : 'A') + ' is out of lives.')
+        : 'Three lives per pilot. Pilots waiting to respawn still count toward their team total.',
+    )
     for (const team of [me.team, me.team === 'A' ? 'B' : 'A']) {
       const pilots = roster.filter((p) => p.team === team).sort((a, b) => b.kills - a.kills)
       const table = node('table', '')
       const caption = node('caption', teamName(team) + (team === me.team ? ' · Your team' : ''))
+      caption.append(node('span', lifeCount(teamLives(pilots))))
       table.append(caption)
       const head = table.insertRow()
       for (const text of ['Pilot', 'K', 'D', 'Lives', 'Status']) head.append(node('th', text))
@@ -450,7 +505,7 @@ export class Multiplayer {
           p.kills,
           p.deaths,
           p.lives,
-          p.left ? 'Left' : !p.lives ? 'Eliminated' : p.wait ? p.wait + 's' : p.hp + ' HP',
+          !p.lives ? 'Eliminated' : p.left ? 'Offline' : p.wait ? p.wait + 's' : p.hp + ' HP',
         ])
           row.insertCell().textContent = text
       }
@@ -469,9 +524,10 @@ export class Multiplayer {
     if (this.battle) {
       const b = this.battle
       b.controls(this.room, input)
-      if (b.started && !b.paused && !b.winner) {
+      if (b.running) {
         b.update(dt)
-        if (now >= this.nextFrame || b.winner) {
+        if (now >= this.nextFrame || !b.running) {
+          if (b.waitingFor) this.advertise()
           this.nextFrame = now + 40
           this.publish()
         }
@@ -487,7 +543,11 @@ export class Multiplayer {
     if (!this.view?.state) return
     const { me, state } = this.view
     elem('feed').hidden = now > this.feedUntil
-    if (!this.dirty && (!state.started || state.paused || (state.winner && !this.awaitingImpact))) return
+    if (
+      !this.dirty &&
+      (!state.started || state.paused || state.waitingFor || (state.winner && !this.awaitingImpact))
+    )
+      return
     this.dirty = false
     if (this.playing && !document.hidden) engine(me.speed, state.modern)
     else engine(0)
@@ -499,7 +559,7 @@ export class Multiplayer {
     g.time = state.time + this.view.elapsed
     g.draw()
     this.status()
-    label('wave', me.team + ' · ' + me.lives + (me.lives === 1 ? ' life' : ' lives'))
+    label('wave', me.team + ' · ' + lifeCount(me.lives))
     label('count', me.kills + (me.kills === 1 ? ' kill' : ' kills'))
     this.route()
   }
