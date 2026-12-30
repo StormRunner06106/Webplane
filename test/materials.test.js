@@ -48,11 +48,31 @@ test('streamed terrain and trees retain surface types and share the same detail 
           const kind = coating.getW(i)
           assert.equal(kind, coating.getW(i + 1))
           assert.equal(kind, coating.getW(i + 2))
-          kinds.add(kind)
+          kinds.add(kind & 15)
         }
       })
     }
     for (const kind of [surface.GROUND, surface.SHORE, surface.WATER, surface.FOLIAGE, surface.STRUCTURE])
       assert.ok(kinds.has(kind))
   }
+})
+
+test('packed sunlight preserves winding and slope on both sides of the valley', () => {
+  const world = new Valley(new Scene(), config)
+  world.stream(0, 0, 100)
+  const { position, coating } = world.sections.get('0/0').mesh.geometry.attributes
+  const a = new Vector3(), b = new Vector3(), c = new Vector3()
+  const sides = new Set()
+  for (let i = 0; i < position.count; i += 3) {
+    const code = coating.getW(i)
+    if ((code & 15) !== surface.GROUND) continue
+    a.fromBufferAttribute(position, i)
+    b.fromBufferAttribute(position, i + 1).sub(a)
+    c.fromBufferAttribute(position, i + 2).sub(a)
+    const normal = b.cross(c).normalize()
+    sides.add(Math.sign(normal.y))
+    assert.ok(Math.abs(((code >> 4) & 1023) / 1023 - Math.abs(normal.y)) < .001)
+    assert.ok(Math.abs(((code >> 14) - 511) / 511 - normal.dot(world.sun)) < .002)
+  }
+  assert.deepEqual(sides, new Set([-1, 1]))
 })

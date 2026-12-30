@@ -2,7 +2,11 @@ import { Vector3 } from 'three'
 import { bombAim, gunAim } from './combat.js'
 export const elem = (id) => document.getElementById(id)
 const radarCanvas = elem('radar')
-const ctx = radarCanvas.getContext('2d')
+const radarContext = radarCanvas.getContext('2d')
+const sweep = radarContext.createConicGradient(0, 0, 0)
+sweep.addColorStop(0, '#75ffdb00')
+sweep.addColorStop(0.83, '#75ffdb00')
+sweep.addColorStop(1, '#75ffdb48')
 let northFont = '700 26px Barlow'
 new ResizeObserver(([entry]) => {
   const width = entry.contentRect.width
@@ -60,7 +64,7 @@ function drawCompass(deg) {
   compass.lineTo(410, 16)
   compass.fill()
 }
-function circle(r, stroke, fill, line = 1.8, x = 0, y = 0) {
+function circle(ctx, r, stroke, fill, line = 1.8, x = 0, y = 0) {
   ctx.beginPath()
   ctx.arc(x, y, r, 0, full)
   if (fill) {
@@ -73,28 +77,39 @@ function circle(r, stroke, fill, line = 1.8, x = 0, y = 0) {
     ctx.stroke()
   }
 }
-function radar({ enemies, player, combat, definition, escort, teammates }, lock, t) {
-  ctx.setTransform(1, 0, 0, 1, 180, 180)
-  ctx.clearRect(-180, -180, 360, 360)
-  circle(173, '#ffffffb8', '#08253ac9', 3)
-  circle(157, '#faffff5c')
-  circle(103, '#e4ffff54')
-  circle(54, '#e4ffff52')
+// Only the sweep, heading and contacts move. Keep the dial at the exact
+// backing-store resolution so it blits without scaling or interpolation.
+let dial
+function radarDial() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 360
+  canvas.addEventListener('contextrestored', () => { dial = undefined })
+  const ctx = canvas.getContext('2d')
+  ctx.translate(180, 180)
+  circle(ctx, 173, '#ffffffb8', '#08253ac9', 3)
+  circle(ctx, 157, '#faffff5c')
+  circle(ctx, 103, '#e4ffff54')
+  circle(ctx, 54, '#e4ffff52')
   ctx.fillStyle = '#ffffff47'
   ctx.fillRect(-148, -1, 296, 2)
   ctx.fillRect(-1, -147, 2, 295)
-  ctx.save()
   for (let i = 0; i < 48; i++) {
     ctx.rotate(full / 48)
     ctx.fillStyle = i % 3 === 0 ? '#ffffffc7' : '#ffffff70'
     ctx.fillRect(-1.5, 156, 3, i % 3 === 0 ? 12 : 5)
   }
+  return canvas
+}
+
+function radar({ enemies, player, combat, definition, escort, teammates }, lock, t) {
+  const ctx = radarContext
+  ctx.setTransform(1, 0, 0, 1, 180, 180)
+  ctx.clearRect(-180, -180, 360, 360)
+  dial ??= radarDial()
+  ctx.drawImage(dial, -180, -180)
+  ctx.save()
   ctx.rotate(((t * 0.68) % full) - 0.38)
-  const g = ctx.createConicGradient(0, 0, 0)
-  g.addColorStop(0, '#75ffdb00')
-  g.addColorStop(0.83, '#75ffdb00')
-  g.addColorStop(1, '#75ffdb48')
-  circle(156, null, g)
+  circle(ctx, 156, null, sweep)
   ctx.fillStyle = '#a5ffed94'
   ctx.fillRect(0, -1, 156, 2)
   ctx.restore()
@@ -116,6 +131,7 @@ function radar({ enemies, player, combat, definition, escort, teammates }, lock,
     const f = 150 / Math.sqrt(range * Math.max(36, Math.hypot(a, b)))
     if (friend) {
       circle(
+        ctx,
         friend.spec.bomber ? 11 : 5,
         '#ccffff',
         friend.spec.bomber ? '#ffcf36' : '#15cedb',
@@ -126,12 +142,12 @@ function radar({ enemies, player, combat, definition, escort, teammates }, lock,
       return
     }
     if (hostile) {
-      circle(12, '#ff402f', '#ffeee6', 5, a * f, b * f)
+      circle(ctx, 12, '#ff402f', '#ffeee6', 5, a * f, b * f)
       return
     }
-    if (locked) circle(15, '#ffda3b', null, 3, a * f, b * f)
-    circle(9, null, '#fa463d55', 0, a * f, b * f)
-    circle(7.8, '#ffd5c3', '#ff423b', 1.6, a * f, b * f)
+    if (locked) circle(ctx, 15, '#ffda3b', null, 3, a * f, b * f)
+    circle(ctx, 9, null, '#fa463d55', 0, a * f, b * f)
+    circle(ctx, 7.8, '#ffd5c3', '#ff423b', 1.6, a * f, b * f)
   }
   for (const e of enemies) if (!e.waiting) contact(e.position, e === lock, false)
   if (escort) for (const p of escort.friends) if (!p.waiting) contact(p.position, false, false, p)
@@ -180,10 +196,9 @@ function marker(i, enemy, camera, locked, width, height) {
     div.innerHTML =
       '<svg viewBox="0 0 28 18"><path d="M2 2 14 8 26 2v6l-12 7L2 8Z" fill="#ff382f" stroke="#fff" stroke-width="1.35" stroke-linejoin="round"/></svg><i class="health-bar" role="meter" aria-label="Enemy health" aria-valuemin="0" aria-valuemax="100"></i><span></span>'
     elem('targets').appendChild(div)
-    symbols.push(div)
+    symbols.push({ symbol: div, bar: div.querySelector('.health-bar') })
   }
-  const symbol = symbols[i]
-  symbol.hidden = false
+  const { symbol, bar } = symbols[i]
   projected.copy(enemy.position).applyMatrix4(camera.matrixWorldInverse)
   const depth = -projected.z
   const focal = height * 0.5 * camera.projectionMatrix.elements[5]
@@ -203,8 +218,8 @@ function marker(i, enemy, camera, locked, width, height) {
   }
   symbol.classList.toggle('offscreen', out)
   symbol.classList.toggle('tracking', locked && !out)
-  const bar = symbol.querySelector('.health-bar')
-  bar.hidden = out || (!locked && enemy.health === enemy.spec.health)
+  const hideBar = out || (!locked && enemy.health === enemy.spec.health)
+  if (bar.hidden !== hideBar) bar.hidden = hideBar
   if (!bar.hidden) healthBar(bar, enemy)
   if (locked && !out) {
     my = y
@@ -441,7 +456,7 @@ export function redraw(mission, camera, time) {
   contacts.forEach((enemy, i) =>
     marker(i, enemy, camera, (mission.modern || mission.arena) && enemy === lock, width, height)
   )
-  while (symbols.length > contacts.length) symbols.pop().remove()
+  while (symbols.length > contacts.length) symbols.pop().symbol.remove()
   const side = camera.side
   elem('look').hidden = !side
   elem('aim').style.display = side || (ground && !camera.inside) ? 'none' : 'block'

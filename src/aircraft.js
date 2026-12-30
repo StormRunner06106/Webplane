@@ -15,7 +15,7 @@ const coated = new THREE.MeshPhongMaterial({
 })
 
 // Aircraft use local -Z as the nose. Bake the static pieces into one mesh.
-function geometryKit() {
+function geometryKit(distant = false) {
   const pieces = []
 
   function add(geo, color, x = 0, y = 0, z = 0, ry = 0, rx = 0) {
@@ -42,10 +42,14 @@ function geometryKit() {
     add(g, color)
   }
   function box(x, y, z, w, h, d, color, ry = 0, rx = 0) {
+    if (distant) return
     add(new THREE.BoxGeometry(w, h, d), color, x, y, z, ry, rx)
   }
   // Each cross section is [station, half width, half height, vertical offset].
   function hull(sections, color, steps = 14, offset = 0) {
+    // Below two pixels per metre a six-sided ring is within a fraction of
+    // a pixel of the original. Keep the stations, colors and panel outlines.
+    if (distant) steps = 6
     const rings = sections.map(([z, w, h, y = 0]) =>
       Array.from({ length: steps }, (_, i) => {
         const a = ((i + 0.5) * Math.PI * 2) / steps
@@ -86,8 +90,8 @@ function geometryKit() {
   return { pieces, poly, box, hull, finish }
 }
 
-function airframe(foe, paint) {
-  const { pieces, poly, box, hull, finish } = geometryKit()
+function airframe(foe, paint, distant) {
+  const { pieces, poly, box, hull, finish } = geometryKit(distant)
   const [gold, highlight, shadow] = paint
 
   hull(
@@ -141,7 +145,7 @@ function airframe(foe, paint) {
     12
   )
   hull(glass, [0x476887, 0x6cb3d2, 0x2e5b7b, 0x184266, 0x102942], 12)
-  for (const idx of [1, 3, 4]) {
+  for (const idx of distant ? [] : [1, 3, 4]) {
     const [z, x, h, y] = glass[idx]
     hull(
       [
@@ -239,8 +243,8 @@ function airframe(foe, paint) {
   return finish(glassPieces)
 }
 
-function jet(foe, paint) {
-  const { pieces, poly, box, hull, finish } = geometryKit()
+function jet(foe, paint, distant) {
+  const { pieces, poly, box, hull, finish } = geometryKit(distant)
   const [body, light, dark] = paint
   const trim = foe ? ivory : 0xffb415
   hull(
@@ -357,6 +361,7 @@ function jet(foe, paint) {
       poly([fin(0.28, v, -0.063), fin(2.4, v, -0.063), fin(2.4, v, 0.063), fin(0.28, v, 0.063)], dark)
     }
     poly([fin(2.4, 0, -0.063), fin(2.4, 1, -0.063), fin(2.4, 1, 0.063), fin(2.4, 0, 0.063)], trim)
+    if (distant) continue
     box(s * 5.72, 0, 1.62, 0.13, 0.15, 1.98, navy)
     box(s * 5.72, 0.06, 2.53, 0.15, 0.12, 0.16, s < 0 ? 0xff3023 : 0x18eda5)
     box(s * 3.68, -0.12, 0.72, 0.13, 0.45, 1.35, dark)
@@ -457,8 +462,8 @@ const bodies = new Map()
 export const escortPaint = ['#0bb2cd', '#aeffff', '#14618a']
 export const teammatePaint = ['#1fd9ec', '#91f4ff', '#095170']
 
-export function modelKey(foe, paint, modern, heavy) {
-  return heavy ? 'bomber:' + modern : [modern, foe, ...paint].join(':')
+export function modelKey(foe, paint, modern, heavy, distant = false) {
+  return heavy ? 'bomber:' + modern : [modern, foe, ...paint, distant].join(':')
 }
 
 export function installModels(models) {
@@ -556,11 +561,15 @@ export function undercarriage(plane, modern) {
   return { gear, shade }
 }
 
-export function makePlane(foe, paint, modern = false, heavy = false) {
-  const key = modelKey(foe, paint, modern, heavy)
+export function aircraftModel(foe, paint, modern = false, heavy = false, distant = false) {
+  const key = modelKey(foe, paint, modern, heavy, distant)
   if (!bodies.has(key))
-    bodies.set(key, heavy ? bomber(modern) : modern ? jet(foe, paint) : airframe(foe, paint))
-  const { body, canopy } = bodies.get(key)
+    bodies.set(key, heavy ? bomber(modern) : (modern ? jet : airframe)(foe, paint, distant))
+  return bodies.get(key)
+}
+
+export function makePlane(foe, paint, modern = false, heavy = false) {
+  const { body, canopy } = aircraftModel(foe, paint, modern, heavy)
   const plane = new THREE.Mesh(body, canopy ? (modern ? jetPaint : classicPaint) : coated)
   if (heavy) {
     const engines = new THREE.Group()

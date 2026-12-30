@@ -16,6 +16,7 @@ import { BombView } from './bomb-view.js'
 import { Controls } from './controls.js'
 import { Pilot } from './pilot.js'
 import { makePlane } from './aircraft.js'
+import { fighterBatches } from './formation.js'
 import { prepareWeb } from './web.js'
 
 function createRenderer() {
@@ -87,10 +88,14 @@ class Game {
     this.controls = new Controls(this)
     this.vapor = makeVapor(this.aircraft)
     const batches = makeRoundBatches(this.aircraft)
+    const fighters = fighterBatches(this.aircraft)
     this.scene.onBeforeRender = (renderer, scene, camera) => {
       const frustum = this.world.cull(camera)
-      if (this.aircraft.visible) batches(this.mission.combat, camera, frustum)
+      if (!this.aircraft.visible) return
+      batches(this.mission.combat, camera, frustum)
+      fighters.prepare(renderer, this.mission, camera, frustum)
     }
+    this.scene.onAfterRender = fighters.restore
     elem('pause').onclick = () => this.pause()
     elem('camera').onclick = () => this.switchCamera()
     elem('audio').onclick = () => this.sound()

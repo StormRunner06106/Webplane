@@ -71,8 +71,9 @@ export class CloudLayer extends THREE.Mesh {
           vec4 cloud = vec4(0.);
           for (int i = 0; i < 10; i++) {
             float distance = entry + (float(i)+.5) * stride;
-            // All later samples have exactly zero weight beyond the fade.
-            if (distance >= 2650.) break;
+            // Beyond the fade or with less than a quarter color step left,
+            // further samples cannot meaningfully change the sky.
+            if (distance >= 2650. || cloud.a > .999) break;
             vec3 p = cameraPosition + d * distance;
             float h = (p.y-base) / (top-base);
             vec2 uv = p.xz / period;

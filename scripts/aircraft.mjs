@@ -1,7 +1,7 @@
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
-import { makePlane, modelKey, escortPaint, teammatePaint } from '../src/aircraft.js'
+import { aircraftModel, modelKey, escortPaint, teammatePaint } from '../src/aircraft.js'
 import { drawMarkings } from '../src/livery.js'
 
 // Keep stencil lettering independent of the fonts installed on the build host.
@@ -86,19 +86,19 @@ export function packAircraft(mission) {
     return geo && ['position', 'normal', 'color'].map((name) => append(geo.attributes[name].array))
   }
   for (const jet of [false, true]) {
-    function add(foe, paint, heavy = false) {
-      const plane = makePlane(foe, paint, jet, heavy)
-      models.push([
-        modelKey(foe, paint, jet, heavy),
-        geometry(plane.geometry),
-        geometry(plane.getObjectByName('canopy')?.geometry),
-      ])
+    function add(foe, paint, heavy = false, distant = false) {
+      const key = modelKey(foe, paint, jet, heavy, distant)
+      const { body, canopy } = aircraftModel(foe, paint, jet, heavy, distant)
+      models.push([key, geometry(body), geometry(canopy)])
     }
     add(false, jet ? mission.jet.paint : mission.player.paint)
     add(true, mission.enemyPaint)
     add(false, escortPaint)
     add(false, teammatePaint)
     add(false, escortPaint, true)
+    add(true, mission.enemyPaint, false, true)
+    add(false, escortPaint, false, true)
+    add(false, teammatePaint, false, true)
     let pixels = drawMarkings(jet, createCanvas(1024, 1024), 'Stencils')
     const levels = []
     for (let size = 1024; size >= 1; size /= 2) {

@@ -16,7 +16,7 @@ export const surface = {
 }
 
 const ground = `
-  vec3 valley(vec3 p, vec3 n, float light) {
+  vec3 valley(vec3 p, float light) {
     vec4 broad = texture2D(detail, p.xz*.0029);
     vec4 fine = texture2D(detail, p.xz*.021);
     float brightness = .72 + .39*broad.b + .15*broad.r;
@@ -31,12 +31,16 @@ const ground = `
 
     // Project rock strata along the valley walls so steep faces don't stretch.
     vec2 wall = vec2(p.x*.7+p.z*.48,p.y*2.2+p.x*.48);
-    vec4 strata = texture2D(detail,wall*.006 + broad.r*.035);
-    vec3 rock = mix(vec3(.074,.082,.090),vec3(.255,.241,.217),strata.g*.88+fine.g*.22);
-    rock *= (.37 + light*.84)*(.24 + strata.a*.72 + .72*strata.r);
-    float slope = 1. - abs(n.y);
+    vec2 uv = wall*.006 + broad.r*.035;
+    vec2 dx = dFdx(uv), dy = dFdy(uv);
+    float slope = 1. - up;
     float cliff = smoothstep(.26,.67,.46*slope + .73*(broad.r-.46) + .49*(fine.g-.55)
                               + .63*smoothstep(rockLine-38.,rockLine+55.,p.y));
+    // Even the brightest possible noise cannot make snow below this height.
+    if (cliff == 0. && p.y < snowLine-64.) return mix(grass*brightness,tint,.075);
+    vec4 strata = textureGrad(detail,uv,dx,dy);
+    vec3 rock = mix(vec3(.074,.082,.090),vec3(.255,.241,.217),strata.g*.88+fine.g*.22);
+    rock *= (.37 + light*.84)*(.24 + strata.a*.72 + .72*strata.r);
     float ice = smoothstep(snowLine-16.,snowLine+13.,
                            p.y + 54.*(strata.g-.52) + 44.*(broad.b-.5) - 62.*slope);
     vec3 snow = vec3(.42,.51,.61) + light*vec3(.64,.54,.41);
@@ -76,9 +80,8 @@ const ground = `
   vec3 shade(vec3 p) {
     if (kind == PLAIN) return tint;
     if (kind == WATER) return river(p);
-    vec3 n = normalize(cross(dFdx(p),dFdy(p)));
-    if (kind == STRUCTURE) return structure(p,n);
-    return valley(p,n,max(0.,dot(n,sunDirection)));
+    if (kind == STRUCTURE) return structure(p,normalize(cross(dFdx(p),dFdy(p))));
+    return valley(p,max(0.,gl_FrontFacing ? sunlight : -sunlight));
   }
 `
 
@@ -97,12 +100,11 @@ const forest = `
 
 const peaks = `
   vec3 shade(vec3 p) {
-    vec3 n = normalize(cross(dFdx(p),dFdy(p)));
-    float light = max(0.,dot(n,sunDirection));
+    float light = max(0.,gl_FrontFacing ? sunlight : -sunlight);
     vec2 q = vec2(p.x*.76+p.z*.43,p.y*.72-p.z*.38);
     vec4 ridge = texture2D(detail,q*.0031);
     vec4 stone = texture2D(detail,q*vec2(.013,.006)+ridge.b*.054);
-    float ice = smoothstep(.33,.64,(p.y-140.)*.0028 + abs(n.y)*.51 + .43*(ridge.r-.47) + .71*(stone.g-.53));
+    float ice = smoothstep(.33,.64,(p.y-140.)*.0028 + up*.51 + .43*(ridge.r-.47) + .71*(stone.g-.53));
     vec3 bed = mix(vec3(.076,.077,.094),vec3(.201,.19,.18),ridge.a);
     vec3 snow = mix(vec3(.37,.49,.65),vec3(1.1,1.065,.98),light);
     vec3 alpine = mix(bed*(.39+light)*(.31+ridge.r*.72+stone.g*.65),snow*(.74+.36*ridge.g+.16*stone.a),ice);
@@ -115,7 +117,6 @@ const peaks = `
 // meshes for culling, and only the horizon moves with the camera.
 export function surfaceMaterial(world, layer) {
   const {
-    sun,
     colors,
     config: { terrain },
   } = world
@@ -124,6 +125,7 @@ export function surfaceMaterial(world, layer) {
     varying float tip;
     flat varying vec3 tint;
     flat varying int kind;
+    flat varying float up, sunlight;
   `
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
@@ -132,7 +134,6 @@ export function surfaceMaterial(world, layer) {
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       detail: { value: detailTexture() },
-      sunDirection: { value: sun },
       rockLine: { value: terrain.rockLine },
       snowLine: { value: terrain.snowLine },
       haze: { value: new THREE.Color(colors.haze) },
@@ -144,7 +145,10 @@ export function surfaceMaterial(world, layer) {
       void main(){
         place = position;
         tint = coating.rgb;
-        kind = int(coating.a);
+        int code = int(coating.a);
+        kind = code & 15;
+        up = float((code >> 4) & 1023) / 1023.;
+        sunlight = float((code >> 14) - 511) / 511.;
         // Both the near pine tiers and distant cards put their tip last.
         tip = gl_VertexID % 3 == 2 ? 1. : 0.;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
@@ -159,7 +163,7 @@ export function surfaceMaterial(world, layer) {
     fragmentShader: `
       ${inputs}
       uniform sampler2D detail;
-      uniform vec3 sunDirection, haze;
+      uniform vec3 haze;
       uniform float rockLine, snowLine;
       #include <fog_pars_fragment>
       ${{ ground, forest, peaks }[layer]}

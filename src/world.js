@@ -32,7 +32,16 @@ class Facets {
   cross = new THREE.Vector3()
   normal(a, b, c) {
     const n = this.cross.subVectors(b, a).cross(this.edge.subVectors(c, a)).normalize()
-    return n.y < 0 ? n.negate() : n
+    this.flipped = n.y < 0
+    return this.flipped ? n.negate() : n
+  }
+  // Store the facet's inclination and signed sunlight alongside its finish.
+  // 4 + 10 + 10 bits fit exactly in the existing float. Keep the sign
+  // relative to vertex winding so the back of each ridge is lit correctly.
+  finish(kind, sunlight) {
+    const up = Math.round(this.cross.y * 1023)
+    const front = Math.round((this.flipped ? -sunlight : sunlight) * 511) + 511
+    return kind | (up << 4) | (front << 14)
   }
   tri(a, b, c, tint, light = 1, kind = this.defaultFinish) {
     this.xyz.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z)
@@ -304,19 +313,20 @@ function makeBank(world, index, valley, detailed) {
     for (let i = 1; i <= rows; i++) {
       const next = surface.bankRow(index * rows + i, valley, side)
       function face(a, b, c, j) {
+        const n = batch.normal(a, b, c)
+        const sunlight = n.dot(sun)
         if (j === 0) {
-          batch.tri(a, b, c, colors.shore, 0.88 + rng() * 0.18, finish.SHORE)
+          batch.tri(a, b, c, colors.shore, 0.88 + rng() * 0.18, batch.finish(finish.SHORE, sunlight))
           return
         }
-        const n = batch.normal(a, b, c)
         const y = (a.y + b.y + c.y) / 3
-        const light = 0.63 + 0.57 * max(0, n.dot(sun)) + rng() * 0.1
+        const light = 0.63 + 0.57 * max(0, sunlight) + rng() * 0.1
         const rock = n.y < 0.68 || y > terrain.rockLine + rng() * 12
         let band = 0
         while (y >= terrain.grassBands[band]) band++
         let tint = rock ? colors.rock[n.x > 0 ? 0 : 1] : colors.grass[band]
         if (y > terrain.snowLine + 12 * sin(a.x * 0.05 + a.z * 0.08) + rng() * 19) tint = colors.snow
-        batch.tri(a, b, c, tint, light, finish.GROUND)
+        batch.tri(a, b, c, tint, light, batch.finish(finish.GROUND, sunlight))
         if (j > 11 || y > trees.treeLine || rock) return
         const p = a.clone().multiplyScalar(0.28).addScaledVector(b, 0.35).addScaledVector(c, 0.37)
         const density = sin(p.z * 0.105 + p.x * 0.052) + sin(0.13 * p.x - p.z * 0.023)
@@ -467,7 +477,8 @@ function skyline(world) {
           : colors.peaks[l > 0.39 ? 0 : l > 0.07 ? 1 : 2]
       const fog = 1 - THREE.MathUtils.smoothstep((a.y + b.y + c.y) / 3, 40, 260)
       const faded = batch.color.setHex(col).lerp(mist, fog).getHex()
-      batch.tri(a, b, c, faded, 0.94 + rng() * 0.1, distant ? finish.DISTANT : finish.PEAK)
+      const coating = batch.finish(distant ? finish.DISTANT : finish.PEAK, l)
+      batch.tri(a, b, c, faded, 0.94 + rng() * 0.1, coating)
     }
     for (let i = 0; i < count; i++) {
       const k = (i + 1) % count
@@ -508,7 +519,22 @@ function skyline(world) {
       false
     )
   }
-  return batch.mesh(surfaceMaterial(world, 'peaks'))
+  // The horizon follows the camera in X and Z. Its distance ordering is
+  // fixed even in a turn. Submit the closest faces first so the depth
+  // buffer rejects overlapping ridges before the two rock texture reads.
+  const peaks = batch.mesh(surfaceMaterial(world, 'peaks'))
+  const distances = []
+  const order = []
+  const v = batch.xyz
+  for (let i = 0; i < v.length; i += 9) {
+    const x = v[i] + v[i + 3] + v[i + 6]
+    const z = v[i + 2] + v[i + 5] + v[i + 8]
+    order.push(distances.length)
+    distances.push(x * x + z * z)
+  }
+  order.sort((a, b) => distances[a] - distances[b])
+  peaks.geometry.setIndex(order.flatMap((i) => [3 * i, 3 * i + 1, 3 * i + 2]))
+  return peaks
 }
 
 export class Valley {
@@ -588,6 +614,8 @@ export class Valley {
     // Let opaque surfaces reject hidden sky fragments before shading them.
     this.sky.renderOrder = 100
     this.peaks = skyline(this)
+    // Let opaque valley walls occlude the horizon before shading its rock and snow.
+    this.peaks.renderOrder = 90
     this.clouds = new CloudLayer(config.clouds.overhead, random(sky.seed))
     scene.add(this.sky, this.peaks, this.clouds)
     scene.fog = new THREE.FogExp2(colors.haze, sky.fogDensity)
