@@ -208,7 +208,10 @@ export class Escort {
       unit.hitUntil = this.m.time + 0.65
       if (unit.health && unit.healthPercent <= 35 && unit.recoverUntil <= this.m.time)
         unit.flight.breakOff(unit, this.m.time)
-      if (playerKill) unit.engagedUntil = this.m.time + 5
+      if (playerKill) {
+        unit.engagedUntil = this.m.time + unit.patrol.rules.searchTime
+        unit.threatUntil = this.m.time + .65
+      }
     }
     if (unit.health) return
     const m = this.m

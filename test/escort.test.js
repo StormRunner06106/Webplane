@@ -127,6 +127,64 @@ test('both eras search, accelerate to intercept, fire and make a slower return t
   }
 })
 
+// Keep both aircraft alive to measure repeated counterattacks in isolation.
+for (const modern of [false, true]) {
+  for (const ambush of [false, true]) {
+    const scenario = ambush ? 'a surprise hit from behind' : 'a head-on pass'
+    test(`${modern ? 'jet' : 'propeller'} turns back after ${scenario} and stays in the duel`, () => {
+      const m = sortie(2, 1, modern)
+      m.ground = () => 0
+      const e = m.escort,
+        p = m.enemies[0],
+        a = m.player
+      m.time = 12
+      p.launchAt = p.nextScan = p.nextDecision = 0
+      function place(plane, z, yaw) {
+        plane.grounded = plane.waiting = plane.climbing = plane.gear.visible = false
+        plane.position.set(0, 240, z)
+        plane.yaw = yaw
+        plane.pitch = plane.bank = plane.pitchRate = plane.yawRate = 0
+        plane.attitude.setFromAxisAngle(new Vector3(0, 1, 0), yaw)
+        plane.speed = plane.throttle = modern ? 100 : 68
+        plane.sync()
+      }
+      place(p, -1200, ambush ? 0 : Math.PI)
+      place(a, ambush ? -1000 : -830, 0)
+      if (ambush) e.hit(p, 5, true)
+      const shots = []
+      for (let i = 0; i < 40 * 90; i++) {
+        m.time += 1 / 90
+        a.position.addScaledVector(a.velocity, 1 / 90)
+        if (m.time >= p.nextScan) e.scan(p)
+        e.flyEnemy(p, 1 / 90)
+        e.shoot(p)
+        for (const shot of m.combat.rounds) {
+          if (shot.victim === a) {
+            assert.ok(p.patrol.contact && p.command.fire)
+            shots.push(i / 90)
+          }
+        }
+        m.combat.clear()
+        assert.ok(p.position.distanceTo(a.position) > 14)
+      }
+      assert.ok(shots[0] < 12 && shots.at(-1) > 35)
+      assert.equal(p.target, a)
+      m.ground = () => 400
+      m.time += 1
+      e.scan(p)
+      e.shoot(p)
+      assert.equal(p.target, a)
+      assert.equal(p.patrol.contact, false)
+      assert.equal(m.combat.rounds.length, 0)
+      a.health = 0
+      m.time += 0.25
+      e.scan(p)
+      assert.notEqual(p.target, a)
+      m.clear()
+    })
+  }
+}
+
 test('a closing missile provokes only its current target, without exposing an unseen attacker', () => {
   const m = sortie(2, 2)
   m.update(9, neutral)

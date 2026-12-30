@@ -27,6 +27,21 @@ export class EnemyFlight {
   // A fighter at point-blank range still takes precedence.
   defender(p) {
     const { player, time, ground } = this.escort.m
+    const canFight = airborne(player) && !this.escort.m.onFinal
+    if (p.threatUntil > time && canFight) p.engagedUntil = time + p.patrol.rules.searchTime
+    // Stay with the same opponent through the merge. This only reserves
+    // the assignment. Patrol still decides what the pilot can see and fire at.
+    if (canFight && p.engagedUntil > time) return player
+    if (
+      p.target &&
+      p.target !== player &&
+      p.target !== this.escort.bomber &&
+      airborne(p.target) &&
+      p.patrol.subject === p.target &&
+      time - p.patrol.lastSeen < 10 &&
+      p.position.distanceToSquared(p.target.position) < 750 ** 2
+    )
+      return p.target
     let choice,
       best = Infinity
     for (const ally of this.escort.friends) {
@@ -43,15 +58,11 @@ export class EnemyFlight {
       }
     }
 
-    if (p.threatUntil > time) p.engagedUntil = time + 5
-    if (airborne(player) && !this.escort.m.onFinal) {
+    if (canFight) {
       const closing = delta.subVectors(p.position, player.position).dot(player.velocity) > 0
       const cover = p.role === 'cover' && closing
-      const range = p.engagedUntil > time || cover ? p.patrol.range : Math.min(400, Math.max(220, best))
+      const range = cover ? p.patrol.range : Math.min(400, Math.max(220, best))
       if (delta.lengthSq() < range * range && p.patrol.visible(p, player, time, ground)) return player
-      // Keep looking along the last observed track for a short time after
-      // taking fire. A ridge or a turn can still hide the actual aircraft.
-      if (p.engagedUntil > time && p.target === player && time - p.patrol.lastSeen < 3) return player
     }
     return choice
   }
@@ -63,6 +74,7 @@ export class EnemyFlight {
     if (p.target !== target) p.burst = 0
     p.target = target
     p.patrol.scan(p, m, target)
+    if (target === m.player && p.patrol.contact) p.engagedUntil = m.time + p.patrol.rules.searchTime
     if (target === this.escort.bomber && p.patrol.contact) {
       this.position.copy(p.patrol.position)
       this.velocity.copy(p.patrol.velocity)

@@ -126,9 +126,12 @@ impl Pilot {
         }
         // A hit or lock can trigger a defensive break even when the attacker
         // is unseen. This maneuver needs only the pilot's own heading.
-        let threatened = o.threat && o.age > 1.5 && o.age > self.evade_until + 1.1;
+        // A sustained burst deserves one dodge followed by time to turn
+        // back and counterattack, even if the attacker keeps the lock.
+        let threatened =
+            o.threat && o.age > 1.5 && (self.evade_until == 0.0 || o.age > self.evade_until + 2.8);
         if o.age >= self.evade_until && threatened {
-            self.evade_until = o.age + 1.35;
+            self.evade_until = o.age + 1.0;
             self.break_direction = if self.break_direction == 0.0 {
                 side
             } else {
@@ -154,13 +157,20 @@ impl Pilot {
 
         // Keep room to pass at high closing speeds, then turn back in
         // sooner. Stagger the reversals so the next pilot can attack.
-        let closing = (o.velocity - o.target_velocity).dot(delta.unit_or(forward));
+        let line = delta.unit_or(forward);
+        let closing = (o.velocity - o.target_velocity).dot(line);
+        let on_tail =
+            forward.dot(line) > 0.55 && forward.dot(o.target_velocity) > 0.6 * target_speed;
         let spacing = if o.modern { 160.0 } else { 100.0 };
-        let buffer = spacing + closing.max(0.0) * if o.modern { 0.93 } else { 1.1 };
-        if o.fired || (range < buffer && o.age > 3.0) {
-            let close = range < buffer;
-            let duration = if close { 2.65 } else { 2.05 };
-            self.extend_until = o.age + duration + (o.slot % 3) as f32 * 0.32;
+        let buffer = if on_tail {
+            45.0 + closing.max(0.0) * 1.6
+        } else {
+            spacing + closing.max(0.0) * if o.modern { 0.93 } else { 1.1 }
+        };
+        let close = range < buffer && closing > 0.0 && o.age > 3.0;
+        if close || (o.fired && !on_tail && closing > 0.0) {
+            let duration = if close { 1.65 } else { 1.15 };
+            self.extend_until = o.age + duration + (o.slot % 3) as f32 * 0.18;
             let climb = if clearance > 130.0 && side > 0.0 {
                 -0.24
             } else {
@@ -315,7 +325,7 @@ mod tests {
     }
 
     #[test]
-    fn patrols_without_a_contact_and_extends_after_firing() {
+    fn patrols_without_a_contact_and_holds_a_safe_tail_chase_after_firing() {
         let mut pilot = Pilot::default();
         let mut o = tail_chase();
         o.modern = true;
@@ -323,13 +333,15 @@ mod tests {
         assert_eq!(pilot.decide(o).mode, Mode::Patrol);
         let mut o = tail_chase();
         o.modern = true;
-        o.position.2 = 1000.0;
         o.fired = true;
+        assert_eq!(pilot.decide(o).mode, Mode::Attack);
+        let mut o = tail_chase();
+        o.target_velocity.2 = 68.0;
         let pass = pilot.decide(o);
         assert_eq!(pass.mode, Mode::Extend);
         assert!(!pass.fire && pass.direction.0.abs() > 0.5);
         let mut o = tail_chase();
-        o.age += 1.8;
+        o.age += 1.0;
         assert_eq!(pilot.decide(o).mode, Mode::Extend);
     }
 

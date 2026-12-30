@@ -41,6 +41,8 @@ export class Patrol {
     this.position = new Vector3()
     this.velocity = new Vector3()
     this.waypoint = new Vector3()
+    this.reversal = new Vector3()
+    this.reverseUntil = 0
   }
 
   visible(plane, target, time, ground) {
@@ -49,15 +51,17 @@ export class Patrol {
     const sweep = 0.45 * Math.sin(time * 1.1 + this.phase)
     const facing = ray.normalize().dot(plane.forward)
     const lateral = ray.x * -plane.forward.z + ray.z * plane.forward.x
-    const inView =
-      this.contact && target === this.subject
-        ? facing > -0.38
-        : facing * Math.cos(sweep) + lateral * Math.sin(sweep) > 0.38
+    // Look over the shoulder during the reversal. Keep the blind spot
+    // directly aft and the terrain check, even when under fire.
+    const tracking = target === this.subject && (time - this.lastSeen < 6 || time < this.reverseUntil)
+    const inView = tracking
+      ? facing > (time < this.reverseUntil ? -0.66 : -0.38)
+      : facing * Math.cos(sweep) + lateral * Math.sin(sweep) > 0.38
     return inView && clearView(plane.position, target.position, ground)
   }
 
   scan(plane, { time, player, ground }, target = player) {
-    if (time < this.nextLook) return
+    if (time < this.nextLook && target === this.subject) return
     const { scanInterval, acquireTime } = this.rules
     this.nextLook = time + scanInterval
     if (target !== this.subject) {
@@ -65,10 +69,24 @@ export class Patrol {
       this.contact = false
       this.confidence = 0
       this.lastSeen = -Infinity
+      this.reverseUntil = 0
     }
     if (!target || !this.visible(plane, target, time, ground)) {
       this.contact = false
       this.confidence = 0
+      // When surprised from outside the scan cone, reverse after dodging.
+      // Build a fixed search point from our own heading, never the hidden target.
+      if (
+        target === player &&
+        plane.age > 1.5 &&
+        plane.threatUntil > time &&
+        time >= this.reverseUntil &&
+        time - this.lastSeen >= this.rules.searchTime
+      ) {
+        this.reversal.copy(plane.position).addScaledVector(plane.forward, -440)
+        this.reversal.y = Math.max(95, plane.position.y)
+        this.reverseUntil = time + 10
+      }
       return
     }
     const distance = target.position.distanceTo(plane.position)
@@ -77,6 +95,7 @@ export class Patrol {
     this.confidence += scanInterval / duration
     if (this.confidence < 1) return
     this.contact = true
+    this.reverseUntil = 0
     this.lastSeen = time
     this.position.copy(target.position)
     this.velocity.copy(target.velocity)
@@ -84,6 +103,7 @@ export class Patrol {
 
   goal(plane, time) {
     if (this.contact) return this.position
+    if (time < this.reverseUntil) return this.reversal
     const elapsed = time - this.lastSeen
     if (elapsed < this.rules.searchTime) {
       // Sweep alternating sides of the last observed path, even if the
