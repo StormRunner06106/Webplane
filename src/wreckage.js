@@ -56,6 +56,7 @@ export class Wreckage extends Group {
     body.velocity.copy(plane.velocity)
     body.mesh.quaternion.copy(plane.mesh.quaternion)
     body.health = 0
+    body.gunHits = plane.gunHits
     body.engineOut = true
     body.animateEngine(0)
     body.gear.visible = plane.gear.visible

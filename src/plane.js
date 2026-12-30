@@ -209,9 +209,10 @@ export class Plane {
   }
 
   updateDamage(time) {
+    if (this.health === this.spec.health) this.gunHits = undefined
     const damaged = this.health > 0 && this.health < this.spec.health
     const critical = this.healthPercent <= 35
-    if (this.damage && (!damaged || this.damage.critical !== critical)) {
+    if (this.damage && (!damaged || this.damage.critical !== critical || this.damage.bullets !== !!this.gunHits)) {
       this.damage.dispose()
       this.damage = null
     }

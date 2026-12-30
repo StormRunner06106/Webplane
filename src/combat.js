@@ -459,6 +459,14 @@ export class Combat {
     }
   }
 
+  burst(point, heavy, surface, normal) {
+    if (!this.impacts) {
+      this.impacts = new Impacts()
+      this.scene.add(this.impacts)
+    }
+    this.impacts.burst(point, this.time, heavy, surface, normal)
+  }
+
   moveShot(shot, dt, mission) {
     // Finish the two inward paths at the same instant, even when a
     // physics tick straddles the join. Both rounds then follow one ray.
@@ -503,13 +511,7 @@ export class Combat {
       const destroyed = !shot.hostile && mission.defenses?.strike(mission, point, shot.kind, gun)
       const heavy = shot.kind !== 'gun' || destroyed
       if (mission.arena) mission.surfaceHit(shot, point, surface, surfaceNormal)
-      else {
-        if (!this.impacts) {
-          this.impacts = new Impacts()
-          this.scene.add(this.impacts)
-        }
-        this.impacts.burst(point, this.time, heavy, surface, surfaceNormal)
-      }
+      else this.burst(point, heavy, surface, surfaceNormal)
       if (mission.arena && shot.kind === 'bomb') mission.blast(point)
       if (shot.objective) mission.escort.impact(shot.objective, point)
       else if (shot.kind === 'bomb' && !destroyed && !mission.combat.incoming)
@@ -562,7 +564,7 @@ export class Combat {
           point.distanceToSquared(victim.position) < radius ** 2 &&
           (shot.ceiling === undefined || victim.position.y < shot.ceiling)
         ) {
-          mission.escort.hit(victim, this.rules.enemyGunDamage)
+          mission.escort.hit(victim, this.rules.enemyGunDamage, false, 'gun', shot)
           shot.ttl = 0
         }
       } else if (shot.ttl > 0 && shot.hostile && shot.kind !== 'bomb') {
@@ -573,14 +575,14 @@ export class Combat {
           point.distanceToSquared(player) < this.rules.playerRadius ** 2
         ) {
           if (shot.kind === 'hostile') mission.damage(this.rules.enemyMissileDamage, 'Missile')
-          else mission.damage(this.rules.enemyGunDamage)
+          else mission.damage(this.rules.enemyGunDamage, 'Shot down', shot)
           shot.ttl = 0
         }
       } else if (shot.ttl > 0 && shot.kind !== 'interceptor' && shot.kind !== 'bomb') {
         for (const enemy of mission.enemies) {
           if (enemy.waiting) continue
           if (point.distanceToSquared(enemy.position) < this.rules.enemyRadius ** 2) {
-            mission.hit(enemy, shot.kind === 'missile' ? this.rules.missileDamage : this.rules.gunDamage, shot.kind)
+            mission.hit(enemy, shot.kind === 'missile' ? this.rules.missileDamage : this.rules.gunDamage, shot.kind, shot)
             shot.ttl = 0
             break
           }

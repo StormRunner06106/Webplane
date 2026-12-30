@@ -362,6 +362,62 @@ test('an enemy can lead and hit the player from behind', () => {
     mission.combat.advance(1 / 90, mission)
   }
   assert.equal(mission.player.health, 90)
+  assert.ok(mission.player.gunHits.length > 0)
+})
+
+test('gun punctures follow a rolled wing, build up through critical damage and clear on repair', () => {
+  for (const jet of [false, true]) {
+    const m = new Mission(new Scene(), definition, null, () => 0, undefined, jet, null, true)
+    const p = m.player
+    p.bank = Math.PI / 3
+    p.sync()
+    const hit = (x) => {
+      const position = new Vector3(x, 2, 0).applyQuaternion(p.mesh.quaternion).add(p.position)
+      const velocity = new Vector3(0, -260, 0).applyQuaternion(p.mesh.quaternion).add(p.velocity)
+      m.damage(10, 'Shot down', { kind: 'gun', mesh: { position }, velocity })
+      p.updateDamage(m.time)
+    }
+    hit(-2.3)
+    assert.equal(p.gunHits[0][0], -2300)
+    assert.ok(p.gunHits[0][4] > 950)
+    assert.equal(p.damage.scars.parent, p.mesh)
+    assert.equal(p.damage.scars.count, 1)
+    hit(2)
+    assert.equal(p.damage.scars.count, 1)
+    for (let i = 0; i < 6; i++) {
+      p.protection = 0
+      hit(1.6 + i * 0.26)
+    }
+    assert.ok(p.damage.critical)
+    assert.equal(p.damage.scars.count, 7)
+    const marks = p.damage.scars
+    p.health = p.spec.health
+    p.updateDamage(1)
+    assert.equal(p.gunHits, undefined)
+    assert.equal(marks.parent, null)
+    p.protection = 0
+    hit(2.8)
+    m.damage(90)
+    p.protection = 0
+    m.damage(90)
+    assert.equal(m.wreckage.falling.damage.scars.count, 1)
+    m.reset()
+    assert.equal(m.player.gunHits, undefined)
+  }
+})
+
+test('crash flashes fade in under half a second while debris continues to tumble', () => {
+  const { mission: m } = setup()
+  m.wreck('Terrain')
+  const wreck = m.wreckage
+  const { shape, motion } = wreck.blast.geometry.attributes
+  const times = []
+  for (let i = 0; i < wreck.blast.geometry.instanceCount; i++)
+    if (shape.getX(i) === 7) times.push(motion.getW(i))
+  assert.ok(times.length > 1 && Math.max(...times) < 0.5)
+  wreck.advance(0.55)
+  assert.ok(wreck.blast.material.uniforms.time.value > Math.max(...times))
+  assert.ok(wreck.parts.some((p) => p.mesh.visible))
 })
 
 test('enemy bursts track the player, stop at cover and respect the cooldown', () => {

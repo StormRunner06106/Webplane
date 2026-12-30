@@ -7,6 +7,7 @@ import { gearHeight, PlayerPlane } from './plane.js'
 import { nearestField, onStrip, stripAt } from './sites.js'
 import { Wreckage } from './wreckage.js'
 import { AircraftContacts } from './aircraft-contacts.js'
+import { markGunHit } from './bullet-holes.js'
 import { Escort } from './escort.js'
 
 const delta = new Vector3()
@@ -158,9 +159,10 @@ export class Mission {
     this.noticeUntil = this.time + duration
   }
 
-  damage(amount = this.rules.enemyGunDamage, cause = 'Shot down') {
+  damage(amount = this.rules.enemyGunDamage, cause = 'Shot down', shot) {
     const player = this.player
     if (player.protection > 0 || player.health === 0) return
+    markGunHit(player, shot)
     if (amount >= player.health) return this.wreck(cause)
     player.health -= amount
     player.protection = this.rules.protection
@@ -406,13 +408,15 @@ export class Mission {
     this.announce('Touchdown', 1.5)
   }
 
-  hit(enemy, damage = this.rules.gunDamage, kind = 'gun') {
-    if (this.escort) return this.escort.hit(enemy, damage, true, kind)
+  hit(enemy, damage = this.rules.gunDamage, kind = 'gun', shot) {
+    if (this.escort) return this.escort.hit(enemy, damage, true, kind, shot)
+    markGunHit(enemy, shot)
     enemy.threatUntil = this.time + 0.65
     enemy.health = Math.max(0, enemy.health - damage)
     if (enemy.health > 0) return
     if (kind === 'gun' && !enemy.grounded) this.shotDown(enemy)
     else if (kind !== 'collision') {
+      this.combat.burst(enemy.position, true, 'aircraft')
       this.combat.explode(enemy)
       this.sound('boom')
     }

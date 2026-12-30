@@ -17,7 +17,8 @@ const puff = 0,
   ring = 3,
   scorch = 4,
   fireball = 5,
-  shrapnel = 6
+  shrapnel = 6,
+  flare = 7
 const color = new Color()
 const vertexShader = `
   attribute vec4 origin, motion, shape, tint;
@@ -51,6 +52,7 @@ const vertexShader = `
       center += motion.xyz * age;
       center.y -= shape.w * age * age;
       p = modelViewMatrix * vec4(center, 1.);
+      if (kind == 7.) p.z += min(2.5, -.08*p.z);
       if (kind == 1. || kind == 6.) {
         // Stretch fragments along the projection of their ballistic path.
         vec3 velocity = motion.xyz - vec3(0., 2. * shape.w * age, 0.);
@@ -75,7 +77,12 @@ const fragmentShader = `
     float r = length(coord);
     if (r > 1.) discard;
     vec4 c = paint;
-    if (kind == 5.) {
+    if (kind == 7.) {
+      float core = 1.-smoothstep(.04,.32,r);
+      float glare = exp(-r*4.) + .25*exp(-abs(coord.y)*32.)*(1.-r);
+      c.rgb = mix(vec3(1.,.16,.008),vec3(1.,.97,.72),core);
+      c.a *= min(1.,core + glare) * (1.-smoothstep(.76,1.,r));
+    } else if (kind == 5.) {
       // Hot cores cool into dark, rolling smoke at the edges first.
       vec2 p = coord * 6. + vec2(0., -progress*8.);
       float churn = sin(p.x + cos(p.y*1.9)) * sin(p.y + cos(p.x*1.7));
@@ -204,7 +211,24 @@ export class Impacts extends Mesh {
           r * Math.sin(a),
         )
       }
-      add(flash, 0xff7308, 1, 1.6, 4, 0.25, 0, 2, 0)
+      // A short ignition flash and burning fragments at the crash site.
+      // They share the debris batch and stop before the smoke clears.
+      add(flare, 0xff7308, 1, 2.6, 5.1, 0.28, 0, 2, 0)
+      for (let i = 0; i < 6; i++) {
+        const angle = i * 2.4
+        add(
+          flare,
+          0xff7308,
+          0.85,
+          0.21,
+          1.16,
+          0.31 + 0.035 * i,
+          19 * Math.cos(angle),
+          8 + (i % 3) * 5,
+          19 * Math.sin(angle),
+          8,
+        )
+      }
     } else if (!water) {
       add(flash, 0xff5d0a, 1, 0.8, 2.6, heavy ? 0.46 : 0.15, 0, 4, 0)
       if (heavy) {

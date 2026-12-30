@@ -1,6 +1,7 @@
 import { MathUtils, Mesh, MeshBasicMaterial, CircleGeometry, Quaternion, Vector3 } from 'three'
 import { Fighter } from './fighter.js'
 import { escortPaint } from './aircraft.js'
+import { markGunHit } from './bullet-holes.js'
 import { EnemyFlight } from './flight.js'
 import { lead } from './combat.js'
 import { nearestField, onStrip } from './sites.js'
@@ -198,9 +199,10 @@ export class Escort {
     }
   }
 
-  hit(unit, damage, playerKill = false, kind = 'gun') {
+  hit(unit, damage, playerKill = false, kind = 'gun', shot) {
     if (!unit.health || this.result) return
-    if (unit === this.m.player) return this.m.damage(damage)
+    if (unit === this.m.player) return this.m.damage(damage, 'Shot down', shot)
+    markGunHit(unit, shot)
     unit.health = Math.max(0, unit.health - damage)
     if (unit.hostile) {
       unit.hitUntil = this.m.time + 0.65

@@ -1,6 +1,7 @@
 import { Group } from 'three'
 import { Mission } from './mission.js'
 import { AircraftContacts } from './aircraft-contacts.js'
+import { markGunHit } from './bullet-holes.js'
 
 const step = 1 / 90
 const neutral = { turn: 0, pitch: 0, throttle: 0, strafe: 0 }
@@ -55,8 +56,8 @@ class Sortie extends Mission {
     return best
   }
 
-  hit(enemy, damage, kind) {
-    this.match.damage(this.player.id, enemy.id, damage, kind)
+  hit(enemy, damage, kind, shot) {
+    this.match.damage(this.player.id, enemy.id, damage, kind, shot)
   }
 
   surfaceHit(shot, point, surface, normal) {
@@ -274,7 +275,7 @@ export class Battle {
     p.lastInput = this.time
   }
 
-  damage(id, victim, amount, kind = 'gun') {
+  damage(id, victim, amount, kind = 'gun', shot) {
     const shooter = this.pilots.get(id),
       p = this.pilots.get(victim)
     if (
@@ -287,6 +288,7 @@ export class Battle {
     )
       return
     p.attacker = shooter
+    markGunHit(p.sortie.player, shot)
     p.hitAt = this.time
     p.sortie.player.health = Math.max(0, p.sortie.player.health - amount)
     p.sortie.player.protection = p.sortie.rules.protection
@@ -343,6 +345,7 @@ export class Battle {
           const heal = Math.floor(p.repair)
           p.repair -= heal
           plane.health = Math.min(plane.spec.health, plane.health + heal)
+          if (plane.health === plane.spec.health) plane.gunHits = undefined
         } else p.repair = 0
       }
       // Both aircraft lose one life, regardless of team or weapon protection.
@@ -375,6 +378,7 @@ export class Battle {
         collisionWith: p.collisionWith,
         wait: p.respawn ? Math.ceil(p.respawn - this.time) : 0,
         hp: a.health,
+        gunHits: a.gunHits,
         pos: xyz(a.position),
         vel: xyz(a.velocity),
         q: a.mesh.quaternion.toArray().map((v) => Math.round(v * 10000) / 10000),

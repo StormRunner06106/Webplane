@@ -128,6 +128,40 @@ test('a bomber wing strike ends escort at the shared blast and removes both pilo
   assert.ok(m.player.health > 0)
 })
 
+test('only confirmed gun hits leave marks on the replica and respawn clears them', () => {
+  const world = new Valley(new Scene(), config)
+  const rules = { ...definition, world: config }
+  const match = new Battle(rules, world, true)
+  match.join('a', 'Alpha', 'A')
+  match.join('b', 'Bravo', 'B')
+  const b = match.pilots.get('b')
+  const plane = b.sortie.player
+  const view = new Replica(
+    new Mission(new Scene(), rules, null, world.floor, undefined, true, world, false, { arena: true }),
+    'b',
+  )
+  const shot = {
+    kind: 'gun',
+    mesh: { position: plane.position.clone().add(new Vector3(2, 2, 0)) },
+    velocity: new Vector3(0, -260, 0),
+  }
+  match.damage('a', 'b', 5, 'gun', shot)
+  assert.equal(plane.gunHits, undefined)
+  match.time = 6
+  match.damage('a', 'b', 5, 'gun', shot)
+  const snapshot = () => view.apply(JSON.parse(JSON.stringify(match.snapshot())))
+  snapshot()
+  view.animate(0)
+  assert.deepEqual(view.m.player.gunHits, plane.gunHits)
+  assert.equal(view.m.player.damage.scars.count, 1)
+  match.down('b', 'Test')
+  match.spawn(b)
+  snapshot()
+  view.animate(0)
+  assert.equal(view.m.player.gunHits, undefined)
+  assert.ok(!view.m.player.damage)
+})
+
 test('multiplayer collisions cost one heart each and both cockpits see the same explosion', () => {
   const scene = new Scene(),
     world = new Valley(scene, config)

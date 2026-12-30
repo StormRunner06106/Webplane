@@ -74,6 +74,7 @@ export class Replica {
       p.name = data.name
       p.team = data.team
       p.health = data.hp
+      p.gunHits = data.gunHits
       if (p === m.player) {
         p.turn = data.turn ?? 0
         p.pitch = data.pitch ?? 0
