@@ -115,6 +115,10 @@ export class Wreckage extends Group {
     if (base === 0 && this.position.y < 6)
       this.blast.burst(new Vector3(0, -this.position.y, 0), 0, true, 'water', this.up)
     this.blast.burst(new Vector3(), 0, true, 'aircraft')
+    this.addParts(plane)
+  }
+
+  addParts(plane) {
     const { geometry, material, quaternion } = plane.mesh
     for (const part of split(geometry)) {
       const mesh = new Mesh(part.geometry, material)

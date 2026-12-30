@@ -6,6 +6,7 @@ import { clearView } from './patrol.js'
 import { gearHeight, PlayerPlane } from './plane.js'
 import { nearestField, onStrip, stripAt } from './sites.js'
 import { Wreckage } from './wreckage.js'
+import { AircraftContacts } from './aircraft-contacts.js'
 import { Escort } from './escort.js'
 
 const delta = new Vector3()
@@ -108,6 +109,7 @@ export class Mission {
   reset(modern = this.modern, testFlight = this.testFlight, forces = null) {
     this.clear()
     this.arena = !!forces?.arena
+    this.contacts = this.arena || testFlight ? null : new AircraftContacts()
     this.world?.setEscort?.(!!forces, this.arena)
     this.testFlight = testFlight
     this.defenses = !this.arena && !testFlight && this.world ? new AirfieldGuns(this) : null
@@ -186,6 +188,45 @@ export class Mission {
     return wreck
   }
 
+  // One blast at the contact point, with debris from both airframes.
+  // Multiplayer calls this from the host's confirmed deaths, never prediction.
+  aircraftCrash(a, b) {
+    if (b === this.player) [a, b] = [b, a]
+    const wreck = new Wreckage(a, this.ground)
+    if (b) wreck.addParts(b)
+    this.scene.add(wreck)
+    if (a === this.player || b === this.player) this.wreckage = wreck
+    else if (this.escort && (a === this.escort.bomber || b === this.escort.bomber))
+      this.escort.debris = wreck
+    else this.downed.add(wreck)
+    this.sound('boom', 1 / (1 + a.position.distanceTo(this.player.position) / 200))
+  }
+
+  resolveContacts() {
+    for (const { a, b, point } of this.contacts.detect()) {
+      if (!a.health || !b.health) continue
+      for (const plane of [a, b]) {
+        plane.position.copy(point)
+        if (plane === this.player) {
+          this.crash = 'Aircraft collision'
+          plane.health = 0
+          plane.mesh.visible = false
+          plane.updateDamage(this.time)
+          this.announce(this.crash, 2)
+        } else if (this.escort) {
+          plane.health = 0
+          this.escort.removeUnit(plane)
+        } else this.hit(plane, plane.health, 'collision')
+      }
+      this.aircraftCrash(a, b)
+      if (this.escort && !this.escort.bomber.health) {
+        this.escort.finish(false, 'Bomber lost', point, false)
+        break
+      }
+      if (!this.player.health) break
+    }
+  }
+
   advanceDowned(dt) {
     for (const wreck of this.downed) {
       wreck.advance(dt)
@@ -216,6 +257,7 @@ export class Mission {
   get crashDescription() {
     if (
       !this.crash ||
+      this.crash === 'Aircraft collision' ||
       this.crash === 'Shot down' ||
       this.crash === 'Hard landing' ||
       this.crash === 'Runway overrun'
@@ -370,7 +412,7 @@ export class Mission {
     enemy.health = Math.max(0, enemy.health - damage)
     if (enemy.health > 0) return
     if (kind === 'gun' && !enemy.grounded) this.shotDown(enemy)
-    else {
+    else if (kind !== 'collision') {
       this.combat.explode(enemy)
       this.sound('boom')
     }
@@ -582,6 +624,11 @@ export class Mission {
         this.player.restartArmed = true
         this.pending.restart = false
       }
+      if (this.contacts) {
+        this.contacts.track(this.player)
+        for (const enemy of this.enemies) this.contacts.track(enemy)
+        if (this.escort) for (const ally of this.escort.friends) this.contacts.track(ally)
+      }
       if (!this.escort || this.escort.cleared)
         this.player.fly(step, input, this.player.offDeck ? 0 : this.manualLanding(input))
       if (!this.player.offDeck) this.checkLanding()
@@ -609,6 +656,10 @@ export class Mission {
           }
           this.attack(enemy)
         }
+      if (this.contacts) {
+        this.resolveContacts()
+        if (!this.player.health || this.escort?.result) break
+      }
       this.weapons(input)
       this.combat.advance(step, this)
       this.player.updateDamage(this.time)

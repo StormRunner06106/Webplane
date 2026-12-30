@@ -30,7 +30,7 @@ Choose the size of each force, then select **Classic** or **Modern**. Your side 
 
 [Open River Pass](https://stormrunner06106.github.io/Webplane/?mode=multi). Choose a pilot ID and **Team A** (carrier) or **Team B** (land airstrip). The host selects Classic or Modern and clicks **Create session**. Other pilots select **Join** beside the host's ID. The clock starts when both teams have pilots. Each side has eight roster slots.
 
-- Hold **Tab** or tap **Teams** for pilot IDs, kills, deaths, lives, HP and countdowns. A target lock shows the opposing pilot's ID and distance. Friendly fire is off.
+- Hold **Tab** or tap **Teams** for pilot IDs, kills, deaths, lives, HP and countdowns. A target lock shows the opposing pilot's ID and distance. Friendly fire is off, but aircraft can collide with teammates.
 - Each pilot starts with three lives. The first two losses each trigger a 20-second countdown, then a respawn at home with full HP and five seconds of protection. The third eliminates that pilot. The match ends when every pilot on one team has lost all three lives. If both teams lose their final lives in the same simulation step, the match is a draw. The scoreboard shows team life totals and the final match time.
 - A guest who leaves or disconnects keeps their remaining lives. Rejoin from the same browser tab with the original pilot ID and team to resume. If a team's only remaining pilots are offline, the match clock stops until that side returns. The host can still close the session without declaring a winner.
 - Land on the green runway by the river and slow to 20 m/s or below to repair 20 HP per second. Try the arch and cave west of the runway. Keep your wings level through the openings.
@@ -85,6 +85,8 @@ Both views rotate with the aircraft. Hold **←** or **→** to roll while flyin
 
 **Speed** is shown in meters per second and tops out at 150. Hold **S** or **Brake**, then release near 10 m/s for a tight turn. An orange reading warns of lost lift. At zero forward speed the nose falls into a dive. The stall warning shows your descent rate. **W** or **Boost** accelerates the dive. Hold **↓** or pull the stick down to recover while you still have room.
 
+**Aircraft collisions** destroy both planes immediately. Keep your wings and tail clear of other fighters and the bomber. In multiplayer, each pilot loses one life, even during weapon protection. Neither earns a kill for the collision.
+
 **Shootdowns** depend on the final hit. A lethal missile explodes on contact. If gunfire destroys an airborne plane, the pilot loses control immediately. A wide camera follows your smoking aircraft until it hits the ground or water. Long falls speed up after the first two seconds. In multiplayer the kill counts and the respawn timer starts at the fatal hit.
 
 **High-altitude flight** — After takeoff, pull **↓** to raise the nose, then release the stick to keep climbing. The sky darkens with altitude. Expect reduced visibility in clouds between 700 and 1,000 m.
@@ -107,7 +109,7 @@ When you crash or lose all hull health, the camera pulls back to show the explos
 
 **Gunsight.** The two wing guns converge on one line and stay together beyond the sight. The green cockpit sight turns gold on lock. In Modern, missiles launch from the wings and leave a visible exhaust trail.
 
-**Enemy fighters** can open fire from 420 m away in five-round bursts. They make staggered passes, break away under fire and turn back for another run. A ridge can cut a burst short. In Modern, watch for gunfire while evading a missile.
+**Enemy fighters** use the same paired tracers and muzzle flashes as your fighter. They can open fire from 420 m away in five-round bursts. They make staggered passes, break away under fire and turn back for another run. A ridge can cut a burst short. In Modern, watch for gunfire while evading a missile.
 
 **Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 100 paired shots per magazine and a 2.4-second automatic reload. Each bullet deals 5 damage. A full-strength fighter takes 10 direct pairs or two 55-damage missiles to destroy.
 

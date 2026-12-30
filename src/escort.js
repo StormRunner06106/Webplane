@@ -137,10 +137,10 @@ export class Escort {
     this.debris?.dispose()
   }
 
-  finish(won, reason, point) {
+  finish(won, reason, point, blast = true) {
     if (this.result) return
     this.result = { won, reason, point: point.clone(), time: 0 }
-    if (this.debris?.falling) return
+    if (!blast || this.debris?.falling) return
     this.m.sound('boom')
     this.effects.burst(point, this.m.time, true, 'aircraft')
   }
@@ -222,15 +222,19 @@ export class Escort {
       m.combat.explode(unit, 10)
       m.sound('boom', 1 / (1 + unit.position.distanceTo(m.player.position) / 200))
     }
-    const roster = unit.hostile ? m.enemies : this.friends
-    roster.splice(roster.indexOf(unit), 1)
-    unit.flight?.members.delete(unit)
-    unit.dispose()
+    this.removeUnit(unit)
     if (playerKill) {
       m.kills++
       m.score += m.waves.killPoints
       m.announce('Fighter down  +' + m.waves.killPoints, 1)
     }
+  }
+
+  removeUnit(unit) {
+    const roster = unit.hostile ? this.m.enemies : this.friends
+    roster.splice(roster.indexOf(unit), 1)
+    unit.flight?.members.delete(unit)
+    unit.dispose()
   }
 
   // Drop at the calculated release point. Only an actual bomb contact

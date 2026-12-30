@@ -1,5 +1,6 @@
 import { Group } from 'three'
 import { Mission } from './mission.js'
+import { AircraftContacts } from './aircraft-contacts.js'
 
 const step = 1 / 90
 const neutral = { turn: 0, pitch: 0, throttle: 0, strafe: 0 }
@@ -86,6 +87,7 @@ class Sortie extends Mission {
 }
 
 export class Battle {
+  contacts = new AircraftContacts()
   pilots = new Map()
   departed = []
   time = 0
@@ -195,6 +197,7 @@ export class Battle {
     p.attacker = null
     p.repair = 0
     p.reason = ''
+    p.collisionWith = undefined
   }
 
   remove(id) {
@@ -294,15 +297,16 @@ export class Battle {
       )
   }
 
-  down(id, reason) {
+  down(id, reason, collisionWith) {
     const p = this.pilots.get(id)
     if (!p || !p.lives || p.respawn || !this.running) return
     p.sortie.player.health = 0
     p.lives--
     this.loss = true
     p.reason = reason
+    p.collisionWith = collisionWith
     if (p.lives) p.respawn = this.time + 20
-    const killer = p.attacker && this.time - p.hitAt <= 6 ? p.attacker : null
+    const killer = !collisionWith && p.attacker && this.time - p.hitAt <= 6 ? p.attacker : null
     if (killer) killer.kills++
     this.notice(killer ? killer.name + ' shot down ' + p.name : p.name + ' · ' + reason)
   }
@@ -315,6 +319,7 @@ export class Battle {
       this.time += step
       for (const p of this.pilots.values()) {
         if (p.respawn && this.time + 1e-8 >= p.respawn) this.spawn(p)
+        this.contacts.track(p.sortie.player)
       }
       for (const p of this.pilots.values()) {
         const m = p.sortie,
@@ -340,6 +345,14 @@ export class Battle {
           plane.health = Math.min(plane.spec.health, plane.health + heal)
         } else p.repair = 0
       }
+      // Both aircraft lose one life, regardless of team or weapon protection.
+      for (const { a, b, point } of this.contacts.detect()) {
+        if (!a.health || !b.health) continue
+        a.position.copy(point)
+        b.position.copy(point)
+        this.down(a.id, 'Aircraft collision', b.id)
+        this.down(b.id, 'Aircraft collision', a.id)
+      }
       // Resolve all deaths in the same physics step before deciding a draw.
       if (this.loss) this.checkWinner()
     }
@@ -359,6 +372,7 @@ export class Battle {
         kills,
         deaths,
         reason,
+        collisionWith: p.collisionWith,
         wait: p.respawn ? Math.ceil(p.respawn - this.time) : 0,
         hp: a.health,
         pos: xyz(a.position),

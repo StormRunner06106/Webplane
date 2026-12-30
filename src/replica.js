@@ -49,6 +49,7 @@ export class Replica {
         this.planes.delete(id)
       }
     }
+    let collisions
     for (const data of state.pilots) {
       const hostile = data.team !== me.team
       let p = this.planes.get(data.id)
@@ -101,7 +102,10 @@ export class Replica {
       p.gear.visible = data.gear
       p.shade.visible = data.grounded
       if (killed) {
-        if (data.reason === 'Shot down' && !data.grounded) {
+        if (data.collisionWith) {
+          collisions ??= new Map()
+          collisions.set(data.id, p)
+        } else if (data.reason === 'Shot down' && !data.grounded) {
           m.shotDown(p)
           if (p === m.player) report('impact')
         } else {
@@ -109,6 +113,13 @@ export class Replica {
           m.combat.explode(p)
           report('boom')
         }
+      }
+    }
+    if (collisions) {
+      for (const p of collisions.values()) {
+        const partner = collisions.get(p.sample.collisionWith)
+        if (partner) collisions.delete(partner.id)
+        m.aircraftCrash(p, partner)
       }
     }
     this.syncRounds(state)
