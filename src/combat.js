@@ -12,6 +12,7 @@ import {
 } from 'three'
 import { MissileTrail } from './trail.js'
 import { Impacts } from './impacts.js'
+import { muzzleFlashes, tracerBatch } from './gunfire.js'
 
 const tracer = new BoxGeometry(0.13, 0.13, 4.75)
 const spark = new IcosahedronGeometry(1, 0)
@@ -39,12 +40,12 @@ const relative = new Vector3(),
   impact = new Vector3(),
   muzzle = new Vector3()
 
-// Keep the simulation's individual transforms and lifetimes. Only batch
-// opaque tracers and sparks, after the scene matrices are current for a pass.
+// Keep individual transforms and lifetimes. Batch tracers and sparks
+// after the scene matrices are current for each camera pass.
 export function makeRoundBatches(scene) {
   const capacity = 256
   const material = new MeshBasicMaterial()
-  const tracers = new InstancedMesh(tracer, material, capacity)
+  const tracers = tracerBatch(capacity)
   const sparks = new InstancedMesh(spark, material, capacity)
   const batches = [tracers, sparks]
   for (const batch of batches) {
@@ -55,6 +56,7 @@ export function makeRoundBatches(scene) {
     scene.add(batch)
   }
   const transform = new Matrix4()
+  const flash = muzzleFlashes(scene)
   function submit(batch, mesh, camera, frustum) {
     if (!frustum.intersectsObject(mesh)) return
     transform.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld)
@@ -62,6 +64,7 @@ export function makeRoundBatches(scene) {
     batch.setColorAt(batch.count++, mesh.material.color)
   }
   return function prepare(combat, camera, frustum) {
+    flash(combat)
     tracers.count = sparks.count = 0
     for (const { kind, mesh } of combat.rounds) {
       if (kind !== 'gun') continue
@@ -238,7 +241,11 @@ export class Combat {
       ttl: jet.missileLife,
       velocity: direction.clone().multiplyScalar(speed),
       speed,
-      turnRate: interceptor ? 5 : jet.seeker.turnRate,
+      turnRate: interceptor
+        ? 5
+        : hostile
+          ? jet.seeker.turnRate
+          : jet.seeker.playerTurnRate ?? jet.seeker.turnRate,
       seeker: jet.seeker,
       lostTime: 0,
     }
@@ -289,11 +296,17 @@ export class Combat {
     }
   }
 
+  flashGuns(plane) {
+    this.flashTime = this.time
+    this.flashPlane = plane.mesh
+  }
+
   fire(plane, target, hostile = false, mission = null) {
     const speed = hostile ? this.rules.enemyProjectileSpeed : this.rules.projectileSpeed
     let merge
     if (hostile) lead(plane.position, target, speed, impact)
     else {
+      this.flashGuns(plane)
       gunAim(plane, target, mission, impact)
       const distance = Math.max(
         4,
@@ -598,6 +611,7 @@ export class Combat {
   }
   clear() {
     this.rail = 1
+    this.flashPlane = null
     this.lastBomb = null
     this.impacts?.dispose()
     this.impacts = null

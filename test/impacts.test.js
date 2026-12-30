@@ -62,6 +62,32 @@ test('tracer batches preserve colors, camera-relative positions and overflow rou
   assert.equal(tracers.count + sparks.count, 0)
 })
 
+test('the two muzzle flashes follow the plane and fade between volleys and on reset', () => {
+  const { m } = range(() => 0)
+  const prepare = makeRoundBatches(m.scene)
+  const camera = new PerspectiveCamera()
+  const flashes = m.scene.children.find(o => o.isInstancedMesh && o.count === 2)
+  function render() {
+    m.scene.updateMatrixWorld()
+    prepare(m.combat, camera, new Frustum())
+  }
+  render()
+  assert.equal(flashes.visible, false)
+  m.weapons({ gun: true })
+  advance(m, 0.03)
+  m.player.position.x += 5
+  render()
+  assert.ok(flashes.visible)
+  assert.ok(flashes.matrixWorld.equals(m.player.mesh.matrixWorld))
+  advance(m, 0.05)
+  render()
+  assert.equal(flashes.visible, false)
+  m.combat.flashGuns(m.player)
+  m.combat.clear()
+  render()
+  assert.equal(flashes.visible, false)
+})
+
 test('both muzzle paths close without crossing and continue down the same sight line', () => {
   for (const jet of [true, false]) {
     const { m } = range(() => 0, jet)

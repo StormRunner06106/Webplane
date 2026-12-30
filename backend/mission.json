@@ -79,6 +79,7 @@
     "missileLife": 24,
     "seeker": {
       "turnRate": 0.35,
+      "playerTurnRate": 0.52,
       "viewAngle": 0.94,
       "grace": 0.46
     }

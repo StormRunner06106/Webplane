@@ -110,7 +110,7 @@ When you crash or lose all hull health, the camera pulls back to show the explos
 
 **Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 100 paired shots per magazine and a 2.4-second automatic reload. Each bullet deals 5 damage. A full-strength fighter takes 10 direct pairs or two 55-damage missiles to destroy.
 
-**Modern** has jets, a 2,300-meter radar and guided missiles. The yellow box marks the enemy predicted to be closest to your aim at interception. Space launches a guided missile with a lock within 1,750 meters. The missile updates its aim as aircraft move and can switch to a better target if it still has room to turn. Each launch takes 2.6 seconds to recharge.
+**Modern** has jets, a 2,300-meter radar and guided missiles. The yellow box marks the enemy predicted to be closest to your aim at interception. Space launches a guided missile with a lock within 1,750 meters. Player missiles can follow tighter turns than AI missiles and can switch to a better target if they still have room to turn. Each launch takes 2.6 seconds to recharge.
 
 **Ground strikes** work in combat and test flights. Point the nose down and fire the guns, or fire a jet missile without an air lock to send it straight ahead. Land hits throw sparks and dust and leave a fading scorch mark. Water hits send up spray and ripples. Structures give off sparks and smoke.
 

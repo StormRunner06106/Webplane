@@ -493,15 +493,15 @@ test('a missile predicts crossings and can acquire a better reachable target aft
   assert.equal(m.reload.missile, 0)
 })
 
-test('Space missiles hit steady jets but lose a sustained horizontal or vertical break', () => {
+test('player missiles follow hard horizontal and vertical turns but can still be evaded', () => {
   const dt = 1 / 90
   for (const axis of ['x', 'y']) {
-    for (const rate of [0, 0.2, 0.7]) {
+    for (const rate of [0, 0.2, 0.7, 0.85, 1.1]) {
       const { mission: m } = setup()
       m.reset(true)
       const [target, ...others] = m.enemies
       for (const e of others) e.position.z = 800
-      target.position.set(0, 104, -730)
+      target.position.set(0, 104, rate === 1.1 ? -500 : -730)
       target.velocity.set(0, 0, 98)
       m.weapons({ fire: true })
       const [shot] = m.combat.rounds
@@ -516,11 +516,11 @@ test('Space missiles hit steady jets but lose a sustained horizontal or vertical
         m.player.position.addScaledVector(m.player.velocity, dt)
         const previous = shot.velocity.clone()
         m.combat.advance(dt, m)
-        assert.ok(previous.angleTo(shot.velocity) <= dt * definition.jet.seeker.turnRate + 1e-8)
+        assert.ok(previous.angleTo(shot.velocity) <= dt * definition.jet.seeker.playerTurnRate + 1e-8)
       }
       assert.ok(!shot.mesh.parent)
-      if (rate === 0.7) {
-        assert.ok(elapsed > 3 && elapsed < 7)
+      if (rate === 1.1) {
+        assert.ok(elapsed > 1 && elapsed < 7)
         assert.equal(m.message, 'Missile lost lock')
         assert.equal(target.health, target.spec.health)
         assert.equal(m.kills, 0)
@@ -537,6 +537,8 @@ test('Space missiles hit steady jets but lose a sustained horizontal or vertical
 test('a brief tracking error recovers, but a target outside the view cone breaks lock', () => {
   const m = incoming()
   const [shot] = m.combat.rounds
+  assert.equal(shot.turnRate, definition.jet.seeker.turnRate)
+  assert.ok(shot.turnRate < definition.jet.seeker.playerTurnRate)
   const advance = (frames) => {
     for (let i = 0; i < frames; i++) m.combat.advance(1 / 90, m)
   }

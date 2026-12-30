@@ -208,7 +208,7 @@ function marker(i, enemy, camera, locked, width, height) {
   const out = depth <= 0 || Math.abs(x) > width * 0.49 || Math.abs(y) > height * 0.48
   let angle = 0,
     mx = x,
-    my = y - size * 0.28 - 14
+    my = y - size * 0.28 - 24
   if (out) {
     // Point to opponents beyond the canopy, including those on our six.
     const bearing = Math.atan2(y, x)
@@ -223,7 +223,7 @@ function marker(i, enemy, camera, locked, width, height) {
   if (!bar.hidden) healthBar(bar, enemy)
   if (locked && !out) {
     my = y
-    symbol.style.setProperty('--width', Math.min(170, Math.max(46, size * 2.4)) + 'px')
+    symbol.style.setProperty('--width', size * 3 + 'px')
     symbol.lastElementChild.textContent =
       (enemy.name ? enemy.name + ' · ' : '') + Math.round(enemy.position.distanceTo(camera.plane.position)) + ' m'
   }
