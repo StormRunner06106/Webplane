@@ -95,6 +95,30 @@ test('a slide follows a manual bank and returns to it without changing aim or ai
   }
 })
 
+test('short Q/E corrections gain reach in either bank without steering the gun sight', () => {
+  for (const config of [definition, jetMission(definition)]) {
+    for (const strafe of [-1, 1]) {
+      for (const sign of [-1, 1]) {
+        const distances = [0, 45, 90].map((degrees) => {
+          const p = new PlayerPlane(config)
+          p.bank = (sign * degrees * Math.PI) / 180
+          p.sync()
+          const start = p.position.clone()
+          const aim = p.forward.clone()
+          const axis = new Vector3(strafe, 0, 0).applyQuaternion(p.airframe)
+          fly(p, { strafe }, 0.5)
+          assert.ok(p.forward.equals(aim))
+          assert.ok(Math.abs(p.velocity.length() - p.speed) < 1e-6)
+          return p.position.sub(start).dot(axis)
+        })
+        assert.ok(distances[0] > 8 && distances[0] < 10)
+        assert.ok(distances[1] > 1.6 * distances[0])
+        assert.ok(distances[2] > 1.1 * distances[1])
+      }
+    }
+  }
+})
+
 test('a pull follows the banked wing axis, including inverted flight', () => {
   for (const bank of [-Math.PI / 4, Math.PI / 4, Math.PI / 2, Math.PI]) {
     const plane = new PlayerPlane(definition)

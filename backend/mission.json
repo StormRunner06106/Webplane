@@ -108,7 +108,7 @@
       "points": 150
     },
     "fireInterval": 0.104,
-    "gunCapacity": 100,
+    "gunCapacity": 300,
     "gunDamage": 5,
     "missileDamage": 55,
     "enemyGunDamage": 10,

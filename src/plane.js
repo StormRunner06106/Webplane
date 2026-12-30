@@ -135,13 +135,18 @@ export class Plane {
       // Build lateral speed with the bank. Use the original wing axis so
       // the extra tilt does not push the plane down during a level slide.
       course.copy(this.forward)
+      let response = !this.strafe && this.slideBank ? 10 : 5.5
       if (this.strafe) {
         wing.copy(xAxis).applyQuaternion(this.airframe)
+        // The gun sight rotates with the wings. Give short corrections
+        // more authority in a steep bank, without moving the nose.
+        const banked = Math.abs(wing.y)
+        const lateral = Math.min(this.speed * 0.5, 40) * (1 + 0.6 * banked)
         const lean = Math.max(0, (-this.slideBank * this.strafe) / maxSlideBank)
-        const slip = this.strafe * lean * Math.min(0.5, 40 / Math.max(1, this.speed))
+        const slip = this.strafe * lean * lateral / Math.max(1, this.speed)
+        response += 6 * banked
         course.multiplyScalar(Math.sqrt(1 - slip * slip)).addScaledVector(wing, slip)
       }
-      const response = !this.strafe && this.slideBank ? 10 : 5.5
       this.velocity
         .normalize()
         .lerp(course, 1 - Math.exp(-response * dt))

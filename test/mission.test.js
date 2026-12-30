@@ -110,7 +110,7 @@ test('test flight never starts pilots or waves, even after switching modes', () 
     assert.equal(m.wave, 0)
     assert.equal(m.score, 0)
     m.update(0.02, { ...input, fire: true, intercept: true, gun: true })
-    assert.equal(m.gunRounds, 99)
+    assert.equal(m.gunRounds, 299)
     const missiles = m.combat.rounds.filter((r) => r.kind !== 'gun')
     assert.deepEqual(missiles.map((r) => r.kind), modern ? ['missile', 'interceptor'] : [])
     for (const shot of missiles) {
@@ -412,24 +412,23 @@ test('a pilot reversing its command must first unwind its current turn', () => {
   assert.ok(enemy.heading < heading)
 })
 
-test('Classic ignores jet triggers and both guns reload after 100 pairs', () => {
+test('Classic ignores jet triggers and both guns reload after 300 pairs', () => {
   const { mission: m } = setup()
   m.update(0.1, { ...input, gun: true, intercept: true })
   assert.equal(m.combat.rounds.length, 0)
   for (const modern of [false, true]) {
-    m.reset(modern)
-    m.nextAttack = m.nextMissile = Infinity
+    m.reset(modern, true)
     const trigger = { ...input, fire: !modern, gun: modern }
     const start = m.combat.nextId
-    assert.equal(m.gunRounds, 100)
-    m.update(11.1, trigger)
+    assert.equal(m.gunRounds, 300)
+    m.update(33.3, trigger)
     assert.equal(m.gunRounds, 0)
-    assert.equal(m.combat.nextId - start, 200)
+    assert.equal(m.combat.nextId - start, 600)
     assert.ok(m.reload.gun > 2)
     m.update(1.9, trigger)
-    assert.equal(m.combat.nextId - start, 200)
+    assert.equal(m.combat.nextId - start, 600)
     m.update(0.5, input)
-    assert.equal(m.gunRounds, 100)
+    assert.equal(m.gunRounds, 300)
   }
 })
 

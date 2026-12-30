@@ -16,7 +16,7 @@ In **Waves**, enemy fighters launch from several airstrips and search the valley
 
 Red screen edges warn you of an incoming missile. Watch its exhaust trail and turn across its path, duck behind a ridge or launch a guided interceptor. A late turn can still get you hit. Take your own shots head-on or from behind an enemy. Watch the weapon timers before your next attack.
 
-Every fighter starts at 100% health. Guns carry 100 paired shots between reloads. A fresh enemy can survive one missile. Check the target's health bar before breaking away. Each wave you clear earns 500 bonus points and repairs up to 25 points of hull damage.
+Every fighter starts at 100% health. Guns carry 300 paired shots between reloads. A fresh enemy can survive one missile. Check the target's health bar before breaking away. Each wave you clear earns 500 bonus points and repairs up to 25 points of hull damage.
 
 ## Controls
 

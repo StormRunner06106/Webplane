@@ -105,13 +105,13 @@ When you crash or lose all hull health, the camera pulls back to show the explos
 
 **Hull health** starts at 100%. Your gauge and the bars on damaged or missile-locked enemies show remaining health. Hits leave scorched panels and gray smoke. At 35% or lower, watch for heavy black smoke and sparks. Enemy bullets deal 10 damage and enemy missiles deal 40.
 
-**Slide to adjust your aim.** Hold **Q** to bank and move left or **E** to bank and move right. The plane stays banked while you hold the key, keeping its nose on heading. Release to level the wings and fly straight from the new position. On touchscreens, hold either arrow above the stick.
+**Slide to adjust your aim.** Hold **Q** to bank and move left or **E** to bank and move right. The plane keeps its nose on heading. When you roll with the stick or arrow keys, slides respond faster and move farther along the tilted wings so you can line up a burst. Release to level the wings and fly straight from the new position. On touchscreens, hold either arrow above the stick.
 
 **Gunsight.** The two wing guns converge on one line and stay together beyond the sight. The green cockpit sight turns gold on lock. In Modern, missiles launch from the wings and leave a visible exhaust trail.
 
 **Enemy fighters** use the same paired tracers and muzzle flashes as your fighter. They can open fire from 420 m away in five-round bursts. They make staggered passes, break away under fire and turn back for another run. A ridge can cut a burst short. In Modern, watch for gunfire while evading a missile.
 
-**Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 100 paired shots per magazine and a 2.4-second automatic reload. Each bullet deals 5 damage. A full-strength fighter takes 10 direct pairs or two 55-damage missiles to destroy.
+**Classic** has propellers and machine guns. Line up a red fighter with the crosshair. When it turns yellow, the guns lead the target. Both versions have 300 paired shots per magazine and a 2.4-second automatic reload. Each bullet deals 5 damage. A full-strength fighter takes 10 direct pairs or two 55-damage missiles to destroy.
 
 **Modern** has jets, a 2,300-meter radar and guided missiles. The yellow box marks the enemy predicted to be closest to your aim at interception. Space launches a guided missile with a lock within 1,750 meters. Player missiles can follow tighter turns than AI missiles and can switch to a better target if they still have room to turn. Each launch takes 2.6 seconds to recharge.
 
