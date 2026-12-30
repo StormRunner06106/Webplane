@@ -16,6 +16,7 @@ import { BombView } from './bomb-view.js'
 import { Controls } from './controls.js'
 import { Pilot } from './pilot.js'
 import { makePlane } from './aircraft.js'
+import { prepareWeb } from './web.js'
 
 function createRenderer() {
   try {
@@ -414,4 +415,9 @@ class Game {
   }
 }
 
-new MissionLink((definition, link) => new Game(definition, link))
+function launch() {
+  new MissionLink((definition, link) => new Game(definition, link))
+}
+
+if (import.meta.env.MODE === 'web') prepareWeb(__AIRCRAFT_URL__, __DETAIL_VERSION__).then(launch)
+else launch()

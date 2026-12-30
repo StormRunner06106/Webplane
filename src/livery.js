@@ -3,8 +3,7 @@ import { detailTexture } from './detail.js'
 
 // Top-down paint mask in the same local coordinates as the two airframes.
 // Mid-gray leaves the underlying team colors intact. Only draw once per model.
-function markings(jet) {
-  const canvas = document.createElement('canvas')
+export function drawMarkings(jet, canvas, font = 'Arial') {
   canvas.width = canvas.height = 1024
   const ctx = canvas.getContext('2d')
   ctx.fillStyle = '#808080'
@@ -84,7 +83,7 @@ function markings(jet) {
       ctx.fillStyle = '#303030'
       ctx.save()
       ctx.scale(0.01, 0.01)
-      ctx.font = 'bold 12px Arial'
+      ctx.font = 'bold 12px ' + font
       if (side > 0) ctx.fillText('NO STEP', 222, 122)
       ctx.restore()
       for (let i = 0; i < 4; i++) seam(2.32 + i * 0.15, 4.21, 2.41 + i * 0.15, 4.32, 0.048)
@@ -115,7 +114,7 @@ function markings(jet) {
   ctx.save()
   ctx.translate(jet ? 3.47 : 3.1, jet ? 0.79 : -0.46)
   ctx.scale(0.01, 0.01)
-  ctx.font = '900 36px Arial'
+  ctx.font = '900 36px ' + font
   ctx.textAlign = 'center'
   ctx.fillStyle = '#373737'
   ctx.fillText('07', 0, 18)
@@ -125,8 +124,25 @@ function markings(jet) {
   const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data
   const red = new Uint8Array(canvas.width * canvas.height)
   for (let i = 0; i < red.length; i++) red[i] = rgba[4 * i]
-  const texture = new THREE.DataTexture(red, canvas.width, canvas.height, THREE.RedFormat)
-  texture.generateMipmaps = true
+  return red
+}
+
+const compressed = new Map()
+export function installMarkings(jet, mipmaps) {
+  compressed.set(jet, mipmaps)
+}
+
+function markings(jet, renderer) {
+  const levels = compressed.get(jet)
+  let texture
+  if (levels && renderer.extensions.has('EXT_texture_compression_rgtc')) {
+    texture = new THREE.CompressedTexture(levels, 1024, 1024, THREE.RED_RGTC1_Format)
+  } else {
+    const red = drawMarkings(jet, document.createElement('canvas'))
+    texture = new THREE.DataTexture(red, 1024, 1024, THREE.RedFormat)
+    texture.generateMipmaps = true
+  }
+  compressed.delete(jet)
   texture.minFilter = THREE.LinearMipmapLinearFilter
   texture.magFilter = THREE.LinearFilter
   texture.anisotropy = 4
@@ -190,10 +206,10 @@ function finish(canopy, jet = false) {
   if (jet) paint.defines = { JET: 1 }
   paint.customProgramCacheKey = () => (canopy ? 'glass' : 'paint')
   let mask
-  paint.onBeforeCompile = (shader) => {
+  paint.onBeforeCompile = (shader, renderer) => {
     shader.uniforms.detail = { value: detailTexture() }
     if (!canopy) {
-      mask ??= markings(jet)
+      mask ??= markings(jet, renderer)
       shader.uniforms.markings = { value: mask }
       shader.vertexShader =
         'attribute vec3 paintPosition; varying vec3 vPaint;\n' +

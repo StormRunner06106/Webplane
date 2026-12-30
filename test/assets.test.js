@@ -1,0 +1,45 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { gunzipSync } from 'node:zlib'
+import { packAircraft } from '../scripts/aircraft.mjs'
+import { unpackAircraft } from '../src/web.js'
+import { makePlane, modelKey, escortPaint, teammatePaint } from '../src/aircraft.js'
+import mission from '../backend/mission.json' with { type: 'json' }
+
+test('baked aircraft retain geometry, team colors and the complete BC4 mip chains', () => {
+  const bytes = gunzipSync(packAircraft(mission))
+  const { bodies, textures } = unpackAircraft(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)
+  )
+  const models = new Map(bodies)
+  assert.equal(models.size, 10)
+  for (const jet of [false, true]) {
+    for (const [foe, paint, heavy = false] of [
+      [false, jet ? mission.jet.paint : mission.player.paint],
+      [true, mission.enemyPaint],
+      [false, escortPaint],
+      [false, teammatePaint],
+      [false, escortPaint, true],
+    ]) {
+      const plane = makePlane(foe, paint, jet, heavy)
+      const { body, canopy } = models.get(modelKey(foe, paint, jet, heavy))
+      for (const name of ['position', 'color', 'normal']) {
+        assert.deepEqual(body.attributes[name].array, plane.geometry.attributes[name].array)
+        assert.deepEqual(
+          canopy?.attributes[name].array,
+          plane.getObjectByName('canopy')?.geometry.attributes[name].array
+        )
+      }
+      if (canopy) assert.equal(body.attributes.paintPosition, body.attributes.position)
+    }
+    const levels = textures[Number(jet)]
+    assert.equal(levels.length, 11)
+    for (const [index, level] of levels.entries()) {
+      const size = 1024 >> index
+      assert.equal(level.width, size)
+      assert.equal(level.height, size)
+      assert.equal(level.data.byteLength, Math.ceil(size / 4) ** 2 * 8)
+    }
+    assert.ok(levels[0].data.some((v, i) => i % 8 === 0 && v > 128))
+  }
+})

@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { notices } from './notices.mjs'
 
 // Keep the playable release portable, even over file:// with no server.
 const output = resolve('dist/index.html')
@@ -15,13 +16,6 @@ html = html
     script[0],
     () => '<script type="module">' + js.replace(/<\/script/gi, '<\\/script') + '</script>'
   )
-const licenses = await Promise.all(
-  ['three', '@fontsource/barlow'].map((name) =>
-    readFile(resolve('node_modules', name, 'LICENSE'), 'utf8')
-  )
-)
-html = html.replace('</head>', '<!-- Third-party licenses\n' + licenses.join('\n') + '\n-->\n</head>')
-// Normalize multiline shader sources and notices for reproducible Git diffs.
-html = html.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '')
+html = await notices(html)
 await writeFile(output, html)
 await writeFile('index.html', html)

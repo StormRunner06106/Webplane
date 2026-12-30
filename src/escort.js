@@ -1,5 +1,6 @@
 import { MathUtils, Mesh, MeshBasicMaterial, CircleGeometry, Quaternion, Vector3 } from 'three'
 import { Fighter } from './fighter.js'
+import { escortPaint } from './aircraft.js'
 import { EnemyFlight } from './flight.js'
 import { lead } from './combat.js'
 import { nearestField, onStrip } from './sites.js'
@@ -15,7 +16,6 @@ const pitch = new Quaternion(),
   aim = new Vector3()
 const circle = new CircleGeometry(1, 18).rotateX(-Math.PI / 2)
 const char = new MeshBasicMaterial({ color: 0x322e2b })
-const cyan = ['#0bb2cd', '#aeffff', '#14618a']
 const airborne = (p) => p.health > 0 && !p.grounded && !p.offDeck
 
 function nearest(aircraft, origin, range) {
@@ -37,7 +37,7 @@ class Wingman extends Fighter {
     const { player, escort } = m.definition
     super(
       m.definition,
-      { ...player, paint: cyan, bomber, health: bomber ? escort.bomberHealth : 100 },
+      { ...player, paint: escortPaint, bomber, health: bomber ? escort.bomberHealth : 100 },
       hostile,
     )
     this.hostile = hostile

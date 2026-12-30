@@ -6,7 +6,10 @@
   "scripts": {
     "test": "node --test test/*.test.js ai/wasm.test.mjs",
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build && node scripts/standalone.mjs",
+    "build": "npm run build:offline && npm run build:web",
+    "build:offline": "vite build && node scripts/standalone.mjs",
+    "build:web": "node scripts/web.mjs",
+    "preview:web": "vite preview --outDir ../dist/web --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
@@ -15,6 +18,7 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
     "vite": "^7.3.8"
   }
 }

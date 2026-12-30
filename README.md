@@ -134,9 +134,14 @@ To change the scenario, edit the two JSON files and restart the service. For exa
 
 ## Development
 
-The [Pages workflow](.github/workflows/pages.yml) publishes the standalone `index.html` whenever that file changes on `main`. The public game runs entirely in the browser. Flight tracking is available through the local launcher.
+The [Pages workflow](.github/workflows/pages.yml) builds the web release from `main` and includes the [portable game](https://stormrunner06106.github.io/Webplane/offline.html) alongside it. Save the portable HTML file to play without a network connection. Flight tracking is available through the local launcher.
 
-Use Node.js 22.12 or newer and npm. Run `npm ci` and `npm run dev` for the Vite development server, which uses the bundled mission. After editing `src/` or the mission data, run `npm run build` to regenerate the portable root `index.html`. The release embeds Three.js and the Barlow and Barlow Condensed fonts with their license notices.
+Use Node.js 22.12 or newer and npm. Run `npm ci` and `npm run dev` for the Vite development server, which uses the bundled mission. After editing `src/` or the mission data, run `npm run build` to generate both releases.
+
+- `npm run build:offline` produces the portable root `index.html`. It embeds Three.js, the fonts, licenses and mission, and generates aircraft and textures locally.
+- `npm run build:web` produces `dist/web/`. Run `npm run preview:web` to serve it. The engine, game, styles, fonts and [aircraft pack](scripts/aircraft.mjs) have separate content hashes. Supported GPUs use the pack's BC4 markings with a complete mip chain. The game can regenerate the models or markings if the pack or compression support is unavailable.
+
+The hosted game saves the generated 512 × 512 detail texture in browser Cache Storage when available. A change to `src/detail.js` invalidates it. Run `python test/web_release.py` after building to check cold and cached loads, compressed texture uploads and fallback paths.
 
 [Game](src/game.js) connects [Controls](src/controls.js), [FlightCamera](src/camera.js), [Valley](src/world.js) and [Mission](src/mission.js). Mission manages the [player](src/plane.js), [enemies](src/enemy.js), waves and [combat](src/combat.js). Both aircraft types extend `Plane`. [MissionLink](src/link.js) handles startup, snapshots and reconnection.
 

@@ -1,5 +1,6 @@
 import { Vector3, Quaternion } from 'three'
 import { Plane } from './plane.js'
+import { teammatePaint } from './aircraft.js'
 import { Impacts } from './impacts.js'
 import { report } from './audio.js'
 
@@ -54,7 +55,7 @@ export class Replica {
       if (!p) {
         p = new Plane(
           m.definition,
-          { ...m.definition.player, paint: ['#1fd9ec', '#91f4ff', '#095170'] },
+          { ...m.definition.player, paint: teammatePaint },
           hostile,
         )
         m.scene.add(p.mesh)

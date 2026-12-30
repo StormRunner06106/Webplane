@@ -454,6 +454,17 @@ function bomber(modern) {
 }
 
 const bodies = new Map()
+export const escortPaint = ['#0bb2cd', '#aeffff', '#14618a']
+export const teammatePaint = ['#1fd9ec', '#91f4ff', '#095170']
+
+export function modelKey(foe, paint, modern, heavy) {
+  return heavy ? 'bomber:' + modern : [modern, foe, ...paint].join(':')
+}
+
+export function installModels(models) {
+  for (const [key, model] of models) bodies.set(key, model)
+}
+
 const scars = new Map()
 
 // Layer torn metal, soot and shrapnel pits along the sloping wing skins.
@@ -546,7 +557,7 @@ export function undercarriage(plane, modern) {
 }
 
 export function makePlane(foe, paint, modern = false, heavy = false) {
-  const key = [modern, foe, heavy, ...paint].join(':')
+  const key = modelKey(foe, paint, modern, heavy)
   if (!bodies.has(key))
     bodies.set(key, heavy ? bomber(modern) : modern ? jet(foe, paint) : airframe(foe, paint))
   const { body, canopy } = bodies.get(key)

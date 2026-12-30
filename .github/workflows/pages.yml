@@ -5,6 +5,12 @@ on:
     branches: [main]
     paths:
       - index.html
+      - src/**
+      - backend/mission.json
+      - backend/world.json
+      - scripts/*.mjs
+      - package*.json
+      - vite.config.js
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -28,13 +34,18 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Stage the standalone release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the web release and include a portable copy
         run: |
-          mkdir site
-          cp index.html site/
+          npm run build:web
+          cp index.html dist/web/offline.html
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: site
+          path: dist/web
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
