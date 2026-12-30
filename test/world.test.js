@@ -90,6 +90,42 @@ test('a wing strike on solid scenery ends the flight even with damage protection
   }
 })
 
+test('indexed contacts match an ordered scan at row edges and after streaming', () => {
+  const world = new Valley(new Scene(), config)
+  for (const s of [500, -500, 500]) {
+    world.stream(s, 0, 55)
+    const sections = [...world.sections].filter(([key]) => key.startsWith('0/'))
+    const solids = new Map(sections.map(([key, { mesh }]) => [Number(key.slice(2)), mesh.userData.solids]))
+    let probes = 0
+    for (const objects of solids.values()) {
+      for (const b of objects) {
+        // Choose probes that reach the solid from across a ten-meter row edge.
+        const z = Math.round(b.z / 10) * 10
+        if (Math.abs(z - b.z) > b.rz + 0.12) continue
+        const section = Math.floor(-z / 160)
+        const nearby = [section - 1, section, section + 1].flatMap(i => solids.get(i) || [])
+        const p = new Vector3(b.x, (b.top + b.bottom) / 2, z)
+        for (const [radius, ignore] of [[0.12, null], [0.2, 'Tree'], [2, null]]) {
+          const hit = nearby.find(o => o.name !== ignore &&
+            p.y <= o.top + radius && p.y >= o.bottom - radius &&
+            Math.abs(p.x - o.x) <= o.rx + radius && Math.abs(p.z - o.z) <= o.rz + radius)
+          assert.equal(world.obstacle(p, radius, ignore), hit?.name ?? null)
+          probes++
+        }
+      }
+    }
+    assert.ok(probes > 100)
+  }
+})
+
+test('terrain row slots never reuse the wrong valley or flight distance', () => {
+  const world = new Valley(new Scene(), config)
+  const samples = [[310, -3], [-310, -3], [2310, -3], [310, 10237], [-310, -10243]]
+  const heights = samples.map(([x, s]) => world.terrain(x, s))
+  assert.equal(new Set(heights).size, samples.length)
+  for (const [i, [x, s]] of samples.entries()) assert.equal(world.terrain(x, s), heights[i])
+})
+
 test('the water stays level and adjacent valleys join at the crest', () => {
   const { terrain, river } = new Valley(new Scene(), config)
   assert.equal(terrain(0, 0), 0)

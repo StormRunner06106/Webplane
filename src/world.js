@@ -79,7 +79,9 @@ const slopeSteps = 14
 const columns = banks.length - 1 + slopeSteps
 const diagonal = (row, column) => (row + column) % 2 === 0
 class Terrain {
-  profiles = new Map()
+  // Direct-mapped cache. A slot can be reused after a long flight or a
+  // valley crossing, so check both coordinates before using either bank.
+  profiles = new Array(1024)
   constructor(config) {
     this.config = config
     const { valleySpacing, river } = config
@@ -191,13 +193,14 @@ class Terrain {
 
   // Pilots query the same small set of rows several times per physics frame.
   profile(row, valley, side) {
-    const { profiles } = this
-    const key = row + '/' + valley + '/' + side
-    if (!profiles.has(key)) {
-      if (profiles.size >= 512) profiles.delete(profiles.keys().next().value)
-      profiles.set(key, this.bankRow(row, valley, side))
+    const slot = row & (this.profiles.length - 1)
+    let entry = this.profiles[slot]
+    if (entry?.row !== row || entry.valley !== valley) {
+      entry = { row, valley, left: null, right: null }
+      this.profiles[slot] = entry
     }
-    return profiles.get(key)
+    if (side < 0) return (entry.left ??= this.bankRow(row, valley, side))
+    return (entry.right ??= this.bankRow(row, valley, side))
   }
   heightAt(x, s) {
     const valley = Math.round(x / this.config.valleySpacing)
@@ -225,6 +228,25 @@ class Terrain {
     }
     return lerp(a.at(-1).y, b.at(-1).y, t)
   }
+}
+
+// Index each static solid in every row it touches, in original hit order.
+// Include a margin for probes crossing a row boundary. Larger probes can
+// still use the complete list. Row numbers may extend outside the section.
+const probeMargin = 1
+function indexSolids(solids) {
+  const byRow = new Map()
+  let top = -Infinity
+  for (const b of solids) {
+    top = max(top, b.top)
+    const first = Math.floor((-b.z - b.rz - probeMargin) / rowHeight)
+    const last = Math.floor((-b.z + b.rz + probeMargin) / rowHeight)
+    for (let row = first; row <= last; row++) {
+      if (!byRow.has(row)) byRow.set(row, [])
+      byRow.get(row).push(b)
+    }
+  }
+  return { solids, top, byRow }
 }
 
 function pine(batch, p, n, h, rng, colors) {
@@ -648,20 +670,22 @@ export class Valley {
     if (point.y > 90 + radius) return null
     const lane = Math.round(point.x / this.config.valleySpacing)
     const section = Math.floor(-point.z / span)
+    const row = Math.floor(-point.z / rowHeight)
     for (let j = section - 1; j <= section + 1; j++) {
-      const chunk = this.sections.get(lane + '/' + j)
-      let solids = chunk?.mesh.userData.solids
+      const key = lane + '/' + j
+      let index
       // The host also resolves distant pilots outside its rendered sections.
       if (this.config.arenaActive) {
-        const key = lane + '/' + j
         if (!this.arenaSolids.has(key)) {
           if (this.arenaSolids.size > 96) this.arenaSolids.clear()
           const objects = []
           landmarks(this, new Facets(), lane, j * span, span, objects)
-          this.arenaSolids.set(key, objects)
+          this.arenaSolids.set(key, indexSolids(objects))
         }
-        solids = this.arenaSolids.get(key)
-      }
+        index = this.arenaSolids.get(key)
+      } else index = this.sections.get(key)?.index
+      if (!index || point.y > index.top + radius) continue
+      const solids = radius <= probeMargin ? index.byRow.get(row) : index.solids
       if (!solids) continue
       for (const b of solids) {
         // Aircraft can brush through foliage. Bullets and bombs still hit it.
@@ -711,7 +735,7 @@ export class Valley {
         if (cached?.detail === detail) continue
         if (cached) this.discard(cached.mesh)
         const mesh = makeBank(this, j, lane, detail)
-        this.sections.set(key, { detail, mesh })
+        this.sections.set(key, { detail, mesh, index: indexSolids(mesh.userData.solids) })
         this.scene.add(mesh)
       }
     }
