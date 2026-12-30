@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 746" role="img">
+<title>Webplane startup and flight performance</title>
+<rect width="1040" height="746" fill="#f6f9fc"/>
+<g font-family="Segoe UI, Arial, sans-serif" font-size="17" fill="#16334b">
+<text x="30" y="47" font-size="29" font-weight="bold">Webplane   /   Release comparison</text>
+<text x="30" y="80" >30 vs 30 jet escort   ·   1280 × 720   ·   Lower is better   ·   Each row has its own zero-based scale</text>
+<text x="255" y="126" fill="#60778d" font-weight="bold">Before  56f2d13c</text>
+<text x="458" y="126" fill="#2774bd" font-weight="bold">New offline</text>
+<text x="661" y="126" fill="#008371" font-weight="bold">New web</text>
+<text x="1008" y="126" text-anchor="end">Web vs before</text>
+<rect x="22" y="146" width="996" height="30" fill="#e4eef7"/>
+<text x="31" y="167" font-size="15" font-weight="bold">STARTUP</text>
+<text x="31" y="203" >First menu · ms</text>
+<rect x="255" y="189" width="108.00" height="16" rx="2" fill="#60778d"/>
+<text x="431" y="203" text-anchor="end">491</text>
+<rect x="458" y="189" width="93.56" height="16" rx="2" fill="#2774bd"/>
+<text x="634" y="203" text-anchor="end">425</text>
+<rect x="661" y="189" width="78.86" height="16" rx="2" fill="#008371"/>
+<text x="837" y="203" text-anchor="end">358</text>
+<text x="1008" y="203" text-anchor="end" fill="#166658" font-weight="bold">-27.0%</text>
+<text x="31" y="247" >Repeat menu · ms</text>
+<rect x="255" y="233" width="108.00" height="16" rx="2" fill="#60778d"/>
+<text x="431" y="247" text-anchor="end">453</text>
+<rect x="458" y="233" width="90.81" height="16" rx="2" fill="#2774bd"/>
+<text x="634" y="247" text-anchor="end">381</text>
+<rect x="661" y="233" width="55.41" height="16" rx="2" fill="#008371"/>
+<text x="837" y="247" text-anchor="end">233</text>
+<text x="1008" y="247" text-anchor="end" fill="#166658" font-weight="bold">-48.7%</text>
+<text x="31" y="291" >First transfer · kB</text>
+<rect x="255" y="277" width="69.33" height="16" rx="2" fill="#60778d"/>
+<text x="431" y="291" text-anchor="end">314.9</text>
+<rect x="458" y="277" width="69.78" height="16" rx="2" fill="#2774bd"/>
+<text x="634" y="291" text-anchor="end">316.9</text>
+<rect x="661" y="277" width="108.00" height="16" rx="2" fill="#008371"/>
+<text x="837" y="291" text-anchor="end">490.5</text>
+<text x="1008" y="291" text-anchor="end" fill="#a64a17" font-weight="bold">+55.8%</text>
+<text x="31" y="335" >Repeat transfer · kB</text>
+<rect x="255" y="321" width="107.30" height="16" rx="2" fill="#60778d"/>
+<text x="431" y="335" text-anchor="end">314.9</text>
+<rect x="458" y="321" width="108.00" height="16" rx="2" fill="#2774bd"/>
+<text x="634" y="335" text-anchor="end">316.9</text>
+<rect x="661" y="321" width="2.35" height="16" rx="2" fill="#008371"/>
+<text x="837" y="335" text-anchor="end">6.9</text>
+<text x="1008" y="335" text-anchor="end" fill="#166658" font-weight="bold">-97.8%</text>
+<rect x="22" y="364" width="996" height="30" fill="#e4eef7"/>
+<text x="31" y="385" font-size="15" font-weight="bold">PER FRAME</text>
+<text x="31" y="421" >Draw calls</text>
+<rect x="255" y="407" width="108.00" height="16" rx="2" fill="#60778d"/>
+<text x="431" y="421" text-anchor="end">134.5</text>
+<rect x="458" y="407" width="64.51" height="16" rx="2" fill="#2774bd"/>
+<text x="634" y="421" text-anchor="end">80.3</text>
+<rect x="661" y="407" width="64.51" height="16" rx="2" fill="#008371"/>
+<text x="837" y="421" text-anchor="end">80.3</text>
+<text x="1008" y="421" text-anchor="end" fill="#166658" font-weight="bold">-40.3%</text>
+<text x="31" y="465" >Triangles</text>
+<rect x="255" y="451" width="108.00" height="16" rx="2" fill="#60778d"/>
+<text x="431" y="465" text-anchor="end">88,840</text>
+<rect x="458" y="451" width="95.67" height="16" rx="2" fill="#2774bd"/>
+<text x="634" y="465" text-anchor="end">78,697</text>
+<rect x="661" y="451" width="95.67" height="16" rx="2" fill="#008371"/>
+<text x="837" y="465" text-anchor="end">78,697</text>
+<text x="1008" y="465" text-anchor="end" fill="#166658" font-weight="bold">-11.4%</text>
+<text x="31" y="509" >Simulation CPU · ms</text>
+<rect x="255" y="495" width="108.00" height="16" rx="2" fill="#60778d"/>
+<text x="431" y="509" text-anchor="end">0.64</text>
+<rect x="458" y="495" width="95.14" height="16" rx="2" fill="#2774bd"/>
+<text x="634" y="509" text-anchor="end">0.56</text>
+<rect x="661" y="495" width="94.49" height="16" rx="2" fill="#008371"/>
+<text x="837" y="509" text-anchor="end">0.56</text>
+<text x="1008" y="509" text-anchor="end" fill="#166658" font-weight="bold">-12.5%</text>
+<text x="31" y="553" >Draw submission · ms</text>
+<rect x="255" y="539" width="108.00" height="16" rx="2" fill="#60778d"/>
+<text x="431" y="553" text-anchor="end">1.71</text>
+<rect x="458" y="539" width="102.55" height="16" rx="2" fill="#2774bd"/>
+<text x="634" y="553" text-anchor="end">1.62</text>
+<rect x="661" y="539" width="106.15" height="16" rx="2" fill="#008371"/>
+<text x="837" y="553" text-anchor="end">1.68</text>
+<text x="1008" y="553" text-anchor="end" fill="#166658" font-weight="bold">-1.7%</text>
+<text x="31" y="597" >GPU elapsed · ms</text>
+<rect x="255" y="583" width="108.00" height="16" rx="2" fill="#60778d"/>
+<text x="431" y="597" text-anchor="end">7.00</text>
+<rect x="458" y="583" width="104.72" height="16" rx="2" fill="#2774bd"/>
+<text x="634" y="597" text-anchor="end">6.79</text>
+<rect x="661" y="583" width="103.47" height="16" rx="2" fill="#008371"/>
+<text x="837" y="597" text-anchor="end">6.71</text>
+<text x="1008" y="597" text-anchor="end" fill="#166658" font-weight="bold">-4.2%</text>
+<text x="31" y="641" >Frame interval · ms</text>
+<rect x="255" y="627" width="107.99" height="16" rx="2" fill="#60778d"/>
+<text x="431" y="641" text-anchor="end">16.67</text>
+<rect x="458" y="627" width="108.00" height="16" rx="2" fill="#2774bd"/>
+<text x="634" y="641" text-anchor="end">16.67</text>
+<rect x="661" y="627" width="107.98" height="16" rx="2" fill="#008371"/>
+<text x="837" y="641" text-anchor="end">16.67</text>
+<text x="1008" y="641" text-anchor="end" fill="#52687c" font-weight="bold">0.0%</text>
+<text x="30" y="680" font-size="16">Median of 6 local loads per cache state. Both visits fetch HTML. Unchanged assets can stay cached.</text>
+<text x="30" y="707" font-size="16">Flight averages four phase medians across 3 runs per build, with 150 measured frames per phase.</text>
+<text x="30" y="730" font-size="16">CPU and GPU work can overlap. Timings depend on the browser and hardware.</text>
+</g></svg>

@@ -87,11 +87,15 @@ def instrument(ref, path):
         html = subprocess.check_output(['git', 'show', ref + ':index.html'], cwd=ROOT).decode()
     else:
         html = (ROOT / 'index.html').read_text(encoding='utf-8')
-    hook = 'this.renderer.setAnimationLoop('
-    if html.count(hook) != 1:
-        raise ValueError('Cannot locate game animation loop in ' + str(ref))
-    path.write_text(html.replace(hook, '(window.bench=this).renderer.setAnimationLoop('), encoding='utf-8')
+    path.write_bytes(instrument_source(html).encode())
     return ref[:8] if ref else 'local build'
+
+
+def instrument_source(source):
+    hook = 'this.renderer.setAnimationLoop('
+    if source.count(hook) != 1:
+        raise ValueError('Cannot locate game animation loop')
+    return source.replace(hook, '(window.menuTime=performance.now(),window.bench=this).renderer.setAnimationLoop(')
 
 
 def replay(browser, path, output, states, device, capture):
@@ -100,6 +104,12 @@ def replay(browser, path, output, states, device, capture):
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error' else None)
     page.goto(path.as_uri())
+    rows = measure(page, path.stem, output, states, device, capture, errors)
+    page.close()
+    return rows
+
+
+def measure(page, build, output, states, device, capture, errors):
     renderer = report_renderer(page)
     if device.setdefault('renderer', renderer) != renderer:
         raise ValueError('WebGL renderer changed between runs')
@@ -119,10 +129,9 @@ def replay(browser, path, output, states, device, capture):
         if states.setdefault(name, state) != state:
             raise ValueError(f'Mission state diverged at {name}')
         rows[name] = row
-        print(path.stem, name, {k: round(v, 3) if v is not None else None for k, v in row.items()}, flush=True)
+        print(build, name, {k: round(v, 3) if v is not None else None for k, v in row.items()}, flush=True)
         if capture:
-            page.screenshot(path=output / f'{path.stem}-{name}.png', animations='disabled')
-    page.close()
+            page.screenshot(path=output / f'{build}-{name}.png', animations='disabled')
     return rows
 
 

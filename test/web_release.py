@@ -13,13 +13,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @contextmanager
-def serve(folder):
+def serve(folder, compressed=False):
     class Files(SimpleHTTPRequestHandler):
+        protocol_version = 'HTTP/1.1'
+
         def log_message(self, *args):
             pass
 
         def end_headers(self):
             self.send_header('Cache-Control', 'max-age=600')
+            if compressed and self.path.split('?')[0].endswith(('.html', '.css', '.js')):
+                self.send_header('Content-Encoding', 'gzip')
             super().end_headers()
 
     with ThreadingHTTPServer(('127.0.0.1', 0), partial(Files, directory=str(folder))) as server:

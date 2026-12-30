@@ -168,6 +168,25 @@ python ai/check_workers.py
 
 ### Compare performance
 
+The [release benchmark](test/release_performance.py) compares the previous single file with the current portable and hosted builds. Run it after building both releases.
+
+```sh
+npm run build
+python test/release_performance.py 56f2d13
+```
+
+![Startup, transfer size, CPU and GPU frame times for three Webplane builds](docs/releases.svg)
+
+The chart compares `56f2d13` with `eb675d1` in Chromium on an Intel UHD Graphics 630. The benchmark rotates build order and checks the same mission state at four points in every flight. It saves the graph, raw timings and screenshots in `.test/releases/`.
+
+Startup measures navigation through the first menu render submission on a local HTTP server. Text uses gzip. Each pair of visits starts with an empty browser cache and requests the HTML again on the second visit. The web build transfers more data on the first visit to avoid generating models and markings in the browser. Later visits can reuse unchanged assets. A slow connection or expired cache can change the result.
+
+Both new builds batch fighters that share geometry. Below two screen pixels per metre, fighters use simpler hulls and omit small fittings. The player's aircraft, bombers and aircraft with visible damage or extended landing gear retain full detail. Terrain sections store sunlight and slope per triangle. The closest mountain faces draw first to hide distant rock and snow behind them.
+
+For collision checks, nearby bullet and wing samples reuse the same ordered list of obstacles. Loading, replacing or unloading a section clears those lists.
+
+#### Earlier offline comparison
+
 [The benchmark](test/performance.py) replays the same 30 vs 30 jet escort in two offline builds. With Playwright and Chromium installed, run this command to reproduce the comparison below.
 
 ```sh
