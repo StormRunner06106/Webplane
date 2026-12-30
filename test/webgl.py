@@ -24,3 +24,4 @@ def report_renderer(game):
         return gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
     }""")
     print('WebGL 2 renderer', renderer, flush=True)
+    return renderer

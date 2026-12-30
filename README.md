@@ -160,3 +160,19 @@ python test/offline.py
 python test/embed.py
 python ai/check_workers.py
 ```
+
+### Compare performance
+
+[The benchmark](test/performance.py) replays the same 30 vs 30 jet escort in two offline builds. With Playwright and Chromium installed, run this command to reproduce the comparison below.
+
+```sh
+python test/performance.py e89c3c8 4bd2a93
+```
+
+To test new changes, run `npm run build` and omit the second revision. The script compares the first revision with the local `index.html`. It writes the graph, per-phase measurements and paired screenshots to `.test/performance/`.
+
+![Webplane CPU time, GPU time, draw calls, submitted triangles and frame interval before and after optimization](docs/performance.svg)
+
+The graph uses Chromium on an Intel UHD Graphics 630 with Direct3D 11. Runs alternate which build goes first. Each run samples launch, flight, combat and late combat, with 12 warm-up frames and 150 timed frames per phase. The replay checks aircraft positions, velocities, health, active rounds and mission counters at every checkpoint.
+
+Simulation and draw submission measure main-thread elapsed time. Draw submission includes the HUD and terrain streaming. GPU time comes from WebGL timer queries when available. These times can overlap. The display refresh rate can keep the frame interval steady even as the work per frame falls.

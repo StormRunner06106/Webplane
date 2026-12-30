@@ -69,7 +69,9 @@ REPLAY = """async start => {
   }
   const aircraft = [m.player, ...m.escort.friends, ...m.enemies]
   return {
-    state: [m.time, m.score, rounds, aircraft.map(p => [p.id, p.health, ...p.position.toArray()])],
+    state: [m.time, m.score, m.kills, m.gunRounds, m.escort.carrierHealth, m.escort.hits, rounds,
+            aircraft.map(p => [p.id, p.health, ...p.position.toArray(), ...p.velocity.toArray()]),
+            m.combat.rounds.map(r => [r.kind, ...r.mesh.position.toArray()])],
     sim: sim/n, draw: draw/n, calls: calls/n, triangles: triangles/n, gpu,
     frame: frames.reduce((a,b) => a+b)/n, p95: frames.sort((a,b) => a-b)[Math.ceil(.95*n)-1]
   }
@@ -92,11 +94,15 @@ def instrument(ref, path):
     return ref[:8] if ref else 'local build'
 
 
-def replay(browser, path, output, states, capture):
+def replay(browser, path, output, states, device, capture):
     page = browser.new_page(offline=True, viewport={'width': 1280, 'height': 720})
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error' else None)
     page.goto(path.as_uri())
-    if capture:
-        report_renderer(page)
+    renderer = report_renderer(page)
+    if device.setdefault('renderer', renderer) != renderer:
+        raise ValueError('WebGL renderer changed between runs')
     page.evaluate("""() => {
       bench.renderer.setAnimationLoop(null)
       for (const id of ['friendly','enemy']) document.getElementById(id).value = 30
@@ -107,13 +113,15 @@ def replay(browser, path, output, states, capture):
     rows = {}
     for name, start in PHASES.items():
         row = page.evaluate(REPLAY, start)
+        if errors:
+            raise RuntimeError(errors)
         state = row.pop('state')
         if states.setdefault(name, state) != state:
             raise ValueError(f'Mission state diverged at {name}')
         rows[name] = row
         print(path.stem, name, {k: round(v, 3) if v is not None else None for k, v in row.items()}, flush=True)
         if capture:
-            page.screenshot(path=output / f'{path.stem}-{name}.png')
+            page.screenshot(path=output / f'{path.stem}-{name}.png', animations='disabled')
     page.close()
     return rows
 
@@ -146,23 +154,26 @@ def graph(labels, before, after, repeats):
     for i, version in enumerate(labels):
         x = 247 + i * 220
         svg.append(f'<rect x="{x}" y="102" width="16" height="16" fill="{colors[i]}"/>')
-        label(x+24, 116, ('Before  ' if i == 0 else 'After  ') + version)
+        label(x + 24, 116, ('Before  ' if i == 0 else 'After  ') + version)
     label(865, 116, 'Change', 'text-anchor="end"')
     for i, (key, name) in enumerate(metrics.items()):
         y = 155 + i * 60
-        label(32, y+6, name)
+        label(32, y + 6, name)
         if key not in before or key not in after:
-            label(247, y+6, 'Timer unavailable')
+            label(247, y + 6, 'Timer unavailable')
             continue
         a, b = before[key], after[key]
         for j, value in enumerate([a, b]):
             width = value * 395 / max(a, b, 0.001)
-            top = y-17+j*20
+            top = y - 17 + j * 20
             svg.append(f'<rect x="247" y="{top}" width="{width:.1f}" height="15" fill="{colors[j]}"/>')
-            label(654, top+13, f'{value:,.0f}' if value >= 100 else f'{value:.2f}')
+            label(654, top + 13, f'{value:,.0f}' if value >= 100 else f'{value:.2f}')
         if a:
-            label(865, y+6, f'{(b/a-1):+.1%}', 'text-anchor="end" font-weight="bold"')
-    label(32, 512, f'Mean of four phase medians  ·  {repeats} runs per build  ·  150 measured frames per phase')
+            change = b / a - 1
+            label(865, y + 6, f'{change:+.1%}' if abs(change) >= 0.0005 else '0.0%',
+                  'text-anchor="end" font-weight="bold"')
+    count = '1 run' if repeats == 1 else f'{repeats} runs'
+    label(32, 512, f'Mean of four phase medians  ·  {count} per build  ·  150 measured frames per phase')
     label(32, 534, 'Bars start at zero and scale independently by row. CPU and GPU work can overlap.')
     return '\n'.join(svg + ['</g></svg>'])
 
@@ -171,7 +182,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('before', help='Git revision containing the original index.html')
     parser.add_argument('after', nargs='?', help='Second revision (defaults to the local index.html)')
-    parser.add_argument('--runs', type=int, default=3)
+    parser.add_argument('--runs', type=int, default=4)
     parser.add_argument('--output', type=Path, default=ROOT / '.test' / 'performance')
     args = parser.parse_args()
     if args.runs < 1:
@@ -181,14 +192,15 @@ def main():
         paths = [Path(tmp) / f'{name}.html' for name in ['before', 'after']]
         labels = [instrument(ref, path) for ref, path in zip([args.before, args.after], paths)]
         browser = launch_browser(pw)
+        device = {'chromium': browser.version}
         runs = [[], []]
         states = {}
         for i in range(args.runs):
             for side in (i % 2, 1 - i % 2):
-                runs[side].append(replay(browser, paths[side], args.output, states, i == 0))
+                runs[side].append(replay(browser, paths[side], args.output, states, device, i == 0))
         browser.close()
     summary = list(map(summarize, runs))
-    data = dict(builds=labels, runs=runs, summary=summary)
+    data = dict(builds=labels, device=device, runs=runs, summary=summary)
     (args.output / 'results.json').write_text(json.dumps(data, indent=2), encoding='utf-8')
     chart = args.output / 'performance.svg'
     chart.write_text(graph(labels, *summary, args.runs), encoding='utf-8')

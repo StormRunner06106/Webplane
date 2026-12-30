@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 552" role="img">
+<title>Webplane performance per frame</title>
+<rect width="900" height="552" fill="#f7fafc"/>
+<g font-family="Segoe UI, sans-serif" font-size="16" fill="#142e47">
+<text x="32" y="45" font-size="28" font-weight="bold">Webplane performance per frame</text>
+<text x="32" y="76" >30 vs 30 escort  /  1280 × 720  /  Lower is better for each measure</text>
+<rect x="247" y="102" width="16" height="16" fill="#597490"/>
+<text x="271" y="116" >Before  e89c3c87</text>
+<rect x="467" y="102" width="16" height="16" fill="#008473"/>
+<text x="491" y="116" >After  4bd2a933</text>
+<text x="865" y="116" text-anchor="end">Change</text>
+<text x="32" y="161" >Simulation CPU · ms</text>
+<rect x="247" y="138" width="395.0" height="15" fill="#597490"/>
+<text x="654" y="151" >1.58</text>
+<rect x="247" y="158" width="148.7" height="15" fill="#008473"/>
+<text x="654" y="171" >0.60</text>
+<text x="865" y="161" text-anchor="end" font-weight="bold">-62.4%</text>
+<text x="32" y="221" >Draw submission · ms</text>
+<rect x="247" y="198" width="395.0" height="15" fill="#597490"/>
+<text x="654" y="211" >2.58</text>
+<rect x="247" y="218" width="235.0" height="15" fill="#008473"/>
+<text x="654" y="231" >1.54</text>
+<text x="865" y="221" text-anchor="end" font-weight="bold">-40.5%</text>
+<text x="32" y="281" >GPU elapsed · ms</text>
+<rect x="247" y="258" width="395.0" height="15" fill="#597490"/>
+<text x="654" y="271" >5.85</text>
+<rect x="247" y="278" width="351.8" height="15" fill="#008473"/>
+<text x="654" y="291" >5.21</text>
+<text x="865" y="281" text-anchor="end" font-weight="bold">-10.9%</text>
+<text x="32" y="341" >Draw calls</text>
+<rect x="247" y="318" width="395.0" height="15" fill="#597490"/>
+<text x="654" y="331" >288</text>
+<rect x="247" y="338" width="184.7" height="15" fill="#008473"/>
+<text x="654" y="351" >134</text>
+<text x="865" y="341" text-anchor="end" font-weight="bold">-53.2%</text>
+<text x="32" y="401" >Triangles</text>
+<rect x="247" y="378" width="395.0" height="15" fill="#597490"/>
+<text x="654" y="391" >121,253</text>
+<rect x="247" y="398" width="304.5" height="15" fill="#008473"/>
+<text x="654" y="411" >93,460</text>
+<text x="865" y="401" text-anchor="end" font-weight="bold">-22.9%</text>
+<text x="32" y="461" >Frame interval · ms</text>
+<rect x="247" y="438" width="394.9" height="15" fill="#597490"/>
+<text x="654" y="451" >16.66</text>
+<rect x="247" y="458" width="395.0" height="15" fill="#008473"/>
+<text x="654" y="471" >16.67</text>
+<text x="865" y="461" text-anchor="end" font-weight="bold">0.0%</text>
+<text x="32" y="512" >Mean of four phase medians  ·  4 runs per build  ·  150 measured frames per phase</text>
+<text x="32" y="534" >Bars start at zero and scale independently by row. CPU and GPU work can overlap.</text>
+</g></svg>
